@@ -5,10 +5,13 @@ from django.urls import reverse
 from accounts.permissions import membership_in
 from character_build import adjustments, numbers, panel_numbers
 from character_build.build import load_build
+from character_options import rules
+from core.formatting import format_modifier
 
 from . import casting, grants, pick_service, picks, swaps
 
 _ORDINALS = {1: "1st", 2: "2nd", 3: "3rd"}
+_ABILITY_NAMES = {key: label for key, _short, label in rules.ABILITIES}
 _LISTS = (("cantrip", "cantrips_known", "Cantrips"), ("spell", "spells_prepared", "Prepared"))
 
 
@@ -19,18 +22,45 @@ def _count_text(title, picked, number):
     return f"{title} {picked} of {total}"
 
 
-def _granted_rows(always, key, source, shown):
+def _item(spell, source, shown, level, origin=""):
+    """Return one spell row: the spell, its own number and its chips, and where it came from."""
+    return {
+        "spell": spell,
+        "own": casting.own_number(spell, source, shown) if source is not None else "",
+        "chips": casting.own_chips(spell, source, shown, level),
+        "from": origin,
+    }
+
+
+def _granted_rows(always, key, source, shown, level):
     """Return the always-prepared spells of one source, each with its origin."""
     rows = [
-        {
-            "spell": g.spell,
-            "from": g.from_name,
-            "own": casting.own_number(g.spell, source, shown) if source is not None else "",
-        }
-        for g in always
-        if g.source_key == key
+        _item(g.spell, source, shown, level, g.from_name) for g in always if g.source_key == key
     ]
     return sorted(rows, key=lambda r: (r["spell"].level, r["spell"].name))
+
+
+_FILTER_MIN = 6
+
+
+def _level_chip_label(level):
+    if level == 0:
+        return "Cantrips"
+    return _ORDINALS.get(level, f"{level}th")
+
+
+def _filters(items):
+    """Return the filter chips for the rows, or None when there are too few rows to filter."""
+    if len(items) < _FILTER_MIN:
+        return None
+    spells = [i["spell"] for i in items]
+    return {
+        "levels": [
+            {"value": v, "label": _level_chip_label(v)} for v in sorted({s.level for s in spells})
+        ],
+        "concentration": any(s.concentration for s in spells),
+        "ritual": any(s.ritual for s in spells),
+    }
 
 
 def context(request, character):
@@ -68,7 +98,7 @@ def context(request, character):
                     "text": _count_text(title, len(mine), number),
                     "working": work((target, source.key)),
                     "picks": [
-                        {"spell": p.spell, "own": casting.own_number(p.spell, source, shown)}
+                        _item(p.spell, source, shown, character.level)
                         for p in sorted(mine, key=lambda p: (p.spell.level, p.spell.name))
                     ],
                     "title": title,
@@ -84,8 +114,12 @@ def context(request, character):
             )
         blocks.append(
             {
-                "granted": _granted_rows(always, source.key, source, shown),
+                "granted": _granted_rows(always, source.key, source, shown, character.level),
                 "label": source.label,
+                "ability": _ABILITY_NAMES.get(source.ability, ""),
+                "attack_text": format_modifier(
+                    getattr(shown.get(("spell_attack", source.key)), "total", None)
+                ),
                 "attack": work(("spell_attack", source.key)),
                 "dc": work(("spell_dc", source.key)),
                 "rows": rows,
@@ -96,27 +130,51 @@ def context(request, character):
     for key, label in labels.items():
         blocks.append(
             {
-                "granted": _granted_rows(always, key, None, shown),
+                "granted": _granted_rows(always, key, None, shown, character.level),
                 "label": label,
+                "ability": "",
+                "attack_text": "",
                 "attack": None,
                 "dc": None,
                 "rows": [],
             }
         )
-    orphans = [p.spell for p in picked if p.source_key not in known]
+    orphans = [
+        _item(p.spell, None, shown, character.level) for p in picked if p.source_key not in known
+    ]
+    items = list(orphans)
+    for block in blocks:
+        items += block["granted"]
+        for row in block["rows"]:
+            items += row["picks"]
     result = casting.slots(character, build=build)
     slot_rows = []
     for key, number in shown.items():
         if key[0] == "spell_slots":
-            slot_rows.append({"level": int(key[1]), "total": number.total, "working": work(key)})
+            level = int(key[1])
+            slot_rows.append(
+                {
+                    "level": level,
+                    "label": _ORDINALS.get(level, f"{level}th"),
+                    "total": number.total,
+                    "pips": range(number.total or 0),
+                    "working": work(key),
+                }
+            )
     slot_rows.sort(key=lambda r: r["level"])
     pact = None
     if result.pact is not None:
-        pact = {"level": result.pact[1], "working": work(("pact_slots", ""))}
+        pact = {
+            "level": result.pact[1],
+            "label": _ORDINALS.get(result.pact[1], f"{result.pact[1]}th"),
+            "pips": range(result.pact[0]),
+            "working": work(("pact_slots", "")),
+        }
     return {
         "character": character,
         "blocks": blocks,
         "orphans": orphans,
+        "spell_filters": _filters(items),
         "slot_rows": slot_rows,
         "pact": pact,
         "slot_working": result.working,

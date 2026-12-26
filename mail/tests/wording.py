@@ -25,6 +25,7 @@ def assert_same_words(text: str, html: str) -> None:
     for line in text.splitlines():
         line = re.sub(r"https?://\S+", "", line)
         line = re.sub(r"\s+", " ", line).strip().rstrip(":").strip()
+        line = re.sub(r"^(\d+\.|-)\s+", "", line)
         if not line or line == "---":
             continue
         assert line in words, f"Not in HTML: {line!r}"

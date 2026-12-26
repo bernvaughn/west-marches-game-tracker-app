@@ -1,6 +1,7 @@
 """Tests for the Session day card on club home and the player dashboard (story U999)."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
@@ -13,6 +14,11 @@ from play_sessions.models import PlaySession, SessionAttendance, SessionTable, S
 from play_sessions.tables import default_table
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U999")]
+
+# Midday in the club's zone (UTC), so a session three hours back is still today.
+# Pinning the clock keeps this test stable across midnight UTC, when "now - 3h"
+# would fall on yesterday's date and the session card would fall off the day card.
+MIDDAY = datetime(2027, 1, 15, 15, 0, tzinfo=UTC)
 
 
 def _session(club, hours_from_now, title="Game night"):
@@ -57,7 +63,8 @@ def test_fallback_skips_done_and_old(club, game_master):
     assert old.pk
 
 
-def test_steps_order_marks_and_links(club, game_master, character):
+@patch("django.utils.timezone.now", return_value=MIDDAY)
+def test_steps_order_marks_and_links(_now, club, game_master, character):
     session = _session(club, -3)
     table = SessionTable.objects.create(session=session, gm=game_master)
     day = build_session_day(game_master, club, timezone.now())

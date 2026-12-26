@@ -527,7 +527,9 @@ def demo_objects() -> SimpleNamespace:
         retire_replace_change=ProposedChange.objects.get(
             idempotency_key="demo-item-retire-replace"
         ),
-        message=Message.objects.filter(kind=Message.Kind.MESSAGE).first(),
+        message=Message.objects.filter(
+            kind=Message.Kind.MESSAGE, status=Message.Status.OPEN
+        ).first(),
         alice_membership=Membership.objects.get(user__email="alice@example.com", club=club),
         map_request=MapRequest.objects.first(),
         item=Item.objects.filter(club=club).order_by("name").first(),
@@ -565,6 +567,7 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "player_items:dismiss_all_notices": "POST only; dismisses many notices.",
     "play_sessions:session_uncancel": "POST only; undoes a cancel.",
     "accounts:member_archive_characters": "Needs a member who left; no demo member has.",
     "rewards:reward_moment": "Needs a notice linked to a reward grant; the dashboard shows it.",
@@ -573,6 +576,7 @@ EXCLUDED = {
     "spell_admin:grant_add": "POST only.",
     "spell_admin:grant_remove": "POST only.",
     "spells:remove": "POST only.",
+    "spells:text": "A fragment that Details loads when it opens; it has no page.",
     "character_ac:wear_suggested": "POST only; redirects to the sheet.",
     "character_ac:dismiss_unworn": "POST only; redirects to the sheet.",
     "spells:swap": "Needs a spell swap offer; part 3 adds the screenshot.",

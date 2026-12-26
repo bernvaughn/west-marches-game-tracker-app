@@ -1,5 +1,6 @@
 {% load explain coins downtime_points accounts_tags character_tags %}
 <div role="tabpanel" id="sheet-tab-overview-panel" aria-labelledby="sheet-tab-overview" tabindex="0" data-wm-tabpanel class="wm-sheet-grid wm-sheet-layout wm-sheet-tabpanel"{% for t in sheet_tabs %}{% if t.key == "overview" and not t.active %} hidden{% endif %}{% endfor %}>
+  {% include "player_characters/characters/_level_up_celebration.html" with sheet_card=True %}
   <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-combat">
     <h2 class="wm-sheet-box-title" id="sheet-combat">Combat</h2>
     <dl class="wm-sheet-stats wm-sheet-combat">
@@ -25,7 +26,7 @@
     <ul class="list-unstyled mb-0">
       {% for attack in attacks %}
       <li class="mb-2">
-        <strong>{{ attack.name }}</strong>
+        <strong>{{ attack.name }}</strong>{% if not attack.trained %} {% include "components/badge.html" with text="Not trained" %}{% endif %}
         <div>{{ attack.bonus_text|default:"—" }} to hit{% if attack.damage %} · {{ attack.damage }} damage{% endif %}</div>
         {% if attack.versatile_damage %}<div class="small">{{ attack.versatile_damage }} damage with two hands</div>{% endif %}
         {% if attack.properties %}<div class="small text-body-secondary">{{ attack.properties }}</div>{% endif %}

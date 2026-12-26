@@ -1,0 +1,3 @@
+summary = "Every email now opens with the site and club name, and account emails such as password and sign-in notices start their subject with who sent them."
+audience = "everyone"
+stories = ["U1550"]

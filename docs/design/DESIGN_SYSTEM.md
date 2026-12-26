@@ -87,6 +87,9 @@ All live in `templates/components/`. Each file starts with a `{% comment %}` blo
 - **option_stack**: a group card with two offset edges, drawn as a `<button aria-expanded>`. It shows the group name and count, such as "Simple, 11 weapons".
 - **sort_header**: `core/sorting.py` `sort_from_request(request, fields, default)` reads `?sort=` and `?dir=`; `sort_header.html` draws the `th` with `aria-sort`. Links keep `q` and the filters. Do: sort blank values last. Don't: build the sort links by hand.
 - **`.wm-check-list--chips`**: a `CheckboxSelectMultiple` as wrapping pills, 44 px high on a phone. Set `attrs={"class": "wm-check-list--chips"}` only. Do: keep the checkbox as the input. Don't: add `wm-check-list` to the same widget.
+- **level_badge**: a round badge with a level number; `level` is required, `label` is read aloud. Do: use it at the start of a row. Don't: use it for a count of things.
+- **uses_pips**: one dot per use, up to 10, with hidden text such as "3 uses" and the recharge words. Above 10 or with no number it shows `text` as a badge. Wraps `.wm-pips`. Don't: use it on the play copy.
+- **filter_chips**: a row of toggle chips that hide list items in the page; `chips` (key and label), `label` and `target` are required. Do: pass only chips that match something. Don't: use it to navigate to another page.
 - **badge**: status pill; `text` is required. Don't: a coloured dot without a word.
 - **coins**: wraps the `coins` filter in `.wm-coins`. Don't recolour it. The coin *input* widget (`CoinsField`, `.wm-coin-input`) shows four cells in a row, a 2 x 2 grid below 576 px, and four plain labels with a dot. Platinum has no dark pill on input labels (`--wm-coin-pp-text`); the display pill is unchanged.
 - **character_chip**: name with an initial avatar; optional link.

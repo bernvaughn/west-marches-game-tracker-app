@@ -1,0 +1,4 @@
+{% comment %}The "read the text" part of a Details box. Pass `spell` and `club`. Pass `swap` for a bare Details.{% endcomment %}
+{% if swap %}<details class="wm-spell-details wm-swap-details small" hx-get="{% url 'spells:text' club.slug spell.pk %}" hx-trigger="toggle once" hx-target="find [data-spell-text]" hx-swap="innerHTML"><summary>Details<span class="visually-hidden"> of {{ spell.name }}</span></summary>{% endif %}
+<div data-spell-text><a href="{% url 'spells:detail' club.slug spell.pk %}" target="_blank" rel="noopener">Read the full spell</a></div>
+{% if swap %}</details>{% endif %}

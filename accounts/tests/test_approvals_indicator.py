@@ -149,8 +149,9 @@ def test_demo_gwen_badge(login):
     # magic item request inbox message) + 1 downtime request
     # + 3 player item review groups (Grandmother's locket, Lockpicks, Whetstone)
     # + 1 custom value group waiting for review (Tilda's species) + 1 open reward request message
-    # + 1 retire-with-replacement proposal + 1 person waiting to join = 37
-    assert 'approvals-total">37<' in html
+    # + 1 retire-with-replacement proposal + 1 person waiting to join
+    # + 1 pending guest table update = 38
+    assert 'approvals-total">38<' in html
 
 
 def test_no_trade_or_transfer_category_for_any_role(rf, login):

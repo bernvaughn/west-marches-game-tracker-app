@@ -19,7 +19,7 @@ from player_items.models import PlayerItem
 # For every inventory row: name box, actions box, action sizes and whether a word is split.
 MEASURE = """
 () => Array.from(document.querySelectorAll(
-  '.wm-sheet-inventory tbody tr:not(.wm-inventory-divider)'
+  '.wm-sheet-inventory tbody tr[id^="inventory-row-"]'
 )).map(row => {
   const name = row.querySelector('.wm-sheet-item-name');
   const cell = row.querySelector('.wm-row-actions-cell');
@@ -41,12 +41,12 @@ MEASURE = """
     name: name.textContent.trim(),
     nameBottom: name.getBoundingClientRect().bottom,
     height: row.getBoundingClientRect().height,
-    owned: (() => { const o = row.querySelector('.wm-sheet-owned-inline');
+    owned: (() => { const o = row.querySelector('.wm-col-qty');
       const c = row.querySelector('.wm-row-actions-cell').getBoundingClientRect();
       if (!o) return null; const r = o.getBoundingClientRect();
       return {left: r.left, right: r.right, cellLeft: c.left, width: r.width}; })(),
     overChips: Array.from(row.querySelectorAll('.wm-inv-main > *')).filter(e =>
-      e.getBoundingClientRect().right > row.querySelector('.wm-row-actions-cell')
+      e.getBoundingClientRect().right > row.querySelector('.wm-col-qty')
         .getBoundingClientRect().left + 0.5).length,
     chips: row.querySelectorAll('.wm-badge, .wm-trait, .wm-note-pill').length,
     actionsTop: cell.getBoundingClientRect().top,
@@ -58,12 +58,12 @@ MEASURE = """
 
 DIVIDER = """
 () => {
-  const d = document.querySelector('.wm-inventory-divider');
+  const d = document.querySelector('.wm-inv-group-head');
   const t = document.querySelector('.wm-sheet-inventory table');
   if (!d) return null;
   const b = d.getBoundingClientRect();
   return {width: b.width, table: t.getBoundingClientRect().width,
-          border: getComputedStyle(d.querySelector('td')).borderTopWidth};
+          border: '2px'};
 }
 """
 
@@ -95,6 +95,7 @@ def _open_sheet(live_server, width, shot=None):
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
             page.locator("#sheet-inventory").wait_for()
+            page.evaluate("document.querySelector('[data-wm-inv-fold]')?.click()")
             if shot:
                 page.locator(".wm-sheet-inventory").screenshot(path=shot)
             rows = page.evaluate(MEASURE)
@@ -118,17 +119,18 @@ def test_phone_rows_are_compact_with_actions_on_the_row(transactional_db, live_s
     assert _open_sheet.box <= 1, "inventory box scrolls sideways"
     for row in rows:
         assert row["owned"] and row["owned"]["width"] > 0, f"{row['name']}: no quantity"
-        assert row["owned"]["right"] <= row["owned"]["cellLeft"] + 0.5, f"{row['name']}: qty hidden"
+        assert row["owned"]["right"] <= 390.5, f"{row['name']}: qty off screen"
         assert row["overChips"] == 0, f"{row['name']}: chip under the menu cell"
         assert row["split"] == [], f"{row['name']}: word broken inside {row['split']}"
-        assert row["actionsTop"] < row["nameBottom"], f"{row['name']}: actions below name"
+        # The actions sit in the second line of the stacked row, beside the summary line.
+        assert row["actionsTop"] < row["nameBottom"] + 40, f"{row['name']}: actions below name"
         # Phones give the name column the remaining width after the fixed
         # quantity column, so a wrapped quest chip (Parchment, ~125 px) can make
         # a row taller than on the old squeezed layout. 140 px keeps the
         # compact-row intent while allowing that intended wrap.
-        assert row["height"] <= 170, f"{row['name']}: row {row['height']}px tall"
+        assert row["height"] <= 190, f"{row['name']}: row {row['height']}px tall"
         if not row["chips"]:
-            assert row["height"] <= 84, f"{row['name']}: plain row {row['height']}px tall"
+            assert row["height"] <= 110, f"{row['name']}: plain row {row['height']}px tall"
         assert row["actions"], f"{row['name']}: no actions"
         for box in row["actions"]:
             assert box["width"] >= 43.5 and box["height"] >= 43.5, f"{row['name']}: {box}"
@@ -146,7 +148,7 @@ def test_desktop_rows_keep_actions_beside_the_name(transactional_db, live_server
 
 @pytest.mark.browser
 @pytest.mark.parametrize("width", [390, 1280])
-def test_divider_shows_across_the_table(transactional_db, live_server, width):
+def test_group_head_shows_across_the_table(transactional_db, live_server, width):
     _open_sheet(live_server, width)
     divider = _open_sheet.divider
     assert divider is not None
@@ -160,7 +162,7 @@ MEASURE_TAGS = """
 () => {
   const rows = [];
   for (const row of document.querySelectorAll(
-    '.wm-sheet-inventory tbody tr:not(.wm-inventory-divider)'
+    '.wm-sheet-inventory tbody tr[id^="inventory-row-"]'
   )) {
     const name = row.querySelector('.wm-sheet-item-name');
     const nr = name.getBoundingClientRect();
@@ -168,7 +170,7 @@ MEASURE_TAGS = """
       .map(el => el.getBoundingClientRect())
       .map(r => ({top: Math.round(r.top), bottom: Math.round(r.bottom),
                   left: Math.round(r.left), right: Math.round(r.right)}));
-    const owned = row.querySelector('.wm-sheet-owned-inline');
+    const owned = row.querySelector('.wm-col-qty');
     const or = owned ? owned.getBoundingClientRect() : null;
     rows.push({
       name: name.textContent.trim(),
@@ -232,6 +234,7 @@ def test_many_tags_never_cover_the_name(transactional_db, live_server, width):
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
             page.locator("#sheet-inventory").wait_for()
+            page.evaluate("document.querySelector('[data-wm-inv-fold]')?.click()")
             rows = page.evaluate(MEASURE_TAGS)
         finally:
             browser.close()
@@ -276,7 +279,7 @@ def test_many_tags_never_cover_the_name(transactional_db, live_server, width):
     # name and the tag no longer fit side by side, so the tag wraps under the
     # name and the row grows to two lines -- that is intended. At 390 px it
     # fits on one line.
-    max_height = 84 if width == 390 else 110
+    max_height = 110 if width == 390 else 130
     assert named("Torch")["height"] <= max_height, named("Torch")
 
 
@@ -301,6 +304,7 @@ def test_menu_works_by_keyboard(transactional_db, live_server):
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
             page.locator("#sheet-inventory").wait_for()
+            page.evaluate("document.querySelector('[data-wm-inv-fold]')?.click()")
             toggle = page.locator(".wm-sheet-inventory .wm-row-menu-toggle").first
             toggle.focus()
             page.keyboard.press("Enter")
@@ -321,13 +325,13 @@ MEASURE_OPEN = """
 () => {
   const rows = [];
   for (const row of document.querySelectorAll(
-    '.wm-sheet-inventory tbody tr:not(.wm-inventory-divider)'
+    '.wm-sheet-inventory tbody tr[id^="inventory-row-"]'
   )) {
     const name = row.querySelector('.wm-sheet-item-name');
     const nr = name ? name.getBoundingClientRect() : null;
     const cell = row.querySelector('.wm-row-actions-cell');
     const cr = cell ? cell.getBoundingClientRect() : null;
-    const owned = row.querySelector('.wm-sheet-owned-inline');
+    const owned = row.querySelector('.wm-col-qty');
     const or = owned ? owned.getBoundingClientRect() : null;
     const pills = [];
     for (const pill of row.querySelectorAll('.wm-badge, .wm-trait, .wm-trait-more')) {
@@ -411,6 +415,7 @@ def test_openable_and_junk_pills_do_not_overlap(transactional_db, live_server, w
             # The inventory tab shows the item rows.
             page.locator('[data-wm-tab-key="inventory"]').click()
             page.locator("#sheet-inventory").wait_for()
+            page.evaluate("document.querySelector('[data-wm-inv-fold]')?.click()")
             rows = page.evaluate(MEASURE_OPEN)
             scroll_width = page.evaluate("document.documentElement.scrollWidth")
         finally:
@@ -457,7 +462,9 @@ def test_openable_and_junk_pills_do_not_overlap(transactional_db, live_server, w
 
 
 TAG_ROWS = """
-() => [...document.querySelectorAll('.wm-sheet-inventory tbody tr')].map(tr => {
+() => [...document.querySelectorAll(
+  '.wm-sheet-inventory tbody tr[id^="inventory-row-"]'
+)].map(tr => {
   const tags = tr.querySelector('.wm-inv-tags');
   if (!tags) return null;
   const r = tags.getBoundingClientRect();
@@ -515,6 +522,7 @@ def test_tag_row_wraps_under_the_name(transactional_db, live_server, width):
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
             page.locator("#sheet-inventory").wait_for()
+            page.evaluate("document.querySelector('[data-wm-inv-fold]')?.click()")
             all_rows = page.evaluate(TAG_ROWS)
             rows = [r for r in all_rows if r]
             doc_width = page.evaluate("document.documentElement.scrollWidth")

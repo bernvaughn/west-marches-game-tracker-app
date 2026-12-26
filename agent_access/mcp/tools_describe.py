@@ -138,68 +138,71 @@ def _effects_rule() -> str:
     amounts = ", ".join(key for key, _label in effect_rules.AMOUNTS)
     conditions = ", ".join(key for key, _label in effect_rules.CONDITIONS)
     return (
-        "An effect says what a feat, feature or feature option does to a sheet number. "
+        "An effect says what a feat, feature or option does to a sheet number. "
         f"An item holds at most {effect_rules.EFFECTS_MAX} effects, as a list in `effects`. "
         "An effect is {id, target, key, amount, value, ability, cap, condition, with_save}. "
         f"target is one of: {targets}. "
         f"amount is one of: {amounts}. "
         f"value is a whole number from {effect_rules.VALUE_MIN} to {effect_rules.VALUE_MAX}, "
         "used by fixed, per_level and per_class_level. "
-        "The speed target adds feet to walking Speed. It takes only the amount fixed, a value "
-        "from -120 to 120 and no key, and does not work with while_on. "
-        'Example: {"target":"speed","amount":"fixed","value":10}. '
+        "The speed target adds feet to walking Speed. It takes fixed (value -120 to 120) or "
+        "level_table (a feature only, value 0: the first number of the level table), no key, "
+        "not while_on. "
+        'Example: {"target":"speed","amount":"level_table","condition":"no_armor_no_shield"}. '
         f"cap is {effect_rules.CAP_MIN} to {effect_rules.CAP_MAX}, only on an ability. "
         f"condition is one of: {conditions}. "
         "An id fills in when left out. proficient and expertise grant a proficiency: "
-        "proficient works on a skill, a save or weapon_training, expertise on a skill only. "
+        "proficient works on a skill, a save, weapon_training or armor_training, "
+        "expertise on a skill only. "
         'Skill key "all" and amount proficient give all skills: '
         '{"target":"skill","key":"all","amount":"proficient"}. '
         "proficient_or_expertise (skill only, value 0, no while_on or key all) gives "
         "proficiency, or Expertise if already proficient. Example: "
         '{"target":"skill","key":"choice","choose":{"count":1,"from":["arcana","history"],'
         '"same_max":1},"amount":"proficient_or_expertise"}. '
-        "advantage gives advantage on initiative rolls. It works on initiative only, has "
-        "value 0 and adds no number. A condition other than always shows the line and "
-        "gives no advantage. "
+        "advantage gives advantage on initiative rolls. It works on initiative only, with value 0, "
+        "condition always and no number. "
         'A player choice has key "choice" and a `choose` of {count, from, same_max}: '
         f"count is 1 to {effect_rules.CHOOSE_COUNT_MAX}, and `from` is empty for any. "
-        "A player choice is not allowed on a feature with a choice_kind. "
-        "A condition other than always adds nothing until worn armor is known. "
-        "Left out on an update, effects stay; send [] to clear them. "
-        "On a feature option update, an option left without `effects` keeps its effects. "
-        "with_save true gives proficiency in the chosen ability's save. Only on an ability "
+        "A feature with a choice_kind cannot hold one. "
+        "A condition other than always waits for worn armor. "
+        "On update, left out keeps effects (a feature option too); send [] to clear. "
+        "with_save true gives the chosen ability's save proficiency, only on an ability "
         "choice with amount fixed, count 1 and condition always. Example, Resilient: "
         '{"target":"ability","key":"choice","choose":{"count":1,"from":[],"same_max":1},'
         '"amount":"fixed","value":1,"cap":20,"with_save":true}. '
-        "target ac_base uses 10 + Dex plus a fixed or ability_mod amount. An amount of "
-        f"flat_base with value 1 to {effect_rules.VALUE_MAX} sets the full base and ignores Dex. "
-        "Both formulas require no_armor or no_armor_no_shield. "
-        "The sheet uses the highest eligible base and adds the shield bonus if worn. "
-        'Example, Tortle Natural Armor: {"target":"ac_base","amount":"flat_base",'
+        "target ac_base uses 10 + Dex plus a fixed or ability_mod amount. "
+        f"flat_base (value 1 to {effect_rules.VALUE_MAX}) sets the whole base. "
+        "base_ability (same value, plus an ability) sets value + that modifier. "
+        "Neither adds Dex. Conditions: no_armor, no_armor_no_shield, "
+        "light_or_no_armor_no_shield. "
+        'Example: {"target":"ac_base","amount":"flat_base",'
         '"value":17,"condition":"no_armor"}. '
         "target spellcasting gives a casting ability as its key and takes only the amounts "
         "full_caster, half_caster, third_caster, pact_magic or no_slots. Example, Wizard: "
         '{"target":"spellcasting","key":"intelligence","amount":"full_caster"}. '
-        "The target resistance takes a damage type key and the resistance amount with "
+        "The target resistance takes a damage type key, amount resistance, "
         "value 0 and condition always, as in "
         '{"target":"resistance","key":"fire","amount":"resistance"}. '
         "The target temp_hp is for a feature only, with condition always. Use amount "
         f"proficiency_times with value 1 to {effect_rules.PROFICIENCY_TIMES_MAX} for the "
         "proficiency bonus times the value, or fixed with value 1 to "
-        f"{effect_rules.TEMP_HP_FIXED_MAX}. The sheet shows the worked number, and the play "
-        "copy gets a Gain button that keeps the higher temp HP. "
+        f"{effect_rules.TEMP_HP_FIXED_MAX}. "
         'Example, Shifting: {"target":"temp_hp","amount":"proficiency_times","value":2}. '
-        "The target attack takes the key melee or ranged, the amount fixed and condition "
-        "always. It adds to the attack rows of those weapons. Example, Archery: "
+        "The target attack takes the key melee or ranged, amount fixed, condition always. "
+        "It adds to those attack rows. Example, Archery: "
         '{"target":"attack","key":"ranged","amount":"fixed","value":2}. '
-        "The target weapon_training takes a weapon key, the amount proficient and condition "
+        "The target weapon_training takes a weapon key, amount proficient, condition "
         "always. When the starting class has one, only the listed weapons get the proficiency "
         'bonus on an attack row. Example: {"target":"weapon_training","key":"martial",'
         '"amount":"proficient","value":0}. '
+        "The target armor_training takes the key light, medium, heavy or shield, amount "
+        'proficient, condition always. Example: {"target":"armor_training","key":"medium",'
+        '"amount":"proficient"}. '
         "get_character build.sheet_numbers shows the worked numbers, and "
         "build.pending_parts lists choices still to make. "
-        "Passive Perception is 10 + the worked Perception skill, so a Perception skill "
-        "effect also moves it. A number row has advantage true when a counted line gives it."
+        "Passive Perception is 10 + the worked Perception skill. "
+        "A number row has advantage true when a counted line gives it."
     )
 
 
@@ -974,6 +977,7 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
         None,
         (
             "list_character_options",
+            "list_effect_gaps",
             "propose_character_option",
             "propose_character_option_update",
         ),
@@ -1063,7 +1067,13 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
     "proposals": (
         "Validate, edit and read your proposals and batches.",
         None,
-        ("validate", "update_pending_proposal", "list_proposed_changes", "get_batch"),
+        (
+            "validate",
+            "update_pending_proposal",
+            "list_proposed_changes",
+            "get_batch",
+            "list_batches",
+        ),
         (),
     ),
     "site": (

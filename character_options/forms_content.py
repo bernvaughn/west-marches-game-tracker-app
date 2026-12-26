@@ -6,7 +6,7 @@ from django.db.models import Max
 from character_options import rules
 from character_options.editions import BOTH, clash_q
 from character_options.forms import edition_field
-from character_options.forms_effects import EffectFormSet
+from character_options.forms_effects import EffectFormSet, apply_hint_action
 from character_options.models import CharacterClass, Feat, Subclass
 from character_options.srd_edits import note_srd_edit
 
@@ -156,6 +156,20 @@ class FeatForm(forms.ModelForm):
         self.effects_formset = EffectFormSet(
             self.data or None, effects=self.instance.effects, prefix="effects"
         )
+        self.effects_formset.set_hints(
+            (self.data.get("description") if self.is_bound else self.initial.get("description"))
+            or "",
+            source_kind="feat",
+            dismissed=self.instance.effect_hints_dismissed,
+            can_dismiss=self.instance.pk is not None,
+        )
+
+    def with_hint_action(self, post):
+        """Return an unbound form that holds the posted values and the hint action."""
+        initial = {name: self[name].data for name in self.fields}
+        form = FeatForm(club=self.club, instance=self.instance, initial=initial)
+        form.effects_formset = apply_hint_action(self.effects_formset, post, self.instance)
+        return form
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()

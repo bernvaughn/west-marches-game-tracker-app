@@ -13,11 +13,13 @@ from django.views.decorators.http import require_POST
 from accounts.htmx import is_htmx
 from character_options import effects, feature_numbers, rules, services
 from character_options import views_content as content
+from character_options.forms_effects import is_hint_action
 from character_options.forms_features import (
     FILL_TABLE_FIELD,
     FeatureForm,
     FeatureOptionForm,
     features_of,
+    form_with_hint_action,
     form_with_starter,
     option_effects_formset,
 )
@@ -144,12 +146,21 @@ def feature_list(request, club, source_kind, source_pk):
     return render(request, "character_options/feature_list.html", ctx)
 
 
+def _carry_posted_values(opt, form):
+    """Show the posted text in the editor after a hint action. Nothing saves."""
+    for name in ("name", "description", "plain_line", "rule_label"):
+        setattr(opt, name, form.data.get(name, getattr(opt, name)))
+    opt.good_first_pick = "good_first_pick" in form.data
+
+
 def _options_ctx(club, source_kind, source, feature, *, bound_option_form=None, **extra):
     options = list(feature.options.order_by("sort_order", "name"))
     for opt in options:
         opt.effect_texts = [effects.describe(e) for e in opt.effects]
         if bound_option_form is not None and bound_option_form.instance.pk == opt.pk:
             opt.effects_formset = bound_option_form.effects_formset
+            if bound_option_form.carry_values:
+                _carry_posted_values(opt, bound_option_form)
         else:
             opt.effects_formset = option_effects_formset(opt)
     return {
@@ -165,7 +176,9 @@ def _options_ctx(club, source_kind, source, feature, *, bound_option_form=None, 
 
 def _feature_form_view(request, club, source_kind, source, instance):
     is_create = instance is None
-    if request.method == "POST" and FILL_TABLE_FIELD in request.POST:
+    if request.method == "POST" and is_hint_action(request.POST):
+        form = form_with_hint_action(request.POST, club=club, source=source, instance=instance)
+    elif request.method == "POST" and FILL_TABLE_FIELD in request.POST:
         form = form_with_starter(request.POST, club=club, source=source, instance=instance)
     elif request.method == "POST":
         form = FeatureForm(request.POST, club=club, source=source, instance=instance)
@@ -357,6 +370,15 @@ def option_edit(request, club, source_kind, source_pk, pk, opt_pk):
     feature = _feature(club, source, pk)
     option = _option(feature, opt_pk)
     form = FeatureOptionForm(request.POST, instance=option, feature=feature)
+    if is_hint_action(request.POST):
+        form = form.with_hint_action(request.POST)
+        if is_htmx(request):
+            return _options_response(
+                request, club, source_kind, source, feature, bound_option_form=form
+            )
+        page_form = FeatureForm(club=club, source=source, instance=feature)
+        ctx = _edit_ctx(club, source_kind, source, feature, page_form, bound_option_form=form)
+        return render(request, "character_options/feature_form.html", ctx)
     if form.is_valid():
         form.save()
         return _options_response(request, club, source_kind, source, feature)

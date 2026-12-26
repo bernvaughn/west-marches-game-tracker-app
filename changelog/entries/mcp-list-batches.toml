@@ -1,0 +1,4 @@
+summary = "Your agent can now list the award batches it proposed and see which are still waiting for a game master."
+audience = "gm"
+stories = ["A124"]
+agent_tools = ["list_batches"]

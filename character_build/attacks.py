@@ -28,6 +28,7 @@ class AttackRow:
     properties: str
     ability: str
     working: str
+    trained: bool = True
 
     def as_dict(self):
         return asdict(self)
@@ -102,6 +103,7 @@ def _row(item, scores, proficiency, edition, training, attack_effects):
         properties=weapons.properties_text(item, edition),
         ability=short,
         working=", ".join(working),
+        trained=trained,
     )
 
 

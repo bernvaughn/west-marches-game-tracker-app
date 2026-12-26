@@ -22,7 +22,7 @@ from starting_equipment.magic import MAGIC, magic_claim_done, magic_step_open
 from starting_equipment.models import MagicItemRequest, MagicStartingSlot
 from starting_equipment.services import explain_starting_equipment, needs_choices
 
-from . import life
+from . import inventory_groups, life
 from .access import owns_character
 from .carrying import (
     calculate_carried_weight,
@@ -34,7 +34,7 @@ from .favorites import favorite_item_ids
 from .junk import get_junk_summary
 from .life import can_act, inventory_lock_reason, inventory_lock_url, sell_block_reason
 from .notes import item_notes
-from .player_shop import for_sale_count, stall_block_reason
+from .player_shop import for_sale_count, listed_rows, stall_block_reason
 from .selection import selected_character
 from .sheet import (
     ability_groups,
@@ -306,10 +306,29 @@ def inventory_context(request, character, shared):
         shop_listed = for_sale_count(character)
     else:
         shop_listed = 0
+    listed_ids = (
+        {row.item.pk for row in listed_rows(character)}
+        if shops_on and character.shop_open
+        else set()
+    )
+    inventory_groups.decorate(
+        character,
+        row_dicts,
+        user=request.user,
+        is_owner=shared["is_owner"],
+        attacks={row.item_id: row for row in attack_rows(character, build=load_build(character))},
+        junk=junk,
+        listed_ids=listed_ids,
+    )
+    groups, junk_fold = inventory_groups.group_rows(row_dicts)
+    player_entries = character.player_items.for_club(club).all()
     ctx = {
+        "gear_value_text": inventory_groups.gear_value(row_dicts),
+        "inventory_filters": inventory_groups.filter_chips(row_dicts, len(player_entries)),
         "rows": row_dicts,
-        "favorite_rows": [r for r in row_dicts if r["is_favorite"]],
-        "other_rows": [r for r in row_dicts if not r["is_favorite"]],
+        "inventory_groups": groups,
+        "junk_fold": junk_fold,
+        "has_inventory_rows": bool(row_dicts),
         "carrying_total_hundredths": total_hundredths,
         "carrying_capacity_hundredths": capacity_hundredths,
         "carrying_line": format_carrying_line(total_hundredths, capacity_hundredths),
@@ -325,7 +344,7 @@ def inventory_context(request, character, shared):
             "item", "decided_by"
         ).order_by("-created"),
         "magic_slots": _magic_slots(character),
-        "player_entries": character.player_items.for_club(club).all(),
+        "player_entries": player_entries,
         "can_add_player_item": can_view_inventory(request.user, character),
     }
     template = shared["active_template"]

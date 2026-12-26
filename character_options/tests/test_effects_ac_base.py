@@ -68,7 +68,8 @@ def test_flat_base_requires_unarmored_ac_target_and_condition():
         "Effect 1: A flat base is only for AC without armor."
     ]
     assert _errors(_effect(amount="flat_base", value=17, condition="always")) == [
-        "Effect 1: AC without armor needs the condition no armor, or no armor and no shield."
+        "Effect 1: AC without armor needs the condition no armor, no armor and no shield, "
+        "or light or no armor and no shield."
     ]
 
 

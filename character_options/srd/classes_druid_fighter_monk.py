@@ -10,13 +10,17 @@ Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.
 licensed under the Creative Commons Attribution 4.0 International License (CC-BY-4.0),
 available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
-Descriptions are short summaries. Spellcasting, weapon, armor and tool training and
+Descriptions are short summaries. Spellcasting, tool training and
 scaling numbers stay as text, except the uses, recharge and level-table fields.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass, raise_score
 
 ASI = "Gain the Ability Score Improvement feat or another feat you qualify for."
+
+
+def _armor(*keys):
+    return tuple({"target": "armor_training", "key": key, "amount": "proficient"} for key in keys)
 
 
 def _train(*keys):
@@ -65,7 +69,7 @@ DRUID = SrdClass(
             "Hit die d8. Saves: Intelligence and Wisdom. Choose 2 skills. Simple weapons, "
             "light armor, shields and Herbalism Kit.",
             grants_saves=("intelligence", "wisdom"),
-            effects=_train("simple"),
+            effects=_train("simple") + _armor("light", "shield"),
             choice_kind="skill",
             choice_count=2,
             choice_from=(
@@ -128,7 +132,7 @@ DRUID = SrdClass(
                 SrdOption(
                     "Warden",
                     "Proficiency with Martial weapons and Medium armor training.",
-                    effects=_train("martial"),
+                    effects=_train("martial") + _armor("medium"),
                 ),
             ),
         ),
@@ -220,8 +224,33 @@ DRUID = SrdClass(
                 _f(
                     "Circle of the Land Spells",
                     3,
-                    "After a Long Rest, choose arid, polar, temperate or tropical land. You "
-                    "have the matching Circle spells prepared for your Druid level.",
+                    "Choose arid, polar, temperate or tropical land. You have its Circle "
+                    "spells prepared for your Druid level. The SRD lets you change the land "
+                    "after a Long Rest: change this pick in the build.",
+                    choice_kind="option",
+                    choice_count=1,
+                    options=(
+                        SrdOption(
+                            "Arid Land",
+                            "Druid level 3: Blur, Burning Hands, Fire Bolt. 5: Fireball. "
+                            "7: Blight. 9: Wall of Stone.",
+                        ),
+                        SrdOption(
+                            "Polar Land",
+                            "Druid level 3: Fog Cloud, Hold Person, Ray of Frost. 5: Sleet "
+                            "Storm. 7: Ice Storm. 9: Cone of Cold.",
+                        ),
+                        SrdOption(
+                            "Temperate Land",
+                            "Druid level 3: Misty Step, Shocking Grasp, Sleep. 5: Lightning "
+                            "Bolt. 7: Freedom of Movement. 9: Tree Stride.",
+                        ),
+                        SrdOption(
+                            "Tropical Land",
+                            "Druid level 3: Acid Splash, Ray of Sickness, Web. 5: Stinking "
+                            "Cloud. 7: Polymorph. 9: Insect Plague.",
+                        ),
+                    ),
                 ),
                 _f(
                     "Land's Aid",
@@ -270,7 +299,7 @@ FIGHTER = SrdClass(
             "Hit die d10. Saves: Strength and Constitution. Choose 2 skills. Simple and "
             "Martial weapons, all armor and shields.",
             grants_saves=("strength", "constitution"),
-            effects=_train("simple", "martial"),
+            effects=_train("simple", "martial") + _armor("light", "medium", "heavy", "shield"),
             choice_kind="skill",
             choice_count=2,
             choice_from=(
@@ -498,6 +527,13 @@ MONK = SrdClass(
             2,
             "Speed increases by 10 feet without armor or a shield. The bonus grows at "
             "higher levels.",
+            effects=(
+                {
+                    "target": "speed",
+                    "amount": "level_table",
+                    "condition": "no_armor_no_shield",
+                },
+            ),
             level_table=_table(
                 ["Unarmored Movement"],
                 (2, "+10 ft."),

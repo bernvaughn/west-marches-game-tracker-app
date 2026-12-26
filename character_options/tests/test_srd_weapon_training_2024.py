@@ -63,7 +63,9 @@ def test_core_traits_hold_the_training(seeded, cls, keys):
 def test_protector_and_warden_train_martial(seeded):
     for cls, pick in (("Cleric", "Protector"), ("Druid", "Warden")):
         option = _core_option(seeded, pick)
-        assert [e["key"] for e in option.effects] == ["martial"], cls
+        assert [e["key"] for e in option.effects if e["target"] == "weapon_training"] == [
+            "martial"
+        ], cls
 
 
 def _core_option(club, name):

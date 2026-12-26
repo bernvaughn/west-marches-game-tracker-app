@@ -22,13 +22,14 @@ from map import demo as map_demo
 from newsletter import demo as newsletter_demo
 from pets import demo as pets_demo
 from play_sessions import demo as sessions_demo
+from play_tracker import demo as play_tracker_demo
 from player_characters import demo as characters_demo
 from player_items import demo as player_items_demo
 from quests import demo as quests_demo
 from rewards import demo as rewards_demo
 from shops import demo as shops_demo
 from spells import demo as spells_demo
-from spells.srd_seed import seed_srd_spells
+from spells.srd_seed import seed_srd_feature_spells, seed_srd_spells
 from starting_equipment import demo as starting_equipment_demo
 from wishlist import demo as wishlist_demo
 
@@ -93,6 +94,7 @@ class Command(BaseCommand):
             # Class, species and background features, as a new club gets them.
             seed_srd_features(club)
             seed_srd_spells(club)
+            seed_srd_feature_spells(club)
 
             for module in (
                 characters_demo,
@@ -114,8 +116,11 @@ class Command(BaseCommand):
             # before the goals and the newsletter: it gives Aria the pelts and the issue its loot.
             build_demo.seed(club)
             spells_demo.seed(club)
+            spells_demo.seed_swap_offer(club)
             ac_demo.seed(club)
+            sessions_demo.seed_rsvp_points(club)
             sessions_demo.seed_wrapup(club)
+            sessions_demo.seed_guest_table(club)
             sessions_demo.seed_rumours(club)
             ledger_demo.seed_parcels(club)
             wishlist_demo.seed(club)
@@ -124,6 +129,8 @@ class Command(BaseCommand):
             accounts_demo.seed_invites(club)
             accounts_demo.seed_deactivated_member(club, password)
             rewards_demo.seed(club)
+            # Last, so the play copy snapshots the final sheet.
+            play_tracker_demo.seed(club)
 
         out = self.stdout.write
         out(f"Demo club ready at /c/{club.slug}/")

@@ -32,6 +32,12 @@
         {% endif %}
         <form class="wm-form-actions wm-setup-actions" method="post" action="{% url 'characters:setup_finish' club_slug=character.club.slug pk=character.pk %}">
           {% csrf_token %}
+          {% if can_finish and wear_gear %}
+            <div class="form-check w-100">
+              <input class="form-check-input" type="checkbox" name="wear_gear" value="1" id="wear-gear" checked>
+              <label class="form-check-label" for="wear-gear">Wear {{ wear_names }}</label>
+            </div>
+          {% endif %}
           {% if can_finish %}<button class="btn btn-primary" type="submit" name="action" value="ready">Ready to play</button>{% endif %}
           <button class="btn btn-outline-secondary" type="submit" name="action" value="stop">Stop the guide</button>
         </form>

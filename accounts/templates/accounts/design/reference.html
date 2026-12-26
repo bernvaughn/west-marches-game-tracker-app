@@ -8,6 +8,10 @@
 <nav class="mb-4" aria-label="On this page"><ul class="list-inline">
   {% for gid, title, rows in groups %}<li class="list-inline-item"><a href="#token-{{ gid }}">{{ title }}</a></li>{% endfor %}
   <li class="list-inline-item"><a href="#component-page-header">Components</a></li>
+  <li class="list-inline-item"><a href="#component-fact-chips">Fact chips</a></li>
+  <li class="list-inline-item"><a href="#component-pips">Pips</a></li>
+  <li class="list-inline-item"><a href="#component-level-badge">Level badge</a></li>
+  <li class="list-inline-item"><a href="#component-uses-pips">Uses pips</a></li>
   <li class="list-inline-item"><a href="#component-toast-container">Toast container</a></li>
   <li class="list-inline-item"><a href="#component-command-palette">Command Palette</a></li>
 </ul></nav>
@@ -73,6 +77,31 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
     </tbody>
   </table></div>
   <div class="wm-table-scroll"><table class="table table-sm wm-data-table"><tbody>{% include "components/data_table_empty.html" with cols=4 text="No lines yet." action_url="#" action_label="Add one" %}</tbody></table></div>
+</section>
+
+<section id="component-fact-chips" class="wm-section">
+  <h3>fact chips</h3>
+  <pre tabindex="0">{% verbatim %}<span class="wm-fact-chips"><span class="wm-fact-chip">Action</span><span class="wm-fact-chip wm-fact-chip--own">+7 to hit</span></span>{% endverbatim %}</pre>
+  <span class="wm-fact-chips"><span class="wm-fact-chip">Action</span><span class="wm-fact-chip">120 feet</span><span class="wm-fact-chip">V, S</span><span class="wm-fact-chip wm-fact-chip--own">+7 to hit</span><span class="wm-fact-chip wm-fact-chip--own">DC 15 Dex</span></span>
+</section>
+
+<section id="component-pips" class="wm-section">
+  <h3>pips</h3>
+  <pre tabindex="0">{% verbatim %}1st 4 <span class="wm-pips" aria-hidden="true"><span class="wm-pip"></span>...</span>{% endverbatim %}</pre>
+  <p>1st 4 <span class="wm-pips" aria-hidden="true"><span class="wm-pip"></span><span class="wm-pip"></span><span class="wm-pip"></span><span class="wm-pip"></span></span> 2nd 3 <span class="wm-pips" aria-hidden="true"><span class="wm-pip"></span><span class="wm-pip"></span><span class="wm-pip"></span></span></p>
+</section>
+
+<section id="component-level-badge" class="wm-section">
+  <h3>level_badge</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/level_badge.html" with level=5 label="Level 5" %}{% endverbatim %}</pre>
+  <p>{% include "components/level_badge.html" with level=1 label="Level 1" %} {% include "components/level_badge.html" with level=12 label="Level 12" %} {% include "components/level_badge.html" with level="" %}</p>
+</section>
+
+<section id="component-uses-pips" class="wm-section">
+  <h3>uses_pips</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/uses_pips.html" with count=2 text="2 uses, short rest" recharge="short rest" %}{% endverbatim %}</pre>
+  <p class="wm-muted-line">Up to 10 dots. Above 10, or with no whole number, it shows the text as a badge.</p>
+  <p>{% include "components/uses_pips.html" with count=2 text="2 uses, short rest" recharge="short rest" %} {% include "components/uses_pips.html" with count=12 text="12 uses, long rest" %}</p>
 </section>
 
 <section id="component-banner" class="wm-section">
@@ -464,11 +493,31 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   {% include "components/starter_badge.html" %}
 </section>
 
+<section id="component-filter-chips" class="wm-section">
+  <h3>filter_chips</h3>
+  <p>A row of toggle chips that hide list items in the page. Each item in the target carries <code>data-wm-filter-keys</code>. Pass only the chips that match something.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/filter_chips.html" with chips=chips label="Filter features" target="#sheet-feature-list" %}{% endverbatim %}</pre>
+</section>
+
 <section id="component-dismiss-hint" class="wm-section">
   <h3>dismiss_hint</h3>
   <p>A Dismiss button that hides one dashboard hint for the signed-in member, or for one of their characters. The caller wraps the hint in an element with <code>data-hint</code>. It needs a club, so this page shows the code only.</p>
   <pre tabindex="0">{% verbatim %}{% include "components/dismiss_hint.html" with key="todo:rumours" %}
 {% include "components/dismiss_hint.html" with key="downtime:points_line" character=character label="Hide" %}{% endverbatim %}</pre>
+</section>
+
+<section id="component-inventory-carrying" class="wm-section">
+  <h3>Inventory carrying bar</h3>
+  <p>The Inventory tab starts with the carrying line, a meter and the gear value. The meter turns to the warning color past capacity. The line stays text, so it prints.</p>
+  <div class="wm-inv-summary-strip">
+    <p class="wm-sheet-note">Carrying 70 lb of 120 lb</p>
+    <meter class="wm-carry-bar" min="0" max="12000" value="7000" high="12000" aria-label="Carried weight" aria-valuetext="Carrying 70 lb of 120 lb">Carrying 70 lb of 120 lb</meter>
+    <p class="wm-sheet-note">Gear value: 52 gp 4 sp</p>
+  </div>
+  <div class="wm-inv-summary-strip">
+    <p class="wm-sheet-note">Carrying 130 lb of 120 lb</p>
+    <meter class="wm-carry-bar" min="0" max="12000" value="12000" high="11999" aria-label="Carried weight" aria-valuetext="Carrying 130 lb of 120 lb">Carrying 130 lb of 120 lb</meter>
+  </div>
 </section>
 
 <section id="downtime-chalkboard" class="wm-section">

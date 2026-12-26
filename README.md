@@ -68,7 +68,7 @@ PLAYWRIGHT_BROWSERS_PATH=./pw-browsers uv run python scripts/console_sweep.py
 
 ### New clubs and demo data
 
-The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue with SRD armor numbers and SRD marks, SRD features, the two starting equipment templates (2024 active, 2014 inactive), a General Store with its departments, and the SRD item tags with tagged SRD items. It seeds no characters, quests or maps. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
+The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue with SRD armor numbers, SRD weapon stats, the SRD Common magic items and SRD marks, SRD features, the 339 SRD spells, the SRD spell grants of species and subclass features, 5 attendance points per session, the two starting equipment templates (2024 active, 2014 inactive), a General Store with its departments, and the SRD item tags with tagged SRD items. It seeds no characters, shops of its own, sessions or messages. `seed_starter_content` (`accounts/starter_content.py`) can add example starter content, such as downtime actions, a quest and a map, after `seed_new_club`, by plan and with a review page. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
 
 The seven standard starting packs are containers with their PHB contents, so a character can open them. Coin bags are containers with a coin range (min, max, optional round-to step) instead of slots; opening one rolls an amount and adds a coin line to the ledger.
 
@@ -81,6 +81,17 @@ Additional demo data:
 - **Armor and worked AC**: Chain Mail and Shield carry SRD armor numbers. Borin holds both, marks them as worn and has his AC worked out (18).
 - **Multiclass**: Wren is Rogue 1 / Fighter 1, with a level history row.
 - **Shop details**: the Wandering Caravan buys from a short list (Healing potion, weapons) and enchants items (+1, of Warning). Old Marta has her own first and return greetings.
+- **Play copy**: Tilda has one play copy with a note and a Blessed condition.
+- **Guest table**: Bob guest-GMs an "East ford" table at The Goblin Caves with one pending table update for Aria.
+- **Hit points from levels**: Wren's max HP comes from fixed class levels, not a hand number. She also saves downtime points for "Explore the old watchtower".
+- **Unworn armor**: Pip holds Leather Armor without wearing it, so the wear notice shows.
+- **Message reply**: Bob's handled message about holy water has a reply from the game master.
+- **Auto-approve link**: the "Friends of the table" invite link approves people at once. Rowan's join request still waits.
+- **RSVP points**: Alice's and Bob's characters earned downtime points for their RSVPs to "The Sunless Cellar".
+- **Canceled session**: "The Frozen Ford" is canceled with a reason.
+- **Weekly limit**: the downtime action "Stand a night watch" can be taken once a week.
+- **Planned goal reward**: "Stock the watch-house for winter" has the planned action "Winter feast at the watch-house".
+- **Spell swap**: Tilda is Cleric level 2 and has one open cantrip swap.
 - **GM pins**: the game master has four pinned links on the club home.
 - **Sheet extras**: Aria has a Passive Perception adjustment. Tilda has a History skill mark. Every demo character except Tilda is linked to a species option, so Tilda is the one pending custom value.
 - **Favorites**: Aria favorites her Rope and The Rusty Lantern shop.

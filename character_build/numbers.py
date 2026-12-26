@@ -23,6 +23,7 @@ An ability effect that uses ``ability_mod`` reads the modifier of the base score
 """
 
 import dataclasses
+import re
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
@@ -30,7 +31,7 @@ from django.core.exceptions import ValidationError
 
 from character_build import build as build_module
 from character_options import effects as effect_rules
-from character_options import rules
+from character_options import feature_numbers, rules
 from core import request_memo
 from player_characters.sheet import ability_modifier
 
@@ -45,6 +46,8 @@ _NEEDS = {
     "no_armor": "Needs no armor",
     "no_shield": "Needs no shield",
     "no_armor_no_shield": "Needs no armor and no shield",
+    "no_heavy_armor": "Needs no heavy armor",
+    "light_or_no_armor_no_shield": "Needs light or no armor and no shield",
     "while_on": "Needs the feature on",
 }
 _PROFICIENCY_AMOUNTS = frozenset({"proficient", "expertise", "proficient_or_expertise"})
@@ -244,6 +247,11 @@ def condition_holds(condition, worn, *, on=frozenset(), state_key=""):
         "no_armor": not worn.armor,
         "no_shield": not worn.shield,
         "no_armor_no_shield": not worn.armor and not worn.shield,
+        "no_heavy_armor": not getattr(worn, "heavy_armor", False),
+        "light_or_no_armor_no_shield": not worn.shield
+        and (
+            not worn.armor or getattr(getattr(worn, "armor_item", None), "armor_dex", "") == "full"
+        ),
     }[condition]
 
 
@@ -375,6 +383,14 @@ def _level_in(state, class_id):
     return state.total
 
 
+def _table_amount(ctx, source):
+    """Return the first whole number in the first column of the level table row, or 0."""
+    level = ctx.state.total if source.class_id is None else _level_in(ctx.state, source.class_id)
+    row = feature_numbers.level_row(getattr(source.obj, "level_table", None), level)
+    match = re.search(r"\d+", str(row["values"][0])) if row and row.get("values") else None
+    return int(match.group()) if match else 0
+
+
 def _amount(ctx, source, effect, multiple):
     """Return an effect's amount for a character, or None when a blank score blocks it."""
     amount = effect["amount"]
@@ -390,8 +406,13 @@ def _amount(ctx, source, effect, multiple):
             ctx.state.total if source.class_id is None else _level_in(ctx.state, source.class_id)
         )
         return value * level * multiple
+    if amount == "level_table":
+        return _table_amount(ctx, source) * multiple
     if amount == "proficiency":
         return ctx.bonus * multiple
+    if amount == "base_ability":
+        mod = ctx.modifiers.get(effect.get("ability"))
+        return None if mod is None else value + mod
     if amount == "ability_mod":
         mod = ctx.modifiers.get(effect.get("ability"))
         return None if mod is None else mod * multiple

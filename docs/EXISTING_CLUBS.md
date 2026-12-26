@@ -34,8 +34,11 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Good first pick on the SRD Human Versatile and Epic Boon choices | 2026-12-23 (U945) | `seed_srd_features --all --apply` | `srd_recommended_picks` |
 | Ranged attack bonus on SRD Archery | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_archery` |
 | Weapon training on 2024 SRD class Core Traits | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_weapon_training_2024` |
+| Armor and shield training on 2024 SRD class Core Traits, Protector, Warden and multiclass traits | 2026-12-26 (U1661) | `seed_srd_features --all --apply` | `srd_armor_training_2024` |
+| Armor and shield training on 2014 SRD class Proficiencies, Life Domain and multiclass traits | 2026-12-26 (U1661) | `seed_srd_features --all --apply` | `srd_armor_training_2014` |
 | Eldritch Invocation picks by level on the SRD Warlock (both editions); a warlock above level 1 gets open invocation picks | 2026-12-24 (U1105) | `seed_srd_features --all --apply` | `srd_invocation_counts` |
 | Tool proficiency on the SRD Acolyte, Criminal, Sage and Soldier backgrounds. A Soldier character gets one open tool pick (a gaming set) | 2026-12-24 (U1089) | `seed_srd_features --all --apply` | `srd_background_tools` |
+| Resistance, speed and skill effects on SRD rows whose text states them: Tiefling and Dwarf resistance, Barbarian Fast Movement, Monk Unarmored Movement, Ranger Roving and the Skilled feat | 2026-12-26 (U1664) | `seed_srd_features --all --apply` | `srd_permanent_rules` |
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | Advantage on initiative for SRD Feral Instinct (2014, 2024) and Remarkable Athlete (2024) | 2026-12-18 (U715) | `seed_srd_features --all --apply` | `srd_initiative_advantage` |
@@ -50,6 +53,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Weapon training on SRD multiclass traits (both editions) and 2014 Dwarven Combat Training and High Elf weapon training | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_multiclass_weapon_training` |
 | Weapon training on the 2014 SRD class Proficiencies features | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_weapon_training_2014` |
 | SRD 5.2.1 spells with their full text and classes | 2026-12-19 (U750) | `seed_srd_spells --all --apply` | `srd_spells` |
+| SRD spell grants on species and subclass features (Elf, Gnome and Tiefling lineages, four subclasses) and the four land choices of Circle of the Land Spells | 2026-12-25 (U1552, U1553) | `seed_srd_feature_spells --all --apply` (run after `seed_srd_spells --all --apply`) | `srd_feature_spells` |
 | Spellcasting ability and caster type on the SRD Spellcasting and Pact Magic features (both editions) | 2026-12-19 (U751) | `seed_srd_features --all --apply` | `srd_spellcasting` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` | `rules_edition_templates` |
 | SRD prices for 10 tools, instruments and gaming sets; the 2014 template keeps only the SRD Acolyte kit | 2026-12-18 (U366) | `fix_srd_prices_and_2014_kits --all --apply` (run after `seed_rules_edition_templates --all --apply`) | `srd_prices_2014_kits` |
@@ -131,6 +135,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_enchantments` | Dry run | `--apply` |
 | `seed_srd_features` | Dry run | `--apply` |
 | `seed_srd_spells` | Dry run | `--apply` |
+| `seed_srd_feature_spells` | Dry run | `--apply` |
 | `seed_subclass_choices` | Dry run | `--apply` |
 | `seed_shop_departments` | Dry run | `--apply` |
 | `assign_club_owners` | Dry run | `--apply` |
@@ -284,6 +289,14 @@ Needed for clubs created before 2026-12-19.
 Adds the 339 spells of the SRD 5.2.1 (edition 2024, marked SRD) with their full text, scaling text and classes. It adds only the spells the club lacks, matched by name in any case, archived ones included. On an SRD spell the club did not edit, it fills blank fields and links classes when the spell has none. It never overwrites a club's value. It skips a spell that the club wrote itself and lists each edited SRD spell it kept. A class the club renamed gets no link and shows in the "No matching class" line. Dry run by default; `--apply` writes. Idempotent.
 
 Run `seed_srd_features --all --apply` as well. It gives the SRD Spellcasting and Pact Magic features their spellcasting ability (U751), so the sheet can work out spell numbers.
+
+### `seed_srd_feature_spells (--club <slug> | --all) [--apply] [--force]`
+
+Needed for clubs created before 2026-12-25. Run `seed_srd_spells --all --apply` first, because a grant needs its spell.
+
+Adds the SRD 5.2.1 spell grants of species and subclass features (edition 2024): the Elf, Gnome and Tiefling lineages and four subclass lists. It also adds the four land choices of Circle of the Land Spells, each with its grants. It adds grants only to a slot that has none. A slot is one feature with no option, or one option. It never changes or removes a grant a club has. A feature, option or spell the club renamed shows in the "No matching" lines and gets nothing. Dry run by default; `--apply` writes.
+
+A club that already has the `srd_feature_spells` catch-up row is skipped, because a re-run would bring back a slot the club emptied. Use `--force` to run it anyway. With `--force` it adds grants only to empty slots.
 
 ### `seed_shop_departments (--club <slug> | --all) [--apply]`
 

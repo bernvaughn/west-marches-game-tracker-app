@@ -8,7 +8,7 @@ from django.urls import resolve
 from accounts.models import Membership
 from character_build import adjustments
 from core import request_memo
-from spells import panel_spells
+from spells import casting, panel_spells
 from spells.models import CharacterSpell, Spell
 from spells.tests import factories
 
@@ -151,7 +151,7 @@ def test_own_numbers_and_orphans(club_x, owner_m, player):
         ("Light", ""),
     ]
     assert spells["picks"][0]["own"] == "DC 15 Dexterity save"
-    assert [s.name for s in ctx["orphans"]] == ["Orphan"]
+    assert [i["spell"].name for i in ctx["orphans"]] == ["Orphan"]
 
 
 @pytest.mark.story("U752")
@@ -175,3 +175,80 @@ def test_query_pin_and_render(club_x, owner_m, player, other_player, django_asse
         assert "Choose spells" not in render_to_string("spells/_panel_spells.html", other)
     finally:
         request_memo._store.reset(token)
+
+
+@pytest.mark.story("U1558")
+def test_own_chips_and_rows(club_x, owner_m, player):
+    wizard, character = _wizard5(club_x, owner_m, intelligence=18)
+    key = f"class-{wizard.pk}"
+    bolt, ball = factories.fire_bolt(club_x), factories.fireball(club_x)
+    for spell, list_name in ((bolt, "cantrip"), (ball, "spell")):
+        CharacterSpell.objects.create(
+            character=character, spell=spell, source_key=key, list=list_name
+        )
+    ctx = panel_spells.context(_request(player), character)
+    cantrips, spells = ctx["blocks"][0]["rows"]
+    assert cantrips["picks"][0]["chips"][0] == "+7 to hit"
+    assert spells["picks"][0]["chips"][0] == "DC 15 Dex"
+    assert ctx["blocks"][0]["attack_text"] == "+7"
+    assert ctx["blocks"][0]["ability"] == "Intelligence"
+    assert ctx["slot_rows"][0]["label"] == "1st"
+    assert len(ctx["slot_rows"][0]["pips"]) == ctx["slot_rows"][0]["total"]
+    html = render_to_string("spells/_panel_spells.html", ctx)
+    assert '<details class="wm-sheet-spell"' in html
+    assert "Fire Bolt" in html and "Spell attack" in html
+
+
+@pytest.mark.story("U1558")
+def test_own_chips_damage_and_no_source(club_x):
+    ball = factories.fireball(club_x)
+    assert casting.own_chips(ball, None, {}, 5) == [f"{ball.damage_dice} {ball.damage_type}"]
+    bolt = factories.fire_bolt(club_x)
+    bolt.scaling_table = {
+        "columns": ["Damage"],
+        "rows": [{"level": 1, "values": ["1d10"]}, {"level": 5, "values": ["2d10"]}],
+    }
+    assert casting.own_chips(bolt, None, {}, 5) == ["2d10 fire"]
+    assert casting.own_chips(bolt, None, {}, 4) == ["1d10 fire"]
+
+
+def _picked(club_x, owner_m, specs):
+    wizard, character = _wizard5(club_x, owner_m, intelligence=18)
+    key = f"class-{wizard.pk}"
+    for i, (level, extra) in enumerate(specs):
+        spell = Spell.objects.create(club=club_x, name=f"Spell {i}", level=level, **extra)
+        CharacterSpell.objects.create(
+            character=character,
+            spell=spell,
+            source_key=key,
+            list="cantrip" if level == 0 else "spell",
+        )
+    return character
+
+
+@pytest.mark.story("U1560")
+def test_five_spells_have_no_filter_row(club_x, owner_m, player):
+    character = _picked(club_x, owner_m, [(1, {})] * 5)
+    ctx = panel_spells.context(_request(player), character)
+    assert ctx["spell_filters"] is None
+    assert "data-spell-chips" not in render_to_string("spells/_panel_spells.html", ctx)
+
+
+@pytest.mark.story("U1560")
+def test_six_spells_have_filter_chips(club_x, owner_m, player):
+    specs = [(0, {}), (1, {}), (1, {}), (3, {"concentration": True}), (3, {}), (0, {})]
+    character = _picked(club_x, owner_m, specs)
+    ctx = panel_spells.context(_request(player), character)
+    filters = ctx["spell_filters"]
+    assert [(lv["value"], lv["label"]) for lv in filters["levels"]] == [
+        (0, "Cantrips"),
+        (1, "1st"),
+        (3, "3rd"),
+    ]
+    assert filters["concentration"] is True
+    assert filters["ritual"] is False
+    html = render_to_string("spells/_panel_spells.html", ctx)
+    assert 'role="group" aria-label="Filter spells"' in html
+    assert "no-print" in html
+    assert 'aria-pressed="true" data-spell-filter="all"' in html
+    assert 'data-spell-filter="ritual"' not in html

@@ -18,17 +18,17 @@ from django.urls import reverse
 
 BUDGETS = {
     "player_sheet": 52,
-    "player_town": 70,  # +2: the points line reads actions and the dismissal
+    "player_town": 71,  # +2: points line; +1: the "Stand a night watch" weekly limit
     "player_shops": 37,
     "player_shop": 41,
     "player_quests": 23,
-    "player_downtime": 41,
+    "player_downtime": 42,  # +1: the "Stand a night watch" weekly limit
     "gm_items": 34,  # +1 each on admin pages: "Characters of people who left" count
     "gm_quest_form": 26,
     "gm_shop": 35,
     "player_rewards": 31,
     "gm_grant": 36,
-    "gm_sheet": 63,  # +1: "Characters of people who left" count
+    "gm_sheet": 64,  # +1: "Characters of people who left" count; +1: seeded spell grants load
     "player_shop_table": 44,
     "player_sheet_inventory": 61,
 }

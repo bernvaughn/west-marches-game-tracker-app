@@ -13,6 +13,7 @@ from play_sessions.models import (
     PlaySession,
     SessionSettings,
 )
+from play_sessions.services import cancel_session
 from play_sessions.services_attendance import save_attendance, set_player_rsvp
 
 
@@ -101,6 +102,19 @@ def seed(club):
         },
     )
 
+    frozen_start = club_local_19(8)
+    frozen, _ = PlaySession.objects.get_or_create(
+        club=club,
+        title="The Frozen Ford",
+        defaults={
+            "starts_at": frozen_start,
+            "ends_at": frozen_start + timedelta(hours=3),
+            "location": "The ford east of the goblin warren",
+            "notes": "Called off for ice.",
+        },
+    )
+    cancel_session(frozen, "The ford is iced over. We play again next week.")
+
     # RSVPs (idempotent via update_or_create)
     if alice and bob:
         set_player_rsvp(session3, alice, PlayerRSVP.Answer.YES, gm_user)
@@ -126,6 +140,48 @@ def seed(club):
     wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
     if wren:
         AttendanceHint.objects.get_or_create(session=session3, character=wren)
+
+
+def seed_rsvp_points(club):
+    """Pay the downtime points due for RSVPs. Call it after the downtime seed."""
+    from . import rsvp_awards
+
+    rsvp_awards.pay_due_rsvp_points(club)
+
+
+def seed_guest_table(club):
+    """Bob guest-GMs an East ford table at The Goblin Caves with one pending update for Aria."""
+    from player_characters.models import Character
+
+    from .models import SessionAttendance, SessionTable, TableUpdate
+    from .table_updates import validate_payload
+
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    bob = Membership.objects.filter(club=club, user__email="bob@example.com").first()
+    session = PlaySession.objects.filter(club=club, title="The Goblin Caves").first()
+    aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
+    if not (gm and bob and session and aria):
+        return
+    table, _ = SessionTable.objects.get_or_create(
+        session=session,
+        gm=bob.user,
+        defaults={"name": "East ford", "gm_is_guest": True, "created_by": gm.user},
+    )
+    SessionAttendance.objects.filter(session=session, character=aria).update(table=table)
+    if table.updates.exists():
+        return
+    payload = validate_payload(
+        {
+            "played": [aria.pk],
+            "characters": [{"character_id": aria.pk, "xp": 150}],
+            "recap": "Aria scouted the east ford and found goblin tracks.",
+        },
+        table,
+        bob.user,
+    )
+    TableUpdate.objects.create(
+        table=table, source=TableUpdate.Source.GUEST, proposed_by=bob.user, payload=payload
+    )
 
 
 def seed_rumours(club):

@@ -9,7 +9,7 @@ from accounts.club_seeding import seed_new_club
 from accounts.models import Club, Membership, SiteFeedback, User
 from agent_access.models import AgentConnection, ProposedChange
 from character_options.defaults import DEFAULT_CLASSES
-from character_options.models import Background, CharacterClass, Species
+from character_options.models import Background, CharacterClass, OptionFeature, Species
 from downtime.models import DowntimeAction, DowntimePointRequest
 from items.models import Item, ItemTag
 from items.srd_armor import SRD_ARMOR
@@ -20,6 +20,9 @@ from player_characters.models import Character, ItemNote
 from player_items.models import PlayerNotice
 from quests.models import Quest
 from shops.models import Shop
+from spells.models import FeatureSpell
+from spells.srd.feature_grants import FEATURE_GRANTS
+from spells.srd_seed import seed_srd_feature_spells
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
     MagicEntitlement,
@@ -200,6 +203,7 @@ def test_seed_new_club_return_value(club):
         "options",
         "srd_features",
         "srd_spells",
+        "srd_feature_spells",
         "starting_equipment",
         "general_store",
         "item_tags",
@@ -271,9 +275,9 @@ def test_view_seeds_club_creates_item_tags(site_admin, login):
 
 
 def test_seed_new_club_item_count_matches_docs(club):
-    """README.md and docs/DATA_MODEL.md say "about 175 items". Update them if this fails."""
+    """docs/DATA_MODEL.md says "about 190 items". Update it if this fails."""
     seed_new_club(club)
-    assert 150 <= Item.objects.filter(club=club).count() <= 190
+    assert 180 <= Item.objects.filter(club=club).count() <= 210
 
 
 def test_new_club_has_choice_groups():
@@ -481,6 +485,91 @@ def test_seed_srd_armor_failure_rolls_back_club(club, monkeypatch):
             seed_new_club(club)
     assert Species.objects.filter(club=club).count() == 0
     assert Item.objects.filter(club=club).count() == 0
+
+
+def test_new_club_has_srd_spells_weapons_magic_and_award_points(club):
+    from play_sessions.models import SessionSettings
+    from spells.models import Spell
+
+    seed_new_club(club)
+    assert Spell.objects.filter(club=club).count() == 339
+    longsword = Item.objects.get(club=club, name="Longsword")
+    assert longsword.damage_dice == "1d8"
+    assert longsword.mastery
+    assert Item.objects.filter(club=club, name="Potion of Healing").exists()
+    assert SessionSettings.objects.get(club=club).award_points == 5
+
+
+def test_second_seed_adds_no_spells(club):
+    from spells.models import Spell
+
+    seed_new_club(club)
+    count = Spell.objects.filter(club=club).count()
+    seed_new_club(club)
+    assert Spell.objects.filter(club=club).count() == count
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "seed_srd_spells",
+        "seed_srd_feature_spells",
+        "seed_srd_weapons",
+        "seed_srd_common_magic",
+    ],
+)
+def test_srd_seeder_failure_rolls_back_club(club, monkeypatch, name):
+    """A failure in each SRD seeder rolls back the whole club seeding."""
+
+    def boom(club, **kwargs):
+        raise StartingEquipmentSeedError("seeder failed")
+
+    monkeypatch.setattr(f"accounts.club_seeding.{name}", boom)
+    with pytest.raises(StartingEquipmentSeedError):
+        with transaction.atomic():
+            seed_new_club(club)
+    assert Species.objects.filter(club=club).count() == 0
+    assert Item.objects.filter(club=club).count() == 0
+
+
+@pytest.mark.story("U1552")
+def test_new_club_has_srd_feature_spells(club):
+    """A new club holds every SRD grant; a repeat run adds none."""
+    result = seed_new_club(club)
+    report = result["srd_feature_spells"]
+    total = sum(len(names) for *_, grants in FEATURE_GRANTS for _, names in grants)
+    assert report.added == total
+    assert report.lines == []
+    assert FeatureSpell.objects.filter(feature__club=club).count() == total
+    drow = FeatureSpell.objects.filter(option__name="Drow", feature__club=club)
+    assert [g.spell.name for g in drow] == ["Dancing Lights", "Faerie Fire", "Darkness"]
+    assert all(g.always_prepared for g in FeatureSpell.objects.filter(feature__club=club))
+    again = seed_new_club(club)["srd_feature_spells"]
+    assert again.added == 0
+    assert FeatureSpell.objects.filter(feature__club=club).count() == total
+
+
+@pytest.mark.story("U1552")
+def test_srd_feature_spells_keep_club_edits(club):
+    """A slot the club edited or emptied of one grant is not refilled."""
+    seed_new_club(club)
+    drow = FeatureSpell.objects.filter(option__name="Drow", feature__club=club)
+    drow.filter(spell__name="Darkness").delete()
+    infernal = FeatureSpell.objects.filter(option__name="Infernal", feature__club=club)
+    infernal.update(level=7)
+    report = seed_srd_feature_spells(club)
+    assert report.added == 0
+    assert report.kept_slots == len(FEATURE_GRANTS)
+    assert drow.count() == 2
+    assert set(infernal.values_list("level", flat=True)) == {7}
+
+
+@pytest.mark.story("U1552")
+def test_srd_feature_spells_dry_run_rolls_back(club):
+    seed_new_club(club)
+    FeatureSpell.objects.filter(feature__club=club).delete()
+    assert seed_srd_feature_spells(club, apply=False).added > 0
+    assert not FeatureSpell.objects.filter(feature__club=club).exists()
 
 
 def test_demo_new_club_parity():
@@ -723,3 +812,88 @@ def test_new_club_has_no_demo_only_rows():
 
     # No quests (new clubs start with zero quests)
     assert not Quest.objects.filter(club=new_club).exists()
+
+
+def _circle_feature(club):
+    return OptionFeature.objects.for_club(club).get(
+        name="Circle of the Land Spells", edition="2024", is_srd=True
+    )
+
+
+def _strip_circle_feature(feature):
+    """Put the feature back in the shape an earlier release seeded."""
+    FeatureSpell.objects.filter(feature=feature).delete()
+    feature.options.all().delete()
+    feature.choice_kind = ""
+    feature.choice_count = 0
+    feature.save()
+
+
+@pytest.mark.story("U1553")
+def test_new_club_circle_of_the_land_has_land_options(club):
+    seed_new_club(club)
+    feature = _circle_feature(club)
+    assert (feature.choice_kind, feature.choice_count) == ("option", 1)
+    assert list(feature.options.order_by("sort_order").values_list("name", flat=True)) == [
+        "Arid Land",
+        "Polar Land",
+        "Temperate Land",
+        "Tropical Land",
+    ]
+    for option in feature.options.all():
+        assert FeatureSpell.objects.filter(feature=feature, option=option).count() == 6
+
+
+@pytest.mark.story("U1553")
+def test_seed_srd_feature_spells_backfills_circle_of_the_land(club):
+    seed_new_club(club)
+    feature = _circle_feature(club)
+    _strip_circle_feature(feature)
+    report = seed_srd_feature_spells(club)
+    assert report.filled_choices == 1
+    assert report.added == 24
+    assert feature.options.count() == 4
+    feature.refresh_from_db()
+    assert (feature.choice_kind, feature.choice_count) == ("option", 1)
+    again = seed_srd_feature_spells(club)
+    assert (again.filled_choices, again.added) == (0, 0)
+    assert feature.options.count() == 4
+
+
+@pytest.mark.story("U1553")
+def test_seed_srd_feature_spells_leaves_edited_circle_feature(club):
+    seed_new_club(club)
+    feature = _circle_feature(club)
+    _strip_circle_feature(feature)
+    feature.srd_edited = True
+    feature.save()
+    report = seed_srd_feature_spells(club)
+    assert report.filled_choices == 0
+    assert report.added == 0
+    assert feature.options.count() == 0
+    assert sum("No matching option" in line for line in report.lines) == 4
+
+
+@pytest.mark.story("U1553")
+def test_circle_of_the_land_polar_grants_for_druid_level_5(club, player):
+    from character_build.models import CharacterChoice
+    from character_options.models import Subclass
+    from spells import grants
+    from spells.tests import factories
+
+    seed_new_club(club)
+    owner = Membership.objects.get(user=player, club=club)
+    druid = CharacterClass.objects.for_club(club).filter(name="Druid").first()
+    subclass = Subclass.objects.for_club(club).get(
+        name="Circle of the Land", character_class=druid, edition="2024"
+    )
+    slot = OptionFeature.objects.for_club(club).get(
+        character_class=druid, choice_kind="subclass", edition="2024"
+    )
+    feature = _circle_feature(club)
+    polar = feature.options.get(name="Polar Land")
+    hero = factories.caster(club, owner, [(druid, 5)])
+    CharacterChoice.objects.create(character=hero, feature=slot, slot=0, subclass=subclass)
+    CharacterChoice.objects.create(character=hero, feature=feature, slot=0, option=polar)
+    found = {g.spell.name for g in grants.for_character(hero)}
+    assert found == {"Fog Cloud", "Hold Person", "Ray of Frost", "Sleet Storm"}

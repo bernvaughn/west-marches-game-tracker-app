@@ -1,0 +1,4 @@
+summary = "An agent can list the features and feats whose text states a rule that no effect carries, with the effect to add."
+audience = "admin"
+stories = ["A140", "A141", "A142"]
+agent_tools = ["list_effect_gaps"]

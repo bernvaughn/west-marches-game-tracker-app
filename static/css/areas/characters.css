@@ -297,10 +297,10 @@
 
 /* U69: ability scores, combat stats and the sheet-style edit page */
 .wm-sheet-abilities { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wm-space-2); grid-template-columns: repeat(3, 1fr); }
-.wm-sheet-ability { display: flex; flex-direction: column; align-items: center; padding: var(--wm-space-1); border: 1px solid var(--wm-border, currentColor); border-radius: var(--wm-radius-md, 6px); }
+.wm-sheet-ability { display: flex; flex-direction: column; align-items: center; padding: var(--wm-space-1); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-md, 6px); }
 .wm-sheet-ability-abbr { font-size: var(--wm-text-sm); color: var(--wm-text-muted); font-weight: 600; }
-.wm-sheet-ability-score { font-size: var(--wm-text-xl); font-weight: 600; line-height: 1.2; }
-.wm-sheet-ability-mod { font-size: var(--wm-text-sm); font-variant-numeric: tabular-nums; }
+.wm-sheet-ability-mod { font-size: var(--wm-text-xl); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.wm-sheet-ability-scoreline { font-size: var(--wm-text-sm); color: var(--wm-text-muted); font-variant-numeric: tabular-nums; }
 .wm-sheet-stats { display: grid; grid-template-columns: auto 1fr; gap: var(--wm-space-1) var(--wm-space-3); margin: 0; }
 .wm-sheet-stats dt { font-weight: 400; color: var(--wm-text-muted); }
 .wm-sheet-stats dd { margin: 0; font-weight: 600; }
@@ -386,17 +386,46 @@
 }
 .wm-open-pill:hover { border-color: var(--wm-text); }
 .wm-open-pill:focus-visible { outline: var(--wm-focus-outline); outline-offset: 2px; }
-/* Phone inventory: one compact row per item. Only the Item column and the actions menu show. */
+/* Inventory groups: Worn, Favorites, Pack and a Junk fold. One table on every screen; below
+   576 px each row is a stacked block. Print keeps the table. */
+.wm-inv-group-head th {
+  background: var(--wm-surface-sunken); font-size: var(--wm-text-sm);
+  font-weight: 600; padding-block: 0.4rem;
+}
+.wm-inv-fold-toggle { padding-inline: 0; font-weight: 600; text-decoration: none; }
+.wm-inv-fold-toggle[aria-expanded="true"] .wm-icon { transform: rotate(90deg); }
+.wm-inv-sell-all { margin-inline-start: 0.5rem; }
+.wm-inv-summary { font-size: var(--wm-text-sm); color: var(--wm-text-muted); }
+.wm-ac-preview { overflow-wrap: anywhere; }
+.wm-ac-preview--up { color: var(--wm-success); font-weight: 600; }
+.wm-ac-preview--down { color: var(--wm-danger); font-weight: 600; }
+.wm-inv-phone-only { display: none; }
+.wm-inv-main-action { margin-inline-end: 0.25rem; }
+@media screen {
+  .wm-sheet-inventory .wm-inv-table .wm-inv-junk-body:not(.is-open) { display: none; }
+}
 @media screen and (max-width: 575.98px) {
-  .wm-sheet-inventory .wm-sheet-table thead th:not(:first-child, .wm-row-actions-cell),
-  .wm-sheet-inventory .wm-sheet-table tbody td:not(:first-child, .wm-row-actions-cell) { display: none; }
-  .wm-sheet-inventory .wm-sheet-table { table-layout: fixed; width: 100%; min-width: 0; }
-  .wm-sheet-inventory .wm-sheet-table :is(th, td).wm-row-actions-cell { width: var(--wm-size-touch); padding-inline: 0; }
-  .wm-sheet-inventory .wm-sheet-table :is(th, td):first-child { width: auto; overflow-wrap: anywhere; }
-  .wm-sheet-inventory .wm-inv-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
-  .wm-sheet-inventory .wm-sheet-owned-inline { display: flex; align-items: center; margin-left: 0; }
+  .wm-sheet-inventory .wm-inv-table,
+  .wm-sheet-inventory .wm-inv-table tbody,
+  .wm-sheet-inventory .wm-inv-table tr,
+  .wm-sheet-inventory .wm-inv-table th[scope="colgroup"] { display: block; width: 100%; min-width: 0; }
+  .wm-sheet-inventory .wm-inv-table thead { display: none; }
+  .wm-sheet-inventory .wm-inv-table tbody > tr:not(.wm-inv-group-head) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+    border-bottom: 1px solid var(--wm-border);
+  }
+  .wm-sheet-inventory .wm-inv-table td { border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .wm-sheet-inventory .wm-inv-table td:first-child { grid-column: 1; grid-row: 1 / span 2; }
+  .wm-sheet-inventory .wm-inv-table td.wm-col-qty { grid-column: 2; grid-row: 1; text-align: end; }
+  .wm-sheet-inventory .wm-inv-table td.wm-row-actions-cell {
+    grid-column: 2; grid-row: 2; display: flex; align-items: center; justify-content: flex-end;
+  }
+  .wm-sheet-inventory .wm-inv-table td.wm-col-value,
+  .wm-sheet-inventory .wm-inv-table td.wm-col-weight { display: none; }
+  .wm-inv-phone-only { display: block; }
   .wm-sheet-inventory .wm-inv-main .wm-badge { white-space: normal; overflow-wrap: anywhere; }
-  .wm-sheet-inventory .wm-row-actions .btn {
+  .wm-sheet-inventory .wm-row-actions .btn,
+  .wm-sheet-inventory .wm-inv-main-action {
     min-width: var(--wm-size-touch); min-height: var(--wm-size-touch);
   }
   .wm-sheet-inventory .wm-row-menu .dropdown-item { min-height: var(--wm-size-touch); }
@@ -609,7 +638,7 @@
 /* U867: Combat card tiles. Four number tiles, then XP and Downtime points. */
 .wm-sheet-combat { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--wm-space-2) var(--wm-space-3); }
 .wm-sheet-combat .wm-sheet-stat { display: flex; flex-direction: column; min-width: 0; }
-.wm-sheet-combat .wm-sheet-stat dt { font-size: var(--wm-text-sm, 0.875rem); }
+.wm-sheet-combat .wm-sheet-stat dt { font-size: var(--wm-text-sm); }
 .wm-sheet-combat .wm-sheet-stat:not(.wm-sheet-stat-wide) dd { font-size: var(--wm-text-xl, 1.5rem); }
 .wm-sheet-combat .wm-sheet-stat-wide { grid-column: 1 / -1; }
 @media (min-width: 768px) {
@@ -631,3 +660,81 @@
 /* The wrap takes no space in the line, so a label never wraps because of its button. */
 .wm-sheet-combat dt .wm-explain-wrap { position: absolute; }
 @media (max-width: 767.98px) { .wm-sheet-combat { column-gap: var(--wm-space-6); } }
+
+/* Level-up celebration: its own card, centered, one small controls row. */
+.wm-level-up-celebration h2 { text-align: center; }
+.wm-level-up-celebration [data-fanfare] [data-wm-reveal] > ul.wm-reward-grid {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 12rem));
+  justify-content: center;
+}
+.wm-level-up-celebration .wm-open-controls { flex-wrap: nowrap; }
+
+/* No empty Notices box after the last notice is dismissed. */
+.wm-sheet-extra[data-sheet-section="player_notices"]:not(:has(.list-group-item)) { display: none; }
+.wm-swap-details { margin: 0 0 var(--wm-space-2) var(--wm-space-4); }
+.wm-spell-details [data-spell-text] { margin-top: var(--wm-space-1); overflow-wrap: anywhere; }
+
+@media print { .wm-sheet-ability-groups { grid-template-columns: repeat(2, 1fr); } }
+
+/* Spells tab: stat strip, compact rows, text on tap */
+.wm-sheet-spells-layout { display: grid; gap: var(--wm-space-3); grid-template-columns: minmax(0, 1fr); }
+.wm-spell-strip { display: grid; gap: var(--wm-space-2); align-content: start; min-width: 0; }
+.wm-spell-strip-label { font-family: var(--wm-font-heading); font-size: var(--wm-text-sm); margin: 0 0 var(--wm-space-1); }
+.wm-spell-numbers { display: flex; flex-wrap: wrap; gap: var(--wm-space-2); }
+.wm-spell-number, .wm-spell-slots { border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); padding: 0 var(--wm-space-2); min-width: 0; }
+.wm-spell-number[open], .wm-spell-slots[open] { flex: 1 1 100%; }
+.wm-spell-number > summary, .wm-spell-slots > summary, .wm-sheet-spell-summary {
+  min-height: var(--wm-size-touch); display: flex; align-items: center; gap: var(--wm-space-2); cursor: pointer;
+}
+.wm-spell-slots > summary { flex-wrap: wrap; row-gap: 0; padding: var(--wm-space-1) 0; }
+.wm-spell-number-name { color: var(--wm-text-muted); font-size: var(--wm-text-sm); }
+.wm-spell-number-value { font-size: var(--wm-text-xl); font-variant-numeric: tabular-nums; }
+.wm-spell-slot { display: inline-flex; align-items: center; gap: var(--wm-space-1); font-size: var(--wm-text-sm); }
+.wm-spell-group-title { font-family: var(--wm-font-heading); font-size: var(--wm-text-sm); margin: var(--wm-space-2) 0 var(--wm-space-1); }
+.wm-sheet-spell-list { list-style: none; margin: 0 0 var(--wm-space-2); padding: 0; display: grid; gap: var(--wm-space-1); }
+.wm-sheet-spell-item { min-width: 0; }
+.wm-sheet-spell { border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); padding: 0 var(--wm-space-2); background: var(--wm-surface-raised); }
+.wm-sheet-spell-summary { display: grid; gap: 1px; align-content: center; padding: var(--wm-space-1) 0; }
+.wm-sheet-spell-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-1) var(--wm-space-2); min-width: 0; }
+.wm-sheet-spell-name { font-weight: 600; }
+.wm-sheet-spell-meta { font-size: var(--wm-text-xs); color: var(--wm-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm-sheet-spell-facts { flex-wrap: nowrap; overflow: hidden; }
+.wm-sheet-spell-body { padding: var(--wm-space-1) 0 var(--wm-space-2); border-top: 1px solid var(--wm-border); }
+@media (min-width: 768px) {
+  .wm-sheet-spells-layout { grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); align-items: start; }
+}
+@media (min-width: 992px) {
+  .wm-sheet-spell-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media print {
+  .wm-sheet-spells-layout { display: block; }
+  .wm-sheet-spell-list { display: block; }
+  .wm-sheet-spell-summary { display: block; min-height: 0; }
+  .wm-sheet-spell-summary::-webkit-details-marker, .wm-spell-number > summary::-webkit-details-marker { display: none; }
+}
+
+/* Spells tab filter chips. The off class hides on screen only, so print shows every spell. */
+.wm-spell-chips .btn { min-height: var(--wm-size-touch); }
+.wm-spell-chips .btn[aria-pressed="true"] {
+  background: var(--wm-accent);
+  border-color: var(--wm-accent);
+  color: var(--wm-on-accent);
+}
+@media screen {
+  .wm-spell-off { display: none !important; }
+}
+
+/* Inventory tab: summary strip, carrying bar and filter chips. */
+.wm-inv-summary-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-2) var(--wm-space-3); }
+.wm-inv-summary-strip > p { margin: 0; }
+.wm-carry-bar { inline-size: min(12rem, 100%); height: 0.75rem; }
+.wm-inv-chips { margin-block: var(--wm-space-2); }
+.wm-inv-chips .btn { min-height: var(--wm-size-touch); }
+.wm-inv-chips .btn[aria-pressed="true"] {
+  background: var(--wm-accent);
+  border-color: var(--wm-accent);
+  color: var(--wm-on-accent);
+}
+@media screen {
+  .wm-inv-off { display: none !important; }
+}

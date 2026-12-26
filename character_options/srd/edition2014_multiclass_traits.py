@@ -50,6 +50,10 @@ def _train(*keys):
     return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
 
 
+def _armor(*keys):
+    return tuple({"target": "armor_training", "key": key, "amount": "proficient"} for key in keys)
+
+
 def _multiclass(cls, minimum, gained, tail=_FEATURES, effects=(), **choice):
     text = f"Needs {minimum}. You gain proficiency with {gained}." + tail
     return SrdClass(
@@ -67,7 +71,7 @@ CLASSES = (
         "Barbarian",
         "Strength 13",
         "shields, simple weapons and martial weapons",
-        effects=_train("simple", "martial"),
+        effects=_train("simple", "martial") + _armor("shield"),
     ),
     _multiclass(
         "Bard",
@@ -75,19 +79,27 @@ CLASSES = (
         "light armor, one skill of your choice and one musical instrument of your choice",
         _FEATURES + _SLOTS,
         **_SKILL,
+        effects=_armor("light"),
     ),
-    _multiclass("Cleric", "Wisdom 13", "light armor, medium armor and shields", _FEATURES + _SLOTS),
+    _multiclass(
+        "Cleric",
+        "Wisdom 13",
+        "light armor, medium armor and shields",
+        _FEATURES + _SLOTS,
+        effects=_armor("light", "medium", "shield"),
+    ),
     _multiclass(
         "Druid",
         "Wisdom 13",
         "light armor, medium armor and shields (druids do not use metal armor or shields)",
         _FEATURES + _SLOTS,
+        effects=_armor("light", "medium", "shield"),
     ),
     _multiclass(
         "Fighter",
         "Strength 13 or Dexterity 13",
         "light armor, medium armor, shields, simple weapons and martial weapons",
-        effects=_train("simple", "martial"),
+        effects=_train("simple", "martial") + _armor("light", "medium", "shield"),
     ),
     _multiclass(
         "Monk",
@@ -100,7 +112,7 @@ CLASSES = (
         "Strength 13 and Charisma 13",
         "light armor, medium armor, shields, simple weapons and martial weapons",
         _FEATURES + _SLOTS,
-        effects=_train("simple", "martial"),
+        effects=_train("simple", "martial") + _armor("light", "medium", "shield"),
     ),
     _multiclass(
         "Ranger",
@@ -108,7 +120,7 @@ CLASSES = (
         "light armor, medium armor, shields, simple weapons, martial weapons and one skill "
         "from the Ranger skill list",
         _FEATURES + _SLOTS,
-        effects=_train("simple", "martial"),
+        effects=_train("simple", "martial") + _armor("light", "medium", "shield"),
         choice_from=_RANGER_SKILLS,
         **_SKILL,
     ),
@@ -118,6 +130,7 @@ CLASSES = (
         "light armor, one skill from the Rogue skill list and thieves' tools",
         choice_from=_ROGUE_SKILLS,
         **_SKILL,
+        effects=_armor("light"),
     ),
     SrdClass(
         name="Sorcerer",
@@ -135,7 +148,7 @@ CLASSES = (
         "Charisma 13",
         "light armor and simple weapons",
         _FEATURES + _SLOTS,
-        effects=_train("simple"),
+        effects=_train("simple") + _armor("light"),
     ),
     SrdClass(
         name="Wizard",

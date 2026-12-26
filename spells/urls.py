@@ -9,6 +9,7 @@ app_name = "spells"
 urlpatterns = [
     path("", views_browse.spell_list, name="list"),
     path("<int:pk>/", views_browse.spell_detail, name="detail"),
+    path("<int:pk>/text/", views_browse.spell_text, name="text"),
     path("characters/<int:pk>/choose/", views_picks.choose, name="choose"),
     path("characters/<int:pk>/history/", views_picks.history, name="history"),
     path("characters/<int:pk>/picks/<int:pick_pk>/remove/", views_picks.remove, name="remove"),

@@ -39,7 +39,7 @@ def test_club_shape():
     club = box.club
     assert set(club.disabled_features) == {"map", "sessions", "stats", "newsletter", "graveyard"}
     assert set(Quest.objects.filter(club=club).values_list("name", flat=True)) == set(KEEP_QUESTS)
-    assert DowntimeAction.objects.filter(club=club).count() == 2
+    assert DowntimeAction.objects.filter(club=club).count() == 4
     membership = Membership.objects.get(user=box.visitor, club=club)
     assert not membership.is_club_admin
     assert not membership.is_game_master

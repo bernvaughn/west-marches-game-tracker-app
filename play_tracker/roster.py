@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from accounts.permissions import can_see_email
+from character_ac import unworn
 from character_build.build import preload_builds
 from play_sessions.models import SessionAttendance
 from play_sessions.tables import table_characters
@@ -97,6 +98,7 @@ def roster_rows(request, session, characters, table_key=0):
     """One row per character, then the guest rows. Each row has a ``key``."""
     characters = list(characters)
     preload_builds(characters)
+    gear_by_pk = unworn.unworn_for(characters)
     saved = {
         r.character_id or f"g{r.guest_slot}": r
         for r in RosterRow.objects.filter(session=session, table_key=table_key)
@@ -118,6 +120,7 @@ def roster_rows(request, session, characters, table_key=0):
             "initiative_bonus": combat["initiative"],
             "initiative_label": initiative_label(combat, short=True),
             "speed": combat["speed"],
+            "unworn_armour": bool(gear_by_pk.get(c.pk)),
         }
         row.update(_blank_values(saved.get(c.pk)))
         rows.append(row)
@@ -136,6 +139,7 @@ def roster_rows(request, session, characters, table_key=0):
             "initiative_bonus": None,
             "initiative_label": None,
             "speed": None,
+            "unworn_armour": False,
         }
         row.update(_blank_values(saved.get(f"g{n}")))
         guest = saved.get(f"g{n}")
