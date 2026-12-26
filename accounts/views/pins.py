@@ -101,7 +101,7 @@ def home_context(request):
     }
 
 
-def _pins_fragment(request, *, error=None, oob_link=None):
+def _pins_fragment(request, *, error=None, oob_link=None, moved=None):
     """Render the pinned section, optionally with the updated tool row OOB."""
     ctx = home_context(request)
     ctx["section_title"] = "Pinned" if ctx["pins"] else "Suggested"
@@ -109,6 +109,8 @@ def _pins_fragment(request, *, error=None, oob_link=None):
         ctx["error"] = error
     if oob_link is not None:
         ctx["oob_link"] = oob_link
+    if moved is not None:
+        ctx["moved"] = moved  # the template autofocuses this row's link
     return render(request, "accounts/_home_pins.html", ctx)
 
 
@@ -199,5 +201,5 @@ def move(request, club_slug):
                     pin.position = new_position
                     pin.save(update_fields=["position"])
     if is_htmx(request):
-        return _pins_fragment(request)
+        return _pins_fragment(request, moved=url_name)
     return redirect("club_home", club_slug=request.club.slug)
