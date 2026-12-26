@@ -246,7 +246,7 @@ def condition_holds(condition, worn, *, on=frozenset(), state_key=""):
         "no_armor": not worn.armor,
         "no_shield": not worn.shield,
         "no_armor_no_shield": not worn.armor and not worn.shield,
-        "no_heavy_armor": not worn.heavy_armor,
+        "no_heavy_armor": not getattr(worn, "heavy_armor", False),
     }[condition]
 
 
