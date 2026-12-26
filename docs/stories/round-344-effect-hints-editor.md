@@ -1,4 +1,4 @@
-## Round 343: The editors show the effect hint (2026-12-26)
+## Round 344: The editors show the effect hint (2026-12-26)
 
 The feature and feat editors show a hint when the text states a rule that no effect carries.
 

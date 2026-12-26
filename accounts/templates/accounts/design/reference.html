@@ -500,6 +500,20 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
 {% include "components/dismiss_hint.html" with key="downtime:points_line" character=character label="Hide" %}{% endverbatim %}</pre>
 </section>
 
+<section id="component-inventory-carrying" class="wm-section">
+  <h3>Inventory carrying bar</h3>
+  <p>The Inventory tab starts with the carrying line, a meter and the gear value. The meter turns to the warning color past capacity. The line stays text, so it prints.</p>
+  <div class="wm-inv-summary-strip">
+    <p class="wm-sheet-note">Carrying 70 lb of 120 lb</p>
+    <meter class="wm-carry-bar" min="0" max="12000" value="7000" high="12000" aria-label="Carried weight" aria-valuetext="Carrying 70 lb of 120 lb">Carrying 70 lb of 120 lb</meter>
+    <p class="wm-sheet-note">Gear value: 52 gp 4 sp</p>
+  </div>
+  <div class="wm-inv-summary-strip">
+    <p class="wm-sheet-note">Carrying 130 lb of 120 lb</p>
+    <meter class="wm-carry-bar" min="0" max="12000" value="12000" high="11999" aria-label="Carried weight" aria-valuetext="Carrying 130 lb of 120 lb">Carrying 130 lb of 120 lb</meter>
+  </div>
+</section>
+
 <section id="downtime-chalkboard" class="wm-section">
   <h3>Chalkboard</h3>
   <p>The Downtime page is a slate board in a wooden frame. Chalk text on slate keeps at least 4.5:1 contrast. Print is plain black on white.</p>
