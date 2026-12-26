@@ -63,7 +63,11 @@ def test_keys_move_decide_and_ignore_text_fields(
 
             page.keyboard.press("j")
             _wait_for(page, _ready("one"))
-            assert page.locator("[data-inbox-row].active").inner_text().startswith("First")
+            assert (
+                page.locator('[data-inbox-row][aria-current="true"]')
+                .inner_text()
+                .startswith("First")
+            )
 
             page.keyboard.press("j")
             _wait_for(page, _ready("two"))
@@ -75,7 +79,11 @@ def test_keys_move_decide_and_ignore_text_fields(
             assert page.evaluate("document.activeElement.id") == "inbox-reason"
             page.keyboard.type("jao")
             assert page.input_value("#inbox-reason") == "jao"
-            assert page.locator("[data-inbox-row].active").inner_text().startswith("First")
+            assert (
+                page.locator('[data-inbox-row][aria-current="true"]')
+                .inner_text()
+                .startswith("First")
+            )
             page.keyboard.press("Escape")
             assert page.evaluate("document.activeElement.id") != "inbox-reason"
 
