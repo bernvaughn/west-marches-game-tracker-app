@@ -103,7 +103,67 @@ def test_fighter_table_group_first_with_pips_and_two_line_rows(
             first = page.locator(".wm-build-feature").first
             assert first.locator(".wm-pip").count() >= 1
             assert page.locator(".wm-build-row[open]").count() == 0
-            line = page.evaluate("parseFloat(getComputedStyle(document.body).lineHeight) || 24")
-            assert first.bounding_box()["height"] <= line * 4
+            assert first.bounding_box()["height"] <= 64
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1651")
+def test_long_name_with_uses_and_picks_stays_readable(
+    transactional_db, live_server, club, character, player
+):
+    from playwright.sync_api import sync_playwright
+
+    fighter = CharacterClass.objects.create(club=club, name="Fighter")
+    OptionFeature.objects.create(
+        club=club,
+        character_class=fighter,
+        name="A Very Long Feature Name That Goes On And On Forever",
+        level=3,
+        uses_kind="fixed",
+        uses_count=3,
+        recharge="long",
+    )
+    OptionFeature.objects.create(
+        club=club,
+        character_class=fighter,
+        name="Skill Training With A Long Name Too",
+        level=1,
+        choice_kind="skill",
+        choice_count=2,
+    )
+    character.class_option = fighter
+    character.level = 5
+    character.save()
+    session = session_cookie(player)
+    path = reverse("characters:detail", args=[club.slug, character.pk]) + "?tab=features"
+    with sync_playwright() as pw:
+        browser, page = open_page(pw, live_server, session, path, width=390)
+        try:
+            widths = page.eval_on_selector_all(
+                ".wm-build-name", "els => els.map(e => e.getBoundingClientRect().width)"
+            )
+            assert widths and min(widths) >= 100
+            inside = page.eval_on_selector_all(
+                ".wm-build-trail",
+                """els => els.map(e => {
+                  const t = e.getBoundingClientRect();
+                  const s = e.closest('summary').getBoundingClientRect();
+                  return t.left >= s.left - 1 && t.right <= s.right + 1;
+                })""",
+            )
+            assert all(inside)
+            apart = page.eval_on_selector_all(
+                ".wm-build-summary",
+                """els => els.map(e => {
+                  const b = e.querySelector('.wm-level-badge').getBoundingClientRect();
+                  const t = e.querySelector('.wm-build-trail');
+                  const r = t.getBoundingClientRect();
+                  const overlapsBadge = r.top < b.bottom && r.bottom > b.top && r.left < b.right;
+                  return !overlapsBadge && t.scrollWidth <= t.clientWidth + 1;
+                })""",
+            )
+            assert all(apart)
         finally:
             browser.close()
