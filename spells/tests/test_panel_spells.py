@@ -177,7 +177,7 @@ def test_query_pin_and_render(club_x, owner_m, player, other_player, django_asse
         request_memo._store.reset(token)
 
 
-@pytest.mark.story("U1556")
+@pytest.mark.story("U1558")
 def test_own_chips_and_rows(club_x, owner_m, player):
     wizard, character = _wizard5(club_x, owner_m, intelligence=18)
     key = f"class-{wizard.pk}"
@@ -199,7 +199,7 @@ def test_own_chips_and_rows(club_x, owner_m, player):
     assert "Fire Bolt" in html and "Spell attack" in html
 
 
-@pytest.mark.story("U1556")
+@pytest.mark.story("U1558")
 def test_own_chips_damage_and_no_source(club_x):
     ball = factories.fireball(club_x)
     assert casting.own_chips(ball, None, {}, 5) == [f"{ball.damage_dice} {ball.damage_type}"]
@@ -226,7 +226,7 @@ def _picked(club_x, owner_m, specs):
     return character
 
 
-@pytest.mark.story("U1558")
+@pytest.mark.story("U1559")
 def test_five_spells_have_no_filter_row(club_x, owner_m, player):
     character = _picked(club_x, owner_m, [(1, {})] * 5)
     ctx = panel_spells.context(_request(player), character)
@@ -234,7 +234,7 @@ def test_five_spells_have_no_filter_row(club_x, owner_m, player):
     assert "data-spell-chips" not in render_to_string("spells/_panel_spells.html", ctx)
 
 
-@pytest.mark.story("U1558")
+@pytest.mark.story("U1559")
 def test_six_spells_have_filter_chips(club_x, owner_m, player):
     specs = [(0, {}), (1, {}), (1, {}), (3, {"concentration": True}), (3, {}), (0, {})]
     character = _picked(club_x, owner_m, specs)

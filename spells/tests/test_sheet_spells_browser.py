@@ -7,7 +7,7 @@ from accounts.models import Membership
 from spells.models import CharacterSpell
 from spells.tests import factories
 
-pytestmark = [pytest.mark.browser, pytest.mark.django_db, pytest.mark.story("U1556")]
+pytestmark = [pytest.mark.browser, pytest.mark.django_db, pytest.mark.story("U1558")]
 
 
 @pytest.fixture
@@ -99,7 +99,7 @@ def filter_url(live_server, club, player):
     return live_server.url + reverse("characters:detail", args=[club.slug, character.pk])
 
 
-@pytest.mark.story("U1558")
+@pytest.mark.story("U1559")
 def test_chips_filter_by_keyboard_and_print_shows_all(live_server, login, player, filter_url):
     pw, browser, page = _open(live_server, login, player, filter_url, 390)
     try:

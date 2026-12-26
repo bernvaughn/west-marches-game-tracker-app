@@ -56,7 +56,19 @@ class SwapForm(forms.Form):
         """``old_picks`` is a list of picks. ``new_spells`` maps a list name to spells."""
         super().__init__(data)
         self.use_required_attribute = False
+        self._old_spells = [p.spell for p in old_picks]
+        self._new_spells = [s for spells in new_spells.values() for s in spells]
         self.fields["old"].choices = [(str(p.pk), _label(p.spell, p.list)) for p in old_picks]
         self.fields["new"].choices = [
             (str(s.pk), _label(s, name)) for name, spells in new_spells.items() for s in spells
         ]
+
+    @property
+    def old_rows(self):
+        """Each swap-out radio paired with its spell."""
+        return list(zip(self["old"], self._old_spells, strict=True))
+
+    @property
+    def new_rows(self):
+        """Each swap-in radio paired with its spell."""
+        return list(zip(self["new"], self._new_spells, strict=True))
