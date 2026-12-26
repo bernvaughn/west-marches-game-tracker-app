@@ -1,0 +1,16 @@
+{% comment %}The text of one spell: its description and its scaling. Pass `spell`. It needs no other context.{% endcomment %}
+<div class="wm-spell-text">
+  {% if spell.description %}{{ spell.description|linebreaks }}{% else %}<p class="text-body-secondary">This spell has no description.</p>{% endif %}
+  {% if spell.scaling_text or spell.scaling_table.rows %}
+  <h4 class="wm-sheet-subtitle">Scaling</h4>
+  {% if spell.scaling_table.rows %}
+  <div class="wm-table-scroll">
+    <table class="table table-sm wm-data-table">
+      <thead><tr><th>Level</th>{% for col in spell.scaling_table.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in spell.scaling_table.rows %}<tr><td>{{ r.level }}</td>{% for v in r.values %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if spell.scaling_text %}<p class="mb-0">{{ spell.scaling_text }}</p>{% endif %}
+  {% endif %}
+</div>

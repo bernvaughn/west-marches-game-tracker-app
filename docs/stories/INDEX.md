@@ -1449,6 +1449,7 @@ Next round: 341
 | U1553 | A Circle of the Land druid picks a land | [round-318-srd-spell-grants.md](round-318-srd-spell-grants.md) |
 | U1554 | An existing club catches up on the SRD spell grants | [round-318-srd-spell-grants.md](round-318-srd-spell-grants.md) |
 | U1555 | The level-up celebration is tidy and goes away | [round-319-level-up-celebration.md](round-319-level-up-celebration.md) |
+| U1556 | The Spells tab shows my numbers first and one compact row per spell | [round-320-spells-tab-compact.md](round-320-spells-tab-compact.md) |
 | U1640 | A feature can give base AC plus an ability modifier | [round-340-ac-base-plus-ability.md](round-340-ac-base-plus-ability.md) |
 | U1641 | The effect works in light or no armor with no shield | [round-340-ac-base-plus-ability.md](round-340-ac-base-plus-ability.md) |
 | U1642 | The effect is not used in medium or heavy armor or with a shield | [round-340-ac-base-plus-ability.md](round-340-ac-base-plus-ability.md) |
@@ -1779,6 +1780,7 @@ Next round: 341
 - [round-317-email-wording-check.md](round-317-email-wording-check.md): Round 317: Email wording check (2026-12-25)
 - [round-318-srd-spell-grants.md](round-318-srd-spell-grants.md): Round 318: SRD spell grants for every club (2026-12-25)
 - [round-319-level-up-celebration.md](round-319-level-up-celebration.md): Round 319: The level-up celebration is tidy (2026-12-26)
+- [round-320-spells-tab-compact.md](round-320-spells-tab-compact.md): Round 320: The Spells tab is quick to read (2026-12-26)
 - [round-340-ac-base-plus-ability.md](round-340-ac-base-plus-ability.md): Round 340: AC can be a base number plus an ability (2026-12-26)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open
