@@ -49,7 +49,9 @@ def test_post_shows_on_next_get(club, character, player, login, setup):  # noqa:
     _post(client, club, character, setup["skills"], 0, "athletics")
     assert CharacterChoice.objects.filter(character=character).exists()
     after = client.get(_sheet(club, character)).content.decode()
-    assert after.count("Not proficient") == n_before - 1
+    assert (
+        after.count("Not proficient") == n_before - 2
+    )  # one skill row in the phone list and one in the columns
 
 
 def test_write_inside_a_get_clears_the_memo(character, setup):  # noqa: F811
