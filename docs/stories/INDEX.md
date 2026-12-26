@@ -1450,6 +1450,7 @@ Next round: 336
 | U1554 | An existing club catches up on the SRD spell grants | [round-318-srd-spell-grants.md](round-318-srd-spell-grants.md) |
 | U1555 | The level-up celebration is tidy and goes away | [round-319-level-up-celebration.md](round-319-level-up-celebration.md) |
 | U1556 | The Spells tab shows my numbers first and one compact row per spell | [round-320-spells-tab-compact.md](round-320-spells-tab-compact.md) |
+| U1557 | No tooltip is left behind after a pop-up closes | [round-319-level-up-celebration.md](round-319-level-up-celebration.md) |
 | U1650 | Features are grouped by use | [round-335-features-tab.md](round-335-features-tab.md) |
 | U1651 | Feature rows show uses as pips and choices as chips | [round-335-features-tab.md](round-335-features-tab.md) |
 | U1652 | The Features tab has filters and a desktop pane | [round-335-features-tab.md](round-335-features-tab.md) |

@@ -3,6 +3,9 @@
 // Coin units (U986) get a tooltip on first use: hover shows it, a tap pins it, a second tap hides it.
 // Character preview tooltips (S3): fetch preview on shown.bs.tooltip for [data-wm-preview-url].
 (function () {
+  function touchOnly() {
+    return !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+  }
   function init(root) {
     if (!root || !root.querySelectorAll || !window.bootstrap) return;
     var els = Array.prototype.slice.call(root.querySelectorAll('[data-wm-tooltip]'));
@@ -10,6 +13,8 @@
     els.forEach(function (el) {
       if (el.matches('[data-bs-toggle="dropdown"]')) return;
       if (el.matches('.wm-coin-unit')) return;
+      // A labelled button already says what it does; a tap tooltip only gets in the way.
+      if (touchOnly() && el.textContent.trim() !== '') return;
       window.bootstrap.Tooltip.getOrCreateInstance(el, { trigger: 'hover focus' });
     });
     // Character preview tooltips
@@ -165,6 +170,35 @@
       pinned = null;
     }
   });
+
+  // Remove any tooltip whose trigger left the page (no mouseleave reaches a detached trigger).
+  function removeOrphans() {
+    document.querySelectorAll('.tooltip').forEach(function (tip) {
+      var id = tip.id;
+      var owned = false;
+      if (id) {
+        document.querySelectorAll('[aria-describedby]').forEach(function (el) {
+          var ids = (el.getAttribute('aria-describedby') || '').split(/\s+/);
+          if (el.isConnected && ids.indexOf(id) !== -1) owned = true;
+        });
+      }
+      if (!owned) tip.remove();
+    });
+  }
+  // Bootstrap shows a hover/focus tooltip in a timeout. A tap that closes a pop-up can reach
+  // show() after the pop-up began to hide. Block that late show.
+  document.addEventListener('show.bs.tooltip', function (e) {
+    var trigger = e.target;
+    if (!trigger || !trigger.isConnected) return e.preventDefault();
+    var modal = trigger.closest && trigger.closest('.modal');
+    if (modal && !modal.classList.contains('show')) e.preventDefault();
+  });
+  // Dispose tooltips inside a pop-up as it starts to close, before modal.js empties it.
+  document.addEventListener('hide.bs.modal', function (e) {
+    if (!e.defaultPrevented) dispose(e.target);
+  });
+  document.addEventListener('hidden.bs.modal', removeOrphans);
+  document.addEventListener('htmx:afterSettle', removeOrphans);
 
   document.addEventListener('DOMContentLoaded', function () { init(document); });
   document.addEventListener('htmx:load', function (e) { init(e.detail.elt); });
