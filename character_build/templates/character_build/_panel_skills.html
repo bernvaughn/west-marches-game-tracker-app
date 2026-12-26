@@ -4,7 +4,7 @@
     {% for row in save_rows %}
     <li class="wm-save-cell">
       <span class="wm-build-name">{% if row.proficient %}<span class="wm-prof-dot wm-prof-dot--on" aria-hidden="true"></span><span class="visually-hidden">Proficient</span>{% else %}<span class="wm-prof-dot" aria-hidden="true"></span><span class="visually-hidden">Not proficient</span>{% endif %}
-        <span class="visually-hidden">{{ row.label }}</span><span aria-hidden="true" title="{{ row.label }}">{% for key, short in ability_abbr.items %}{% if key == row.key %}{{ short.0 }}{% endif %}{% endfor %}</span></span>
+        <span class="visually-hidden">{{ row.label }}</span><span aria-hidden="true" title="{{ row.label }}">{% for key, short in ability_abbr.items %}{% if key == row.key %}{{ short.0 }}{% endif %}{% endfor %}</span>{% if row.sources %}{% explain_note row.label row.sources|join:", " %}{% endif %}</span>
       <span class="wm-build-mod">{{ row.modifier_text }}{% if row.modifier is None %}<span class="visually-hidden"> no score</span>{% endif %}</span>
       {% if row.sources %}<span class="wm-build-src">{{ row.sources|join:", " }}</span>{% endif %}
     </li>
@@ -109,5 +109,5 @@
     {% endfor %}
   </ul>
   {% endif %}
-</section>
 <p class="wm-sheet-note wm-passive-line">Passive {% for p in passive_rows %}{{ p.label }} <strong>{{ p.value }}</strong>{% if not forloop.last %} &middot; {% endif %}{% endfor %}</p>
+</section>

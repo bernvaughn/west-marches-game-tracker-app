@@ -1,0 +1,3 @@
+summary = "On a phone, spell chips wrap instead of being cut off, the Spell attack and Save DC boxes share a row, and passive senses sit inside the Skills box. Each proficient save has a ? note that gives its source."
+audience = "everyone"
+stories = ["U1761", "U1762"]
