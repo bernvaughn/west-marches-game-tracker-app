@@ -158,7 +158,7 @@ def test_sell_junk_on_sheet_keeps_place(live_server, club, width):
             page.goto(sheet)
             page.wait_for_load_state("networkidle")
             page.evaluate("document.body.dataset.marker = 'kept'")
-            page.locator('#sheet-inventory a:has-text("Sell junk")').click()
+            page.locator('#sheet-inventory a:has-text("Sell all")').click()
             expect(page.locator("#app-modal .modal-content")).to_be_visible(timeout=5000)
             page.locator('#app-modal button[type="submit"]:has-text("Sell ticked items")').click()
             expect(page.locator(".wm-toast-success .wm-toast-message").first).to_contain_text(
