@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 
-from character_build import build, feature_numbers
+from django.urls import reverse
+
+from character_build import build, choices, feature_numbers
 from character_options import rules
 from character_options.srd_credit import credits_for
 
@@ -15,6 +17,12 @@ KIND_LABELS = {
 }
 CHOICE_LABELS = dict(rules.CHOICE_KINDS)
 TIMING_LABELS = {"use": "Chosen at each use", "long_rest": "Chosen after each long rest"}
+BLANK_VALUES = {"", None, "-", "\u2013", "\u2014"}
+GROUP_TITLES = (
+    ("table", "Use at the table"),
+    ("always", "Always on"),
+    ("choices", "Your choices"),
+)
 UNRESTRICTED_CHOICES = {
     "skill": "any skill",
     "tool": "any tool",
@@ -30,6 +38,7 @@ class SlotView:
     kind_label: str
     value: str
     note: str
+    url: str = ""
 
 
 @dataclass(frozen=True)
@@ -52,6 +61,11 @@ class FeatureView:
     srd_edited: bool = False
     source_kind: str = ""
     source_label: str = ""
+    group: str = "always"
+    uses_count: int | None = None
+    recharge: str = ""
+    level_chips: tuple = ()
+    plain_line: str = ""
 
 
 def _pick_value(kind, pick):
@@ -68,10 +82,10 @@ def _pick_value(kind, pick):
     return ""
 
 
-def _slot_view(slot):
+def _slot_view(slot, card_url=None):
     label = CHOICE_LABELS.get(slot.feature.choice_kind, "")
     if slot.pick is None:
-        return SlotView(label, "", "")
+        return SlotView(label, "", "", card_url(slot.feature) if card_url else "")
     return SlotView(label, _pick_value(slot.feature.choice_kind, slot.pick), slot.pick.note)
 
 
@@ -116,12 +130,11 @@ def _level_label(row, state):
 
 
 def _subclass_line(feature, state):
-    """Return the live list of the club's active subclasses for a subclass choice."""
+    """Return the no-subclass hint for a subclass choice, or "" when the club has one."""
     if feature.choice_kind != "subclass" or feature.character_class_id is None:
         return ""
-    names = [s.name for s in state.subclasses.get(feature.character_class_id, ())]
-    if names:
-        return "Subclasses in your club: " + ", ".join(names) + "."
+    if state.subclasses.get(feature.character_class_id):
+        return ""
     return (
         f"Your club has no {feature.character_class.name} subclass yet. "
         "Ask a club admin to add one."
@@ -141,7 +154,17 @@ def _timing_text(feature):
     return f"{timing}: {options}." if options else f"{timing}."
 
 
-def _view(row, slots_of, state):
+def _level_chips(values):
+    return tuple((name, value) for name, value in values.items() if value not in BLANK_VALUES)
+
+
+def _group(numbers, slots, feature):
+    if numbers.uses_text and feature.uses_kind:
+        return "table"
+    return "choices" if slots else "always"
+
+
+def _view(row, slots_of, state, card_url=None):
     if row.feat is not None:
         return FeatureView(
             name=row.name,
@@ -155,9 +178,11 @@ def _view(row, slots_of, state):
             level_label=f"Level {row.level}",
             source_kind="feat",
             source_label=_source_label(row),
+            plain_line=row.feat.get_category_display(),
         )
-    slots = tuple(_slot_view(s) for s in slots_of.get(row.feature.pk, ()))
+    slots = tuple(_slot_view(s, card_url) for s in slots_of.get(row.feature.pk, ()))
     numbers = feature_numbers.for_row(row, state)
+    timing_text = _timing_text(row.feature)
     return FeatureView(
         subclass_line=_subclass_line(row.feature, state),
         name=row.name,
@@ -169,11 +194,37 @@ def _view(row, slots_of, state):
         slots=slots,
         level_label=_level_label(row, state),
         uses_text=numbers.uses_text,
-        timing_text=_timing_text(row.feature),
+        timing_text=timing_text,
         level_text=numbers.level_text,
         source_kind=row.source_kind,
         source_label=_source_label(row),
+        group=_group(numbers, slots, row.feature),
+        uses_count=numbers.uses_count,
+        recharge=numbers.recharge,
+        level_chips=_level_chips(numbers.level_values),
+        plain_line=timing_text,
     )
+
+
+def _card_url_maker(request, character):
+    """Return a function giving a feature's choice card URL, or None when the user cannot pick."""
+    if request is None or not choices.can_make_pick(request.user, character):
+        return None
+    slug = character.club.slug
+
+    def card_url(feature):
+        return reverse("character_build:choices_card", args=[slug, character.pk, feature.pk])
+
+    return card_url
+
+
+def _groups(features):
+    groups = []
+    for key, title in GROUP_TITLES:
+        members = [f for f in features if f.group == key]
+        if members:
+            groups.append({"key": key, "title": title, "count": len(members), "features": members})
+    return groups
 
 
 def context(request, character):
@@ -185,7 +236,8 @@ def context(request, character):
     slots_of = {}
     for slot in state.slots:
         slots_of.setdefault(slot.feature.pk, []).append(slot)
-    features = sort_features([_view(row, slots_of, state) for row in rows])
+    card_url = _card_url_maker(request, character)
+    features = sort_features([_view(row, slots_of, state, card_url) for row in rows])
     editions = [f.edition for f in features if f.is_srd]
     for slot in state.slots:
         if slot.pick is not None:
@@ -201,6 +253,7 @@ def context(request, character):
     return {
         "srd_has_edits": has_edits,
         "features": features,
+        "groups": _groups(features),
         "show_srd_credit": bool(srd_credits),
         "srd_credits": srd_credits,
     }
