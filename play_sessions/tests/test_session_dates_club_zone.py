@@ -45,7 +45,10 @@ def _get(client, user, name, club, **kwargs):
     return response.content.decode()
 
 
-@pytest.mark.parametrize(("hour", "minute"), [(19, 0), (23, 30)])
+# 20:00 New York is 00:00 UTC the next day under EDT and 01:00 UTC under EST,
+# so the guard assert below holds all year (19:00 EDT is 23:00 UTC, same day).
+# The case still sits just past the UTC midnight boundary.
+@pytest.mark.parametrize(("hour", "minute"), [(20, 0), (23, 30)])
 def test_new_york_evening_session_shows_local_day(
     client, club, game_master, player, character, hour, minute
 ):
