@@ -47,6 +47,7 @@ _NEEDS = {
     "no_shield": "Needs no shield",
     "no_armor_no_shield": "Needs no armor and no shield",
     "no_heavy_armor": "Needs no heavy armor",
+    "light_or_no_armor_no_shield": "Needs light or no armor and no shield",
     "while_on": "Needs the feature on",
 }
 _PROFICIENCY_AMOUNTS = frozenset({"proficient", "expertise", "proficient_or_expertise"})
@@ -247,6 +248,10 @@ def condition_holds(condition, worn, *, on=frozenset(), state_key=""):
         "no_shield": not worn.shield,
         "no_armor_no_shield": not worn.armor and not worn.shield,
         "no_heavy_armor": not getattr(worn, "heavy_armor", False),
+        "light_or_no_armor_no_shield": not worn.shield
+        and (
+            not worn.armor or getattr(getattr(worn, "armor_item", None), "armor_dex", "") == "full"
+        ),
     }[condition]
 
 
@@ -405,6 +410,9 @@ def _amount(ctx, source, effect, multiple):
         return _table_amount(ctx, source) * multiple
     if amount == "proficiency":
         return ctx.bonus * multiple
+    if amount == "base_ability":
+        mod = ctx.modifiers.get(effect.get("ability"))
+        return None if mod is None else value + mod
     if amount == "ability_mod":
         mod = ctx.modifiers.get(effect.get("ability"))
         return None if mod is None else mod * multiple

@@ -21,6 +21,7 @@ _NEEDS = {
     "no_armor": "Needs no armor",
     "no_shield": "Needs no shield",
     "no_armor_no_shield": "Needs no armor and no shield",
+    "light_or_no_armor_no_shield": "Needs light or no armor and no shield",
 }
 NO_ARMOR = "No armor"
 
@@ -63,6 +64,12 @@ def _formula(entry, dex):
     effect = entry.effect
     if effect["amount"] == "flat_base":
         return Candidate(entry.label, entry.amount, str(entry.amount))
+    if effect["amount"] == "base_ability":
+        name = _ABBR.get(effect.get("ability"), "")
+        base = effect["value"]
+        if entry.amount is None:
+            return Candidate(entry.label, None, f"{base} + {name}")
+        return Candidate(entry.label, entry.amount, f"{base}{_term(entry.amount - base, name)}")
     if effect["amount"] == "ability_mod":
         name = _ABBR.get(effect.get("ability"), "")
     else:

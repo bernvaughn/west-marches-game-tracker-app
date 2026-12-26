@@ -163,19 +163,20 @@ def _effects_rule() -> str:
         "value 0 and adds no number. A condition other than always gives none. "
         'A player choice has key "choice" and a `choose` of {count, from, same_max}: '
         f"count is 1 to {effect_rules.CHOOSE_COUNT_MAX}, and `from` is empty for any. "
-        "A choice is not allowed on a feature with a choice_kind. "
-        "A condition other than always needs worn armor to be known. "
+        "A player choice is not allowed on a feature with a choice_kind. "
+        "A condition other than always waits for worn armor. "
         "Left out on an update, effects stay; send [] to clear them. "
         "A feature option update without `effects` keeps its effects. "
         "with_save true gives proficiency in the chosen ability's save. Only on an ability "
         "choice with amount fixed, count 1 and condition always. Example, Resilient: "
         '{"target":"ability","key":"choice","choose":{"count":1,"from":[],"same_max":1},'
         '"amount":"fixed","value":1,"cap":20,"with_save":true}. '
-        "target ac_base uses 10 + Dex plus a fixed or ability_mod amount. An amount of "
-        f"flat_base with value 1 to {effect_rules.VALUE_MAX} sets the full base and ignores Dex. "
-        "Both formulas require no_armor or no_armor_no_shield. "
-        "The sheet uses the highest eligible base plus a worn shield. "
-        'Example, Tortle Natural Armor: {"target":"ac_base","amount":"flat_base",'
+        "target ac_base uses 10 + Dex plus a fixed or ability_mod amount. "
+        f"flat_base (value 1 to {effect_rules.VALUE_MAX}) sets the whole base. "
+        "base_ability (same value, plus an ability) sets value + that modifier. "
+        "Neither adds Dex. Conditions: no_armor, no_armor_no_shield, "
+        "light_or_no_armor_no_shield. "
+        'Example: {"target":"ac_base","amount":"flat_base",'
         '"value":17,"condition":"no_armor"}. '
         "target spellcasting gives a casting ability as its key and takes only the amounts "
         "full_caster, half_caster, third_caster, pact_magic or no_slots. Example, Wizard: "

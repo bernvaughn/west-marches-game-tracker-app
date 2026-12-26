@@ -297,7 +297,7 @@
 
 /* U69: ability scores, combat stats and the sheet-style edit page */
 .wm-sheet-abilities { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wm-space-2); grid-template-columns: repeat(3, 1fr); }
-.wm-sheet-ability { display: flex; flex-direction: column; align-items: center; padding: var(--wm-space-1); border: 1px solid var(--wm-border, currentColor); border-radius: var(--wm-radius-md, 6px); }
+.wm-sheet-ability { display: flex; flex-direction: column; align-items: center; padding: var(--wm-space-1); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-md, 6px); }
 .wm-sheet-ability-abbr { font-size: var(--wm-text-sm); color: var(--wm-text-muted); font-weight: 600; }
 .wm-sheet-ability-mod { font-size: var(--wm-text-xl); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .wm-sheet-ability-scoreline { font-size: var(--wm-text-sm); color: var(--wm-text-muted); font-variant-numeric: tabular-nums; }
@@ -386,17 +386,43 @@
 }
 .wm-open-pill:hover { border-color: var(--wm-text); }
 .wm-open-pill:focus-visible { outline: var(--wm-focus-outline); outline-offset: 2px; }
-/* Phone inventory: one compact row per item. Only the Item column and the actions menu show. */
+/* Inventory groups: Worn, Favorites, Pack and a Junk fold. One table on every screen; below
+   576 px each row is a stacked block. Print keeps the table. */
+.wm-inv-group-head th {
+  background: var(--wm-surface-sunken); font-size: var(--wm-text-sm);
+  font-weight: 600; padding-block: 0.4rem;
+}
+.wm-inv-fold-toggle { padding-inline: 0; font-weight: 600; text-decoration: none; }
+.wm-inv-fold-toggle[aria-expanded="true"] .wm-icon { transform: rotate(90deg); }
+.wm-inv-sell-all { margin-inline-start: 0.5rem; }
+.wm-inv-summary { font-size: var(--wm-text-sm); color: var(--wm-text-muted); }
+.wm-inv-phone-only { display: none; }
+.wm-inv-main-action { margin-inline-end: 0.25rem; }
+@media screen {
+  .wm-sheet-inventory .wm-inv-table .wm-inv-junk-body:not(.is-open) { display: none; }
+}
 @media screen and (max-width: 575.98px) {
-  .wm-sheet-inventory .wm-sheet-table thead th:not(:first-child, .wm-row-actions-cell),
-  .wm-sheet-inventory .wm-sheet-table tbody td:not(:first-child, .wm-row-actions-cell) { display: none; }
-  .wm-sheet-inventory .wm-sheet-table { table-layout: fixed; width: 100%; min-width: 0; }
-  .wm-sheet-inventory .wm-sheet-table :is(th, td).wm-row-actions-cell { width: var(--wm-size-touch); padding-inline: 0; }
-  .wm-sheet-inventory .wm-sheet-table :is(th, td):first-child { width: auto; overflow-wrap: anywhere; }
-  .wm-sheet-inventory .wm-inv-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
-  .wm-sheet-inventory .wm-sheet-owned-inline { display: flex; align-items: center; margin-left: 0; }
+  .wm-sheet-inventory .wm-inv-table,
+  .wm-sheet-inventory .wm-inv-table tbody,
+  .wm-sheet-inventory .wm-inv-table tr,
+  .wm-sheet-inventory .wm-inv-table th[scope="colgroup"] { display: block; width: 100%; min-width: 0; }
+  .wm-sheet-inventory .wm-inv-table thead { display: none; }
+  .wm-sheet-inventory .wm-inv-table tbody > tr:not(.wm-inv-group-head) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+    border-bottom: 1px solid var(--wm-border);
+  }
+  .wm-sheet-inventory .wm-inv-table td { border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .wm-sheet-inventory .wm-inv-table td:first-child { grid-column: 1; grid-row: 1 / span 2; }
+  .wm-sheet-inventory .wm-inv-table td.wm-col-qty { grid-column: 2; grid-row: 1; text-align: end; }
+  .wm-sheet-inventory .wm-inv-table td.wm-row-actions-cell {
+    grid-column: 2; grid-row: 2; display: flex; align-items: center; justify-content: flex-end;
+  }
+  .wm-sheet-inventory .wm-inv-table td.wm-col-value,
+  .wm-sheet-inventory .wm-inv-table td.wm-col-weight { display: none; }
+  .wm-inv-phone-only { display: block; }
   .wm-sheet-inventory .wm-inv-main .wm-badge { white-space: normal; overflow-wrap: anywhere; }
-  .wm-sheet-inventory .wm-row-actions .btn {
+  .wm-sheet-inventory .wm-row-actions .btn,
+  .wm-sheet-inventory .wm-inv-main-action {
     min-width: var(--wm-size-touch); min-height: var(--wm-size-touch);
   }
   .wm-sheet-inventory .wm-row-menu .dropdown-item { min-height: var(--wm-size-touch); }
@@ -609,7 +635,7 @@
 /* U867: Combat card tiles. Four number tiles, then XP and Downtime points. */
 .wm-sheet-combat { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--wm-space-2) var(--wm-space-3); }
 .wm-sheet-combat .wm-sheet-stat { display: flex; flex-direction: column; min-width: 0; }
-.wm-sheet-combat .wm-sheet-stat dt { font-size: var(--wm-text-sm, 0.875rem); }
+.wm-sheet-combat .wm-sheet-stat dt { font-size: var(--wm-text-sm); }
 .wm-sheet-combat .wm-sheet-stat:not(.wm-sheet-stat-wide) dd { font-size: var(--wm-text-xl, 1.5rem); }
 .wm-sheet-combat .wm-sheet-stat-wide { grid-column: 1 / -1; }
 @media (min-width: 768px) {

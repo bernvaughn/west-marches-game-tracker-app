@@ -26,7 +26,7 @@ class UnwornGear:
         return bool(self.items)
 
 
-def _is_shield(item):
+def is_shield(item):
     return (
         item.armor_base_ac is None and item.ac_bonus is not None and "shield" in item.name.lower()
     )
@@ -67,7 +67,7 @@ def _pick(state, items_by_id, dismissed_ids):
             continue
         if item.armor_base_ac is not None:
             armors.append(item)
-        elif _is_shield(item) and item_id not in marked_ids:
+        elif is_shield(item) and item_id not in marked_ids:
             shields.append(item)
     if state.armor_item is None and armors:
         armor = min(armors, key=lambda i: (-i.armor_base_ac, i.name, i.pk))

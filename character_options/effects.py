@@ -37,6 +37,7 @@ AMOUNTS = [
     ("proficient_or_expertise", "Proficiency, or Expertise if already proficient"),
     ("advantage", "Advantage on the roll"),
     ("flat_base", "Flat base AC (no Dexterity)"),
+    ("base_ability", "Base number plus an ability modifier (no Dexterity)"),
     ("resistance", "Resistance"),
     ("proficiency_times", "Proficiency bonus times the value (1 to 5)"),
     ("level_table", "From the feature's level table"),
@@ -69,6 +70,10 @@ CONDITIONS = [
     ("no_shield", "While carrying no shield"),
     ("no_armor_no_shield", "While wearing no armor and carrying no shield"),
     ("no_heavy_armor", "While wearing no heavy armor"),
+    (
+        "light_or_no_armor_no_shield",
+        "While wearing light or no armor and carrying no shield",
+    ),
     ("while_on", "While the feature is on"),
 ]
 CONDITION_KEYS = frozenset(key for key, _label in CONDITIONS)
@@ -78,6 +83,7 @@ _CONDITION_TEXT = {
     "no_shield": "while carrying no shield",
     "no_armor_no_shield": "while wearing no armor and carrying no shield",
     "no_heavy_armor": "while wearing no heavy armor",
+    "light_or_no_armor_no_shield": "while wearing light or no armor and carrying no shield",
     "while_on": "while the feature is on",
 }
 _WHILE_ON_TARGETS = frozenset(
@@ -203,8 +209,8 @@ register_target(
     key_labels=_WEAPON_TRAINING_LABELS,
 )
 _TEMP_HP_AMOUNTS = frozenset({"fixed", "proficiency_times"})
-_AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod", "flat_base"})
-_AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield"})
+_AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod", "flat_base", "base_ability"})
+_AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield", "light_or_no_armor_no_shield"})
 
 
 def _is_int(value):
@@ -321,11 +327,13 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""
     if target is not None and target.key == "ac_base":
         if amount is not None and amount not in _AC_BASE_AMOUNTS:
             errors.append(
-                "AC without armor uses a fixed number, an ability modifier or a flat base."
+                "AC without armor uses a fixed number, an ability modifier, a flat base "
+                "or a base plus an ability modifier."
             )
         if condition not in _AC_BASE_CONDITIONS:
             errors.append(
-                "AC without armor needs the condition no armor, or no armor and no shield."
+                "AC without armor needs the condition no armor, no armor and no shield, "
+                "or light or no armor and no shield."
             )
     if target is not None and target.key == "spellcasting" and condition != "always":
         errors.append("Spellcasting always applies.")
@@ -476,6 +484,9 @@ def _amount_errors(effect, amount, target, condition="always"):
     if amount == "flat_base":
         if not _is_int(value) or not 1 <= value <= VALUE_MAX:
             errors.append(f"A flat base AC is a whole number from 1 to {VALUE_MAX}.")
+    elif amount == "base_ability":
+        if not _is_int(value) or not 1 <= value <= VALUE_MAX:
+            errors.append(f"A base number is a whole number from 1 to {VALUE_MAX}.")
     elif amount == "proficiency_times":
         if not _is_int(value) or not 1 <= value <= PROFICIENCY_TIMES_MAX:
             errors.append(
@@ -490,7 +501,7 @@ def _amount_errors(effect, amount, target, condition="always"):
     elif value != 0 or not _is_int(value):
         errors.append("This amount has no value.")
     ability = effect.get("ability", "")
-    if amount == "ability_mod":
+    if amount in ("ability_mod", "base_ability"):
         if not isinstance(ability, str) or ability not in rules.ABILITY_KEYS:
             errors.append("Choose an ability for the modifier.")
     elif ability != "":
@@ -499,6 +510,8 @@ def _amount_errors(effect, amount, target, condition="always"):
     if target is not None:
         if amount == "flat_base" and target_key != "ac_base":
             errors.append("A flat base is only for AC without armor.")
+        if amount == "base_ability" and target_key != "ac_base":
+            errors.append("A base plus an ability modifier is only for AC without armor.")
         if amount in CASTER_KEYS and target_key != "spellcasting":
             errors.append("Caster types are only for spellcasting.")
         if target_key == "spellcasting" and amount not in CASTER_KEYS:
@@ -594,6 +607,9 @@ def _temp_hp_text(amount, value):
 def _describe_ac_base(effect, amount, value):
     if amount == "flat_base":
         return f"AC {value} without Dexterity"
+    if amount == "base_ability":
+        ability = _ABILITY_LABELS.get(effect.get("ability"), "ability")
+        return f"AC {value} + {ability} modifier"
     if amount == "ability_mod":
         ability = _ABILITY_LABELS.get(effect.get("ability"), "ability")
         return f"AC 10 + Dexterity + {ability} modifier"

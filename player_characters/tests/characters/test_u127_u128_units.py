@@ -66,9 +66,9 @@ def test_sheet_shows_units_for_stacked_item(login, club, player, character, rope
     record(character, "award", [Line(item=rope, quantity=40)])
     body = login(player).get(sheet_url(club, character)).content.decode()
     # Owned and Available cells show number and unit only (no item name)
-    assert '<td class="num wm-col-optional">40 ft</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
     # Item name no longer appears in Owned/Available cells
-    assert '<td class="num wm-col-optional">40 ft Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft Rope</td>' not in body
     # normal style label never appears on the sheet
     assert "3 × " not in body
 
@@ -78,10 +78,10 @@ def test_sheet_shows_bare_number_for_normal_item(login, club, player, character,
     record(character, "award", [Line(item=rope, quantity=40)])
     body = login(player).get(sheet_url(club, character)).content.decode()
     # Stacked item: Owned/Available cells show number and unit only
-    assert '<td class="num wm-col-optional">40 ft</td>' in body
-    assert '<td class="num wm-col-optional">40 ft Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft Rope</td>' not in body
     # Normal item: bare number
-    assert '<td class="num wm-col-optional">3</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">&times;3</td>' in body
     assert "3 × " not in body
 
 
@@ -96,38 +96,32 @@ def test_sheet_shows_different_owned_available_and_zero(
     record(character, "award", [Line(item=parchment, quantity=25)])
     body = login(player).get(sheet_url(club, character)).content.decode()
     # Both Owned and Available cells show number and unit only
-    assert '<td class="num wm-col-optional">40 ft</td>' in body
-    assert '<td class="num wm-col-optional">25 sheet</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">25 sheet</td>' in body
     # Item names not in Owned/Available cells (check cell content specifically)
-    assert '<td class="num wm-col-optional">40 ft Rope</td>' not in body
-    assert '<td class="num wm-col-optional">25 sheet Parchment</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">25 sheet Parchment</td>' not in body
 
 
 @pytest.mark.story("U37")
 def test_inventory_phone_markup(login, club, player, character, item, rope):
-    """Pin the phone inventory markup: wm-col-optional on Owned/Available,
-    wm-sheet-item-name flex wrapper, wm-sheet-owned-inline with quantity."""
+    """Pin the phone inventory markup: one Qty cell and the wm-sheet-item-name wrapper."""
     record(character, "award", [Line(item=item, quantity=2)])
     record(character, "award", [Line(item=rope, quantity=40)])
 
     body = login(player).get(sheet_url(club, character)).content.decode()
 
-    # Owned and Available th have wm-col-optional
-    assert '<th class="num wm-col-optional">Owned</th>' in body
-    assert '<th class="num wm-col-optional">Available</th>' in body
+    # One Qty column replaces Owned and Available
+    assert '<th scope="col" class="num wm-col-qty">Qty</th>' in body
+    assert "Owned</th>" not in body
 
     # Normal item: Owned td has wm-col-optional and shows bare number 2
-    assert '<td class="num wm-col-optional">2</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">&times;2</td>' in body
     # Stacked item: Owned td has wm-col-optional and shows number and unit only
-    assert '<td class="num wm-col-optional">40 ft</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
 
     # wm-sheet-item-name wrapper exists
     assert 'class="wm-sheet-item-name"' in body
-
-    # wm-sheet-owned-inline shows "&times; 2" for normal item (HTML entity)
-    assert 'class="wm-sheet-owned-inline">&times; 2</small>' in body
-    # wm-sheet-owned-inline shows "40 ft" for stacked item
-    assert 'class="wm-sheet-owned-inline">40 ft</small>' in body
 
     # Actions cell still has no-print wm-row-actions-cell
     assert 'class="no-print wm-row-actions-cell"' in body
@@ -194,8 +188,8 @@ def test_player_consume_units(login, club, player, character, rope):
     assert e.lines.get(item=rope).quantity == -10
     body = c.get(sheet_url(club, character)).content.decode()
     # Owned/Available cells show number and unit only
-    assert '<td class="num wm-col-optional">40 ft</td>' in body
-    assert '<td class="num wm-col-optional">40 ft Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft Rope</td>' not in body
     # Old full text should not appear in sheet (but may be in ledger)
     assert "50 ft Rope" not in body.split("Recent history")[0]
 
@@ -281,8 +275,8 @@ def test_gm_consume_units(login, club, game_master, character, rope):
     assert e.lines.get(item=rope).quantity == -20
     body = c.get(sheet_url(club, character)).content.decode()
     # Owned/Available cells show number and unit only
-    assert '<td class="num wm-col-optional">30 ft</td>' in body
-    assert '<td class="num wm-col-optional">30 ft Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">30 ft</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">30 ft Rope</td>' not in body
 
 
 def test_gm_consume_over_cap_refused(login, club, game_master, character, rope):
