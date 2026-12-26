@@ -19,7 +19,7 @@
 
   {% if can_manage %}
   {# Manager view: the single Answers card #}
-  <h5>Answers</h5>
+  <h2>Answers</h2>
 
   <ul class="list-group mb-3">
     {% for answer_label, answer_value in answer_groups %}
@@ -46,7 +46,7 @@
     {% endfor %}
   </ul>
 
-  <h6>Answer for someone</h6>
+  <h3 class="h6">Answer for someone</h3>
 
   <form
     method="post"
@@ -107,7 +107,7 @@
   {% endif %}
   {% else %}
   {# Player view: just their own answer #}
-  <h5>Current answers</h5>
+  <h2>Current answers</h2>
 
   <ul class="list-group mb-3">
     <li class="list-group-item d-flex justify-content-between align-items-center">
