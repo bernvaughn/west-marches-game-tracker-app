@@ -63,11 +63,12 @@ def test_features_tab_is_not_clipped(transactional_db, live_server, club, charac
             assert page.locator(".wm-build-group-title").count() >= 1
             summary = page.locator(".wm-build-summary").first
             assert summary.bounding_box()["height"] >= 44
-            summary.focus()
-            page.keyboard.press("Enter")
-            assert page.locator(".wm-build-row[open]").count() == 1
-            page.keyboard.press("Space")
-            assert page.locator(".wm-build-row[open]").count() == 0
+            if width < 768:
+                summary.focus()
+                page.keyboard.press("Enter")
+                assert page.locator(".wm-build-row[open]").count() == 1
+                page.keyboard.press("Space")
+                assert page.locator(".wm-build-row[open]").count() == 0
         finally:
             browser.close()
 
@@ -165,5 +166,60 @@ def test_long_name_with_uses_and_picks_stays_readable(
                 })""",
             )
             assert all(apart)
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1652")
+def test_filters_and_desktop_pane(transactional_db, live_server, club, character, player):
+    from playwright.sync_api import sync_playwright
+
+    fighter = CharacterClass.objects.create(club=club, name="Fighter")
+    species = Species.objects.create(club=club, name="Dragonborn")
+    OptionFeature.objects.create(
+        club=club,
+        character_class=fighter,
+        name="Second Wind",
+        level=1,
+        uses_kind="fixed",
+        uses_count=2,
+        recharge="short",
+        description="Heal yourself.",
+    )
+    OptionFeature.objects.create(
+        club=club, character_class=fighter, name="Extra Attack", level=5, description="Hit twice."
+    )
+    OptionFeature.objects.create(
+        club=club, species=species, name="Draconic Ancestry", level=1, description="Dragon kin."
+    )
+    character.class_option = fighter
+    character.species_option = species
+    character.level = 5
+    character.save()
+    session = session_cookie(player)
+    path = reverse("characters:detail", args=[club.slug, character.pk]) + "?tab=features"
+    with sync_playwright() as pw:
+        browser, page = open_page(pw, live_server, session, path, width=1280)
+        try:
+            chips = page.locator("[data-wm-filter]")
+            labels = [t.strip() for t in chips.all_inner_texts()]
+            assert labels == ["All", "Has uses", "Class", "Species"]
+            assert min(b["height"] for b in [c.bounding_box() for c in chips.all()]) >= 44
+            list_box = page.locator("#sheet-feature-list").bounding_box()
+            pane = page.locator(".wm-feature-pane")
+            assert pane.bounding_box()["x"] > list_box["x"] + list_box["width"] - 1
+            assert pane.locator(".wm-feature-pane-title").inner_text() == "Second Wind"
+            page.locator(".wm-build-feature", has_text="Extra Attack").locator("summary").click()
+            assert pane.locator(".wm-feature-pane-title").inner_text() == "Extra Attack"
+            assert "Hit twice." in pane.inner_text()
+            page.locator("[data-wm-filter=species]").click()
+            assert page.locator(".wm-build-feature:visible").count() == 1
+            assert pane.locator(".wm-feature-pane-title").inner_text() == "Draconic Ancestry"
+            assert page.locator("[data-wm-group-count]:visible").all_inner_texts() == ["(1)"]
+            page.emulate_media(media="print")
+            assert page.locator(".wm-build-feature:visible").count() == 3
+            assert not pane.is_visible()
+            assert not page.locator(".wm-filter-chips").is_visible()
         finally:
             browser.close()
