@@ -631,3 +631,14 @@
 /* The wrap takes no space in the line, so a label never wraps because of its button. */
 .wm-sheet-combat dt .wm-explain-wrap { position: absolute; }
 @media (max-width: 767.98px) { .wm-sheet-combat { column-gap: var(--wm-space-6); } }
+
+/* Level-up celebration: its own card, centered, one small controls row. */
+.wm-level-up-celebration h2 { text-align: center; }
+.wm-level-up-celebration [data-fanfare] [data-wm-reveal] > ul.wm-reward-grid {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 12rem));
+  justify-content: center;
+}
+.wm-level-up-celebration .wm-open-controls { flex-wrap: nowrap; }
+
+/* No empty Notices box after the last notice is dismissed. */
+.wm-sheet-extra[data-sheet-section="player_notices"]:not(:has(.list-group-item)) { display: none; }

@@ -142,3 +142,23 @@ def test_level_up_card_absent_for_wrong_level_or_other_player(
     assert "wm-reward-card" not in content
     other = login(other_player).get(detail_url(club, character) + "?leveled=5").content.decode()
     assert "wm-reward-card" not in other
+
+
+@pytest.mark.story("U1555")
+def test_level_up_card_is_its_own_card_above_combat(club, login, player, character):
+    _set(character, level=5, xp=6500)
+    content = login(player).get(detail_url(club, character) + "?leveled=5").content.decode()
+    card = content.index("data-wm-level-up")
+    combat = content.index('id="sheet-combat"')
+    assert card < combat
+    assert content.count("data-wm-fanfare-controls") == 1
+    assert "data-wm-level-up-dismiss" in content
+    assert "js/level_up_celebration.js" in content
+
+
+@pytest.mark.story("U1555")
+def test_plain_sheet_has_no_level_up_card(club, login, player, character):
+    _set(character, level=5, xp=6500)
+    content = login(player).get(detail_url(club, character)).content.decode()
+    assert "data-wm-level-up" not in content
+    assert "data-wm-level-up-dismiss" not in content

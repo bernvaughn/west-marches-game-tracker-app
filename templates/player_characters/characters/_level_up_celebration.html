@@ -1,0 +1,27 @@
+{% comment %}Level-up celebration in its own card. Shown when ?leveled=N matches the character's level and the viewer is the owner. level_up_celebration.js drops ?leveled= so a reload shows the plain sheet. Pass sheet_card=True for the sheet look.{% endcomment %}
+{% load static %}
+{% if xp_progress and request.GET.leveled|stringformat:"s" == character.level|stringformat:"s" and character.owner.user_id == request.user.id %}
+{% include "player_characters/characters/_fanfare_assets.html" %}
+<script src="{% static 'js/level_up_celebration.js' %}" defer></script>
+<section class="{% if sheet_card %}wm-sheet-box wm-sheet-full {% endif %}wm-level-up-celebration no-print" aria-labelledby="level-up-title" data-wm-level-up tabindex="-1">
+  <div data-fanfare data-container-icon="⭐">
+    {% with class_text=xp_progress.celebration %}
+    <h2 id="level-up-title">Level {{ character.level }}!{% if class_text %} {{ class_text }}{% endif %}</h2>
+    {% endwith %}
+    <div data-wm-reveal>
+      <ul class="wm-reward-grid">
+        {% with level_no=character.level|stringformat:"s" %}{% with level_text="Level "|add:level_no %}
+        {% include "components/reward_card.html" with name=level_text symbol="⭐" qty=1 tier="glow" announce=level_text %}
+        {% endwith %}{% endwith %}
+        {% if xp_progress.celebration %}
+        {% include "components/reward_card.html" with name=xp_progress.celebration symbol="🛡️" qty=1 tier="plain" announce=xp_progress.celebration %}
+        {% endif %}
+      </ul>
+    </div>
+    <div class="wm-open-controls" data-wm-fanfare-controls>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-wm-level-up-dismiss>Dismiss</button>
+    </div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+</section>
+{% endif %}
