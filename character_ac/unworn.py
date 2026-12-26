@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from django.db.models import Q, Sum
 
+from items import armor
 from items.models import Item
 from ledger.models import LedgerLine
 
@@ -27,9 +28,7 @@ class UnwornGear:
 
 
 def is_shield(item):
-    return (
-        item.armor_base_ac is None and item.ac_bonus is not None and "shield" in item.name.lower()
-    )
+    return armor.category(item) == "shield"
 
 
 def _held_candidate_ids(character):

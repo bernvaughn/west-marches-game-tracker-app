@@ -19,7 +19,7 @@ from character_options.srd_seed import seed_srd_features
 from core import catch_up
 from core.models import ClubCatchUp
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1661")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1663")]
 
 DAMAGE_TYPES = (
     "acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|"

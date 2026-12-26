@@ -21,7 +21,7 @@ OVERLAPS = """els => {
 
 
 @pytest.mark.browser
-@pytest.mark.story("U865")
+@pytest.mark.story("U1651")
 @pytest.mark.parametrize("width", [390, 1280])
 def test_features_tab_is_not_clipped(transactional_db, live_server, club, character, player, width):
     from playwright.sync_api import sync_playwright
@@ -58,10 +58,112 @@ def test_features_tab_is_not_clipped(transactional_db, live_server, club, charac
         browser, page = open_page(pw, live_server, session, path, width=width)
         try:
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-            assert page.eval_on_selector_all(".wm-build-feature-head", CLIPPED) == []
-            assert page.eval_on_selector_all(".wm-build-feature-head", OVERLAPS) == []
-            assert page.locator(".wm-build-group-title").count() == 0
-            page.locator(".wm-build-desc summary").first.click()
-            assert page.locator(".wm-build-desc[open]").count() == 1
+            assert page.eval_on_selector_all(".wm-build-summary", CLIPPED) == []
+            assert page.eval_on_selector_all(".wm-build-summary", OVERLAPS) == []
+            assert page.locator(".wm-build-group-title").count() >= 1
+            summary = page.locator(".wm-build-summary").first
+            assert summary.bounding_box()["height"] >= 44
+            summary.focus()
+            page.keyboard.press("Enter")
+            assert page.locator(".wm-build-row[open]").count() == 1
+            page.keyboard.press("Space")
+            assert page.locator(".wm-build-row[open]").count() == 0
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1651")
+def test_fighter_table_group_first_with_pips_and_two_line_rows(
+    transactional_db, live_server, club, character, player
+):
+    from playwright.sync_api import sync_playwright
+
+    fighter = CharacterClass.objects.create(club=club, name="Fighter")
+    for name, level, count in (("Second Wind", 1, 2), ("Action Surge", 2, 1)):
+        OptionFeature.objects.create(
+            club=club,
+            character_class=fighter,
+            name=name,
+            level=level,
+            uses_kind="fixed",
+            uses_count=count,
+            recharge="short",
+            description="Long text. " * 40,
+        )
+    character.class_option = fighter
+    character.level = 5
+    character.save()
+    session = session_cookie(player)
+    path = reverse("characters:detail", args=[club.slug, character.pk]) + "?tab=features"
+    with sync_playwright() as pw:
+        browser, page = open_page(pw, live_server, session, path, width=390)
+        try:
+            assert "Use at the table" in page.locator(".wm-build-group-title").first.inner_text()
+            first = page.locator(".wm-build-feature").first
+            assert first.locator(".wm-pip").count() >= 1
+            assert page.locator(".wm-build-row[open]").count() == 0
+            assert first.bounding_box()["height"] <= 64
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1651")
+def test_long_name_with_uses_and_picks_stays_readable(
+    transactional_db, live_server, club, character, player
+):
+    from playwright.sync_api import sync_playwright
+
+    fighter = CharacterClass.objects.create(club=club, name="Fighter")
+    OptionFeature.objects.create(
+        club=club,
+        character_class=fighter,
+        name="A Very Long Feature Name That Goes On And On Forever",
+        level=3,
+        uses_kind="fixed",
+        uses_count=3,
+        recharge="long",
+    )
+    OptionFeature.objects.create(
+        club=club,
+        character_class=fighter,
+        name="Skill Training With A Long Name Too",
+        level=1,
+        choice_kind="skill",
+        choice_count=2,
+    )
+    character.class_option = fighter
+    character.level = 5
+    character.save()
+    session = session_cookie(player)
+    path = reverse("characters:detail", args=[club.slug, character.pk]) + "?tab=features"
+    with sync_playwright() as pw:
+        browser, page = open_page(pw, live_server, session, path, width=390)
+        try:
+            widths = page.eval_on_selector_all(
+                ".wm-build-name", "els => els.map(e => e.getBoundingClientRect().width)"
+            )
+            assert widths and min(widths) >= 100
+            inside = page.eval_on_selector_all(
+                ".wm-build-trail",
+                """els => els.map(e => {
+                  const t = e.getBoundingClientRect();
+                  const s = e.closest('summary').getBoundingClientRect();
+                  return t.left >= s.left - 1 && t.right <= s.right + 1;
+                })""",
+            )
+            assert all(inside)
+            apart = page.eval_on_selector_all(
+                ".wm-build-summary",
+                """els => els.map(e => {
+                  const b = e.querySelector('.wm-level-badge').getBoundingClientRect();
+                  const t = e.querySelector('.wm-build-trail');
+                  const r = t.getBoundingClientRect();
+                  const overlapsBadge = r.top < b.bottom && r.bottom > b.top && r.left < b.right;
+                  return !overlapsBadge && t.scrollWidth <= t.clientWidth + 1;
+                })""",
+            )
+            assert all(apart)
         finally:
             browser.close()
