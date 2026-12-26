@@ -1,0 +1,4 @@
+summary = "A feature can now set your AC to a base number plus one ability modifier while you wear light or no armor and carry no shield."
+audience = "gm"
+stories = ["U1640", "U1641", "U1642", "U1643", "U1644"]
+agent_fields = ["describe_mcp.effects_rule"]
