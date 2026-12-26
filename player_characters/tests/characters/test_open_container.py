@@ -173,7 +173,7 @@ def test_double_post_htmx_shows_error_without_change(login, player, club, charac
     assert "has no" in r.content.decode() and container.name in r.content.decode()
     assert_no_raw_template_syntax(r.content.decode())
     # The modal shows the error; no flash message is queued for the next page.
-    assert "has no" not in c.get(detail_url(club, character)).content.decode()
+    assert "available to open" not in c.get(detail_url(club, character)).content.decode()
     assert LedgerEntry.objects.filter(kind="opened").count() == 1
     assert ContainerOpening.objects.count() == 1
 
