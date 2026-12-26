@@ -68,6 +68,7 @@ DIVIDER = """
 }
 """
 
+
 @pytest.mark.browser
 @pytest.mark.story("U1660")
 @pytest.mark.parametrize("width", [320, 375, 414])
@@ -121,7 +122,11 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
 
         # Check that the actions cell does not intersect the AC preview
         # (the AC preview element has class wm-ac-preview--up or wm-ac-preview--down)
-        ac_preview = page.query_selector(row["name"]).closest('tr').query_selector('.wm-ac-preview--up, .wm-ac-preview--down')
+        ac_preview = (
+            page.query_selector(row["name"])
+            .closest("tr")
+            .query_selector(".wm-ac-preview--up, .wm-ac-preview--down")
+        )
         if ac_preview:
             # Ensure no overlap between actions cell and AC preview
             actions_cell_rect = page.evaluate("""
@@ -140,7 +145,12 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
                 no_overlap = True
                 for a in actions_cell_rect:
                     for b in ac_preview_rect:
-                        if not (a.right <= b.left or a.left >= b.right or a.bottom <= b.top or a.top >= b.bottom):
+                        if not (
+                            a.right <= b.left
+                            or a.left >= b.right
+                            or a.bottom <= b.top
+                            or a.top >= b.bottom
+                        ):
                             no_overlap = False
                             break
                     if not no_overlap:
@@ -148,7 +158,11 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
                 assert no_overlap, f"{row['name']}: actions cell overlaps AC preview"
 
         # Check that the actions cell does not intersect the visible value line
-        value_line = page.query_selector(row["name"]).closest('tr').query_selector('.wm-inv-summary.wm-inv-phone-only')
+        value_line = (
+            page.query_selector(row["name"])
+            .closest("tr")
+            .query_selector(".wm-inv-summary.wm-inv-phone-only")
+        )
         if value_line:
             actions_cell_rect = page.evaluate("""
                 () => {
@@ -166,7 +180,12 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
                 no_overlap = True
                 for a in actions_cell_rect:
                     for b in value_line_rect:
-                        if not (a.right <= b.left or a.left >= b.right or a.bottom <= b.top or a.top >= b.bottom):
+                        if not (
+                            a.right <= b.left
+                            or a.left >= b.right
+                            or a.bottom <= b.top
+                            or a.top >= b.bottom
+                        ):
                             no_overlap = False
                             break
                     if not no_overlap:
@@ -174,7 +193,9 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
                 assert no_overlap, f"{row['name']}: actions cell overlaps value line"
 
         # Check that the actions cell does not intersect the "more" toggle
-        more_toggle = page.query_selector(row["name"]).closest('tr').query_selector('.wm-row-menu-toggle')
+        more_toggle = (
+            page.query_selector(row["name"]).closest("tr").query_selector(".wm-row-menu-toggle")
+        )
         if more_toggle:
             actions_cell_rect = page.evaluate("""
                 () => {
@@ -192,7 +213,12 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
                 no_overlap = True
                 for a in actions_cell_rect:
                     for b in more_rect:
-                        if not (a.right <= b.left or a.left >= b.right or a.bottom <= b.top or a.top >= b.bottom):
+                        if not (
+                            a.right <= b.left
+                            or a.left >= b.right
+                            or a.bottom <= b.top
+                            or a.top >= b.bottom
+                        ):
                             no_overlap = False
                             break
                     if not no_overlap:
@@ -201,12 +227,18 @@ def test_inventory_main_action_no_overlap(transactional_db, live_server, width):
 
         # Check tap target size
         for action in row["actions"]:
-            assert action["width"] >= 43.5, f"{row['name']}: action width {action['width']}px < 43.5px"
-            assert action["height"] >= 43.5, f"{row['name']}: action height {action['height']}px < 43.5px"
+            assert action["width"] >= 43.5, (
+                f"{row['name']}: action width {action['width']}px < 43.5px"
+            )
+            assert action["height"] >= 43.5, (
+                f"{row['name']}: action height {action['height']}px < 43.5px"
+            )
 
         # Check that the actions cell is within the viewport (no sideways scroll)
         scroll_width = page.evaluate("document.documentElement.scrollWidth")
-        assert scroll_width <= width, f"{row['name']}: scroll width {scroll_width}px > viewport {width}px"
+        assert scroll_width <= width, (
+            f"{row['name']}: scroll width {scroll_width}px > viewport {width}px"
+        )
 
     # Ensure no sideways scroll at the specified widths
     assert _open_sheet.box <= 1, "inventory box scrolls sideways"
