@@ -7,7 +7,7 @@ from character_options import rules, spell_slots
 from character_options.editions import BOTH
 from character_options.forms import edition_field
 from character_options.forms_content import TEXT_ERRORS, TEXT_HELP, TEXT_LABELS, text_widgets
-from character_options.forms_effects import EffectFormSet
+from character_options.forms_effects import EffectFormSet, apply_hint_action
 from character_options.models import CharacterClass, FeatureOption, OptionFeature, Subclass
 from character_options.srd_edits import note_srd_edit
 from items.weapons import WEAPON_CATEGORIES
@@ -115,6 +115,11 @@ def form_with_starter(data, *, club, source, instance):
     if bound.effects_formset.posted:
         form.effects_formset = bound.effects_formset.as_unbound()
     return form
+
+
+def form_with_hint_action(data, *, club, source, instance):
+    """Return an unbound form after Add this effect or Dismiss on a hint."""
+    return FeatureForm(data, club=club, source=source, instance=instance).with_hint_action(data)
 
 
 class FeatureForm(forms.Form):
@@ -347,11 +352,27 @@ class FeatureForm(forms.Form):
         self.effects_formset = EffectFormSet(
             self.data or None, effects=instance.effects if instance else [], prefix="effects"
         )
+        self.effects_formset.set_hints(
+            (self.data.get("description") if self.is_bound else self.initial.get("description"))
+            or "",
+            source_kind="feature",
+            dismissed=instance.effect_hints_dismissed if instance else [],
+            can_dismiss=instance is not None,
+        )
         if not isinstance(source, CharacterClass):
             # Hide the subclass kind here; the field still accepts it so the rule speaks.
             self.fields["choice_kind"].widget.choices = [
                 c for c in rules.CHOICE_KINDS if c[0] != "subclass"
             ]
+
+    def with_hint_action(self, post):
+        """Return an unbound form that holds the posted values and the hint action."""
+        initial = {name: self[name].data for name in self.fields}
+        form = FeatureForm(
+            club=self.club, source=self.source, instance=self.instance, initial=initial
+        )
+        form.effects_formset = apply_hint_action(self.effects_formset, post, self.instance)
+        return form
 
     @staticmethod
     def _initial_from(feature):

@@ -19,10 +19,15 @@ from character_options.srd import (
 ASI_FROM = ("origin", "general")
 
 
+def _armor(*keys):
+    return tuple({"target": "armor_training", "key": key, "amount": "proficient"} for key in keys)
+
+
 def _train(*keys):
     return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
 
 
+_ARMOR = {"Sorcerer": (), "Warlock": ("light",), "Wizard": ()}
 _TRAINING = {"Sorcerer": ("simple",), "Warlock": ("simple",), "Wizard": ("simple",)}
 
 
@@ -55,7 +60,7 @@ def _core(cls, die, saves, skills, weapons, armor):
         choice_count=2,
         choice_from=skills,
         class_role="first",
-        effects=_train(*_TRAINING[cls]),
+        effects=_train(*_TRAINING[cls]) + _armor(*_ARMOR[cls]),
     )
 
 
