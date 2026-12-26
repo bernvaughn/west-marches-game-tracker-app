@@ -63,3 +63,12 @@ def test_reference_page_shows_a_sample(login, site_admin):
     page = login(site_admin).get(reverse("site_design")).content.decode()
     assert 'id="component-explain"' in page
     assert 'class="wm-explain no-print"' in page
+
+
+@pytest.mark.story("U1762")
+def test_explain_note_renders_custom_label_and_sentence():
+    html = Template('{% load explain %}{% explain_note "Wisdom" "Core Cleric Traits" %}').render(
+        Context({})
+    )
+    assert 'aria-label="Where does the Wisdom save proficiency come from?"' in html
+    assert "Proficient from Core Cleric Traits." in html

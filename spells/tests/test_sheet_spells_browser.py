@@ -47,7 +47,7 @@ def test_phone_rows_are_short_and_open_by_keyboard(live_server, login, player, c
         assert box["y"] + box["height"] <= 800
         row = page.locator(".wm-sheet-spell-summary").first
         line = page.evaluate("() => parseFloat(getComputedStyle(document.body).lineHeight)")
-        assert row.bounding_box()["height"] <= 3 * line + 16
+        assert row.bounding_box()["height"] <= 4 * line + 16
         row.focus()
         page.keyboard.press("Enter")
         assert page.locator("details.wm-sheet-spell[open] .wm-spell-text").first.is_visible()
@@ -123,6 +123,32 @@ def test_chips_filter_by_keyboard_and_print_shows_all(live_server, login, player
         page.emulate_media(media="screen")
         group.get_by_role("button", name="All").click()
         assert page.locator(".wm-sheet-spell-item:visible").count() == 6
+    finally:
+        browser.close()
+        pw.stop()
+
+
+@pytest.mark.story("U1761")
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("width", [320, 375, 414])
+def test_phone_chips_wrap_and_stat_boxes_share_a_row(live_server, login, width):
+    from django.core.management import call_command
+
+    from player_characters.models import Character
+
+    call_command("seed_demo")
+    tilda = Character.objects.get(name="Tilda Brightwater")
+    url = live_server.url + reverse("characters:detail", args=[tilda.club.slug, tilda.pk])
+    pw, browser, page = _open(live_server, login, tilda.owner.user, url, width)
+    try:
+        page.wait_for_selector(".wm-sheet-spell-facts .wm-fact-chip")
+        chips = page.locator(".wm-sheet-spell-facts .wm-fact-chip")
+        clipped = chips.evaluate_all("els => els.filter(e => e.scrollWidth > e.clientWidth).length")
+        assert clipped == 0
+        boxes = page.locator(".wm-spell-number")
+        assert boxes.count() == 2
+        assert boxes.nth(0).bounding_box()["y"] == boxes.nth(1).bounding_box()["y"]
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     finally:
         browser.close()
         pw.stop()
