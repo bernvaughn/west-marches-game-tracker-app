@@ -1453,6 +1453,7 @@ Next round: 331
 | U1557 | No tooltip is left behind after a pop-up closes | [round-319-level-up-celebration.md](round-319-level-up-celebration.md) |
 | U1558 | Read the spell's text before picking it | [round-321-spell-text-in-details.md](round-321-spell-text-in-details.md) |
 | U1559 | The Abilities tab is quick to read on a phone | [round-322-abilities-tab.md](round-322-abilities-tab.md) |
+| U1560 | I can filter my spells by level, Concentration or Ritual | [round-323-spells-tab-filters.md](round-323-spells-tab-filters.md) |
 | U1660 | Inventory rows are stacked on a phone and grouped everywhere | [round-330-inventory-groups.md](round-330-inventory-groups.md) |
 
 ## Files
@@ -1782,6 +1783,7 @@ Next round: 331
 - [round-320-spells-tab-compact.md](round-320-spells-tab-compact.md): Round 320: The Spells tab is quick to read (2026-12-26)
 - [round-321-spell-text-in-details.md](round-321-spell-text-in-details.md): Round 321: Read the spell's text before picking it (2026-12-26)
 - [round-322-abilities-tab.md](round-322-abilities-tab.md): Round 322: The Abilities tab shows modifiers first (2026-12-26)
+- [round-323-spells-tab-filters.md](round-323-spells-tab-filters.md): Round 323: Filter the Spells tab (2026-12-26)
 - [round-330-inventory-groups.md](round-330-inventory-groups.md): Round 330: The Inventory tab groups items and reads well on a phone (2026-12-26)
 - [shops.md](shops.md): Shops: stories from your answers
 - [still-open.md](still-open.md): Still open

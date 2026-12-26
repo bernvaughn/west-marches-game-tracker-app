@@ -70,3 +70,59 @@ def test_desktop_has_two_columns_beside_the_strip(live_server, login, player, ca
     finally:
         browser.close()
         pw.stop()
+
+
+@pytest.fixture
+def filter_url(live_server, club, player):
+    from spells.models import Spell
+
+    owner = Membership.objects.get(user=player, club=club)
+    wizard = factories.wizard_class(club)
+    character = factories.caster(club, owner, [(wizard, 5)], intelligence=18)
+    key = f"class-{wizard.pk}"
+    specs = [
+        (0, {}),
+        (1, {}),
+        (1, {"concentration": True}),
+        (2, {"ritual": True}),
+        (3, {}),
+        (3, {}),
+    ]
+    for i, (level, extra) in enumerate(specs):
+        spell = Spell.objects.create(club=club, name=f"Filter {i}", level=level, **extra)
+        CharacterSpell.objects.create(
+            character=character,
+            spell=spell,
+            source_key=key,
+            list="cantrip" if level == 0 else "spell",
+        )
+    return live_server.url + reverse("characters:detail", args=[club.slug, character.pk])
+
+
+@pytest.mark.story("U1560")
+def test_chips_filter_by_keyboard_and_print_shows_all(live_server, login, player, filter_url):
+    pw, browser, page = _open(live_server, login, player, filter_url, 390)
+    try:
+        group = page.get_by_role("group", name="Filter spells")
+        chip = group.get_by_role("button", name="Concentration")
+        assert chip.bounding_box()["height"] >= 44 - 1
+        chip.focus()
+        page.keyboard.press("Space")
+        assert chip.get_attribute("aria-pressed") == "true"
+        assert group.get_by_role("button", name="All").get_attribute("aria-pressed") == "false"
+        visible = page.locator(".wm-sheet-spell-item:visible")
+        assert visible.count() == 1
+        assert page.locator("[data-spell-none]").is_hidden()
+        assert page.locator("[data-spell-group]:visible").count() == 1
+        page.emulate_media(media="print")
+        shown = page.evaluate(
+            "() => [...document.querySelectorAll('.wm-sheet-spell-item')]"
+            ".filter(e => getComputedStyle(e).display !== 'none').length"
+        )
+        assert shown == 6
+        page.emulate_media(media="screen")
+        group.get_by_role("button", name="All").click()
+        assert page.locator(".wm-sheet-spell-item:visible").count() == 6
+    finally:
+        browser.close()
+        pw.stop()
