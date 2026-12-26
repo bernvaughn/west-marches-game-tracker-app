@@ -90,6 +90,7 @@ SPECIES = (
                 "Dwarven Resilience",
                 "You have advantage on saving throws against poison and resistance to poison "
                 "damage.",
+                effects=({"target": "resistance", "key": "poison", "amount": "resistance"},),
             ),
             _f(
                 "Dwarven Combat Training",
@@ -357,7 +358,11 @@ SPECIES = (
             ),
             _speed(30),
             _DARKVISION,
-            _f("Hellish Resistance", "You have resistance to fire damage."),
+            _f(
+                "Hellish Resistance",
+                "You have resistance to fire damage.",
+                effects=({"target": "resistance", "key": "fire", "amount": "resistance"},),
+            ),
             _f(
                 "Infernal Legacy",
                 "You know the thaumaturgy cantrip. At 3rd level you can cast hellish rebuke "

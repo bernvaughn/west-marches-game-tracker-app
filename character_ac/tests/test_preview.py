@@ -5,7 +5,7 @@ from character_ac.tests.factories import give, make_armor, make_shield, mark, se
 from character_build import numbers
 from character_build.tests.test_numbers import grant, hero  # noqa: F401
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1664")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1755")]
 
 
 def _feature(club, hero, **effect):  # noqa: F811

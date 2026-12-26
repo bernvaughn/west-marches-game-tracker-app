@@ -48,8 +48,8 @@ def seeded(club):
 @pytest.mark.parametrize(("cls", "keys"), list(EXPECTED.items()))
 def test_seeded_row_holds_the_effects(seeded, cls, keys):
     row = _row(seeded, cls)
-    assert [e["key"] for e in row.effects] == keys
-    assert all(e["target"] == "weapon_training" for e in row.effects)
+    weapon = [e for e in row.effects if e["target"] == "weapon_training"]
+    assert [e["key"] for e in weapon] == keys
     assert effect_errors(row.effects, source_kind="feature") == []
 
 

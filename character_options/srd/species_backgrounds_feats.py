@@ -47,8 +47,10 @@ def _dragon(name, damage):
     return SrdOption(name, f"{damage} damage.")
 
 
-def _lineage(name, level1, level3, level5):
-    return SrdOption(name, f"Level 1: {level1} Level 3: {level3}. Level 5: {level5}.")
+def _lineage(name, level1, level3, level5, effects=()):
+    return SrdOption(
+        name, f"Level 1: {level1} Level 3: {level3}. Level 5: {level5}.", effects=effects
+    )
 
 
 _LINEAGE_ABILITY = "Spellcasting ability is Intelligence, Wisdom or Charisma (your choice)."
@@ -116,6 +118,7 @@ SPECIES = (
                 "Dwarven Resilience",
                 "You have Resistance to Poison damage and Advantage on saves to avoid or end "
                 "the Poisoned condition.",
+                effects=({"target": "resistance", "key": "poison", "amount": "resistance"},),
             ),
             _f(
                 "Dwarven Toughness",
@@ -354,18 +357,25 @@ SPECIES = (
                         "Resistance to Poison damage; you know Poison Spray.",
                         "Ray of Sickness",
                         "Hold Person",
+                        effects=(
+                            {"target": "resistance", "key": "poison", "amount": "resistance"},
+                        ),
                     ),
                     _lineage(
                         "Chthonic",
                         "Resistance to Necrotic damage; you know Chill Touch.",
                         "False Life",
                         "Ray of Enfeeblement",
+                        effects=(
+                            {"target": "resistance", "key": "necrotic", "amount": "resistance"},
+                        ),
                     ),
                     _lineage(
                         "Infernal",
                         "Resistance to Fire damage; you know Fire Bolt.",
                         "Hellish Rebuke",
                         "Darkness",
+                        effects=({"target": "resistance", "key": "fire", "amount": "resistance"},),
                     ),
                 ),
                 recharge="long",
@@ -482,6 +492,14 @@ FEATS = (
         "Skilled",
         "You gain proficiency in any combination of three skills or tools of your choice.",
         repeatable=True,
+        effects=(
+            {
+                "target": "skill",
+                "key": "choice",
+                "choose": {"count": 3, "from": [], "same_max": 1},
+                "amount": "proficient",
+            },
+        ),
         plain_line="You become trained in three skills or tools that you choose.",
         rule_label="Three skills or tools",
     ),
