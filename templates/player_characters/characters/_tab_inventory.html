@@ -43,6 +43,12 @@
     </div>
     {% endfeature_on %}
     {% endif %}
+    {% include "player_characters/characters/_carrying.html" %}
+    {% if inventory_filters %}
+    <div class="wm-filter-pills wm-inv-chips no-print" role="group" aria-label="Filter items">
+      {% for c in inventory_filters %}<button type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="{% if c.key == 'all' %}true{% else %}false{% endif %}" data-inv-filter="{{ c.key }}">{{ c.label }} <span class="wm-inv-chip-count">{{ c.count }}</span></button>{% endfor %}
+    </div>
+    {% endif %}
     {% if has_inventory_rows or player_entries %}
     <div class="wm-table-scroll wm-sheet-inventory"><table class="table table-sm wm-data-table wm-sheet-table wm-inv-table">
       <thead><tr><th scope="col">Item</th><th scope="col" class="num wm-col-qty">Qty</th><th scope="col" class="num wm-col-value">Value</th><th scope="col" class="num wm-col-weight">Weight</th><th scope="col" class="no-print wm-row-actions-cell"><span class="visually-hidden">Actions</span></th></tr></thead>
@@ -54,7 +60,7 @@
       </tbody>
       {% endif %}{% endfor %}
       {% if junk_fold %}
-      <tbody class="wm-inv-group wm-inv-junk-fold">
+      <tbody class="wm-inv-group wm-inv-junk-fold" data-inv-junk-head>
         <tr class="wm-inv-group-head wm-inv-fold-row">
           <th scope="colgroup" colspan="5">
             <button type="button" class="btn btn-sm btn-link wm-inv-fold-toggle no-print" aria-expanded="false" aria-controls="inventory-junk-body" data-wm-inv-fold>{% include "components/icon.html" with name="chevron-right" %} Junk: {{ junk_fold.count }} item{{ junk_fold.count|pluralize }} &middot; {{ junk_fold.value_text }}</button>
@@ -68,10 +74,10 @@
       </tbody>
       {% endif %}
     </table></div>
+    <p class="wm-sheet-note no-print" data-inv-none hidden>No items match this filter.</p>
     {% else %}
     {% include "components/empty_state.html" with compact=True text="No items yet. Items you buy, find or are given show here." %}
     {% endif %}
-    {% include "player_characters/characters/_carrying.html" %}
     {% if can_view %}
     <div class="no-print wm-sheet-inventory-actions">
       {% if is_owner and not character.is_dead and not character.is_archived %}
