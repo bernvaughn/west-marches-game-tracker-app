@@ -18,9 +18,9 @@
   hx-swap="outerHTML"
   hx-push-url="true"
   class="wm-downtime-filters d-flex flex-wrap gap-3 align-items-start mb-3">
-  <div role="group" aria-label="Filter downtime actions" class="d-flex flex-wrap gap-3 align-items-end">
+  <div role="group" aria-label="Filter downtime actions" class="d-flex flex-wrap gap-3 align-items-center">
     <div class="wm-filter-group" role="group" aria-label="Cost">
-      <span class="d-block fw-bold text-muted small mb-1">Cost</span>
+      <span>Cost</span>
       <label class="wm-filter-chip">
         <input type="checkbox" name="cost" value="1"{% if cost_1 %} checked{% endif %}> 1
       </label>
@@ -32,7 +32,7 @@
       </label>
     </div>
     <div class="wm-filter-group" role="group" aria-label="Type">
-      <span class="d-block fw-bold text-muted small mb-1">Type</span>
+      <span>Type</span>
       <label class="wm-filter-chip">
         <input type="checkbox" name="type" value="adventure"{% if type_adventure %} checked{% endif %}> Adventure
       </label>
@@ -41,7 +41,7 @@
       </label>
     </div>
     <div class="wm-filter-group" role="group" aria-label="Availability">
-      <span class="d-block fw-bold text-muted small mb-1">Availability</span>
+      <span>Availability</span>
       <label class="wm-filter-chip">
         <input type="checkbox" name="availability" value="now"{% if avail_now %} checked{% endif %}> Now
       </label>
@@ -50,7 +50,7 @@
       </label>
     </div>
     <div class="wm-filter-group" role="radiogroup" aria-label="Sort">
-      <span class="d-block fw-bold text-muted small mb-1">Sort</span>
+      <span>Sort</span>
       <label class="wm-filter-chip">
         <input type="radio" name="sort" value="name"{% if not sort_cost %} checked{% endif %}> Name
       </label>
