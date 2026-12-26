@@ -975,6 +975,7 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
         None,
         (
             "list_character_options",
+            "list_effect_gaps",
             "propose_character_option",
             "propose_character_option_update",
         ),
