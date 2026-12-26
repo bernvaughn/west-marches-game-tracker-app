@@ -7,6 +7,7 @@ from character_ac.preview import ac_previews
 from character_ac.unworn import is_shield
 from character_ac.worn import worn_state
 from character_build import adjustments
+from character_build.armor_training import character_edition, untrained_ids, untrained_note
 from items import armor
 from items.rarity import MAGIC
 from ledger.coins import format_coins
@@ -45,16 +46,22 @@ def _unworn(row, state):
     )
 
 
-def decorate(character, row_dicts, *, user, is_owner, attacks, junk, listed_ids):
-    """Add ``weapon``, ``worn``, ``not_worn``, ``for_sale``, ``is_magic``, ``main_action``."""
+def decorate(character, row_dicts, *, user, is_owner, attacks, junk, listed_ids, build=None):
+    """Add ``weapon``, ``worn``, ``not_worn``, ``armor_not_trained``, ``for_sale``, ``is_magic``,
+    ``main_action``."""
     state = worn_state(character)
     worn_ids = {
         m.item_id for m in state.marks if m.role in ("armor", "shield") and state.is_held(m.item_id)
     }
     can_wear = adjustments.can_adjust(user, character)
     previews = ac_previews(character, [r["item"] for r in row_dicts if _unworn(r, state)])
+    untrained = untrained_ids(character, [r["item"] for r in row_dicts], build=build)
+    edition = character_edition(character) if untrained else ""
     for r in row_dicts:
         item = r["item"]
+        r["armor_not_trained"] = (
+            untrained_note(armor.category(item), edition) if item.pk in untrained else ""
+        )
         r["weapon"] = attacks.get(item.pk)
         r["worn"] = item.pk in worn_ids
         r["not_worn"] = _unworn(r, state)

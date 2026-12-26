@@ -9,3 +9,7 @@ A club can record armor and shield training as an effect, and the sheet can tell
 **U1662 The site knows which armor a character is not trained in.** As a player, I want armor outside my training to be found, so that the sheet can mark it. *(characters)*
 - Training is known only when the starting class has weapon training and the club has armor training rows.
 - A feat with medium and shield training removes the mark on medium armor and shields.
+
+**U1760 Armor I am not trained in shows a Not trained tag.** As a player, I want a tag on armor and shields my character is not trained in, so that I know before I wear them. *(characters)*
+- The Inventory row shows "Not trained" with a plain note, next to the AC preview or beside the Worn badge.
+- A trained character sees no tag, and no number on the sheet changes.

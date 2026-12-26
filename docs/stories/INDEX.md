@@ -1489,6 +1489,7 @@ Next round: 348
 | U1757 | Dismiss hides the hint for that option | [round-345-effect-hints-options.md](round-345-effect-hints-options.md) |
 | U1758 | Unworn armor and shields show the AC they would give | [round-346-ac-preview-not-trained.md](round-346-ac-preview-not-trained.md) |
 | U1759 | Weapons the character is not trained in show a Not trained tag | [round-346-ac-preview-not-trained.md](round-346-ac-preview-not-trained.md) |
+| U1760 | Armor I am not trained in shows a Not trained tag | [round-342-armor-training.md](round-342-armor-training.md) |
 | U1760 | The Junk group and chip cover every junk item | [round-347-inventory-junk-group.md](round-347-inventory-junk-group.md) |
 
 ## Files
