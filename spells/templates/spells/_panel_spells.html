@@ -32,27 +32,42 @@
       {% if choose_url %}<p class="mb-0 no-print"><a class="btn btn-sm btn-outline-primary" href="{{ choose_url }}">Choose spells</a></p>{% endif %}
     </div>
     <div class="wm-spell-groups">
+      {% if spell_filters %}
+      <div class="wm-filter-pills wm-spell-chips no-print" role="group" aria-label="Filter spells" data-spell-chips>
+        <button type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="true" data-spell-filter="all">All</button>
+        {% for l in spell_filters.levels %}<button type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" data-spell-filter="level-{{ l.value }}">{{ l.label }}</button>{% endfor %}
+        {% if spell_filters.concentration %}<button type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" data-spell-filter="concentration">Concentration</button>{% endif %}
+        {% if spell_filters.ritual %}<button type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" data-spell-filter="ritual">Ritual</button>{% endif %}
+      </div>
+      {% endif %}
       {% for b in blocks %}
       <div class="wm-spell-block">
-        {% if blocks|length > 1 %}<h3 class="wm-sheet-subtitle">{{ b.label }}</h3>{% endif %}
+        {% if blocks|length > 1 %}<h3 class="wm-sheet-subtitle" data-spell-extra>{{ b.label }}</h3>{% endif %}
         {% for r in b.rows %}
+        <div class="wm-spell-group" data-spell-group>
         <h4 class="wm-spell-group-title">{{ r.text }}</h4>
         {% if r.picks %}<ul class="wm-sheet-spell-list">{% for item in r.picks %}{% include "spells/_sheet_spell_row.html" %}{% endfor %}</ul>{% endif %}
+        </div>
         {% endfor %}
         {% if b.granted %}
+        <div class="wm-spell-group" data-spell-group>
         <h4 class="wm-spell-group-title">Always prepared {{ b.granted|length }}</h4>
         <ul class="wm-sheet-spell-list">{% for item in b.granted %}{% include "spells/_sheet_spell_row.html" %}{% endfor %}</ul>
+        </div>
         {% endif %}
-        {% if b.rows %}<details class="small mb-2">
+        {% if b.rows %}<details class="small mb-2" data-spell-extra>
           <summary>How the counts are worked out</summary>
           {% for r in b.rows %}{% if r.working %}{% with w=r.working %}{% include "character_build/_number_working.html" %}{% endwith %}{% endif %}{% endfor %}
         </details>{% endif %}
       </div>
       {% endfor %}
       {% if orphans %}
+      <div class="wm-spell-group" data-spell-group>
       <h4 class="wm-spell-group-title">Other picks</h4>
       <ul class="wm-sheet-spell-list">{% for item in orphans %}{% include "spells/_sheet_spell_row.html" %}{% endfor %}</ul>
+      </div>
       {% endif %}
+      {% if spell_filters %}<p class="wm-sheet-note no-print" data-spell-none hidden>No spells match this filter.</p>{% endif %}
     </div>
   </div>
 </section>
