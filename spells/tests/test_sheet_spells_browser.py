@@ -152,3 +152,24 @@ def test_phone_chips_wrap_and_stat_boxes_share_a_row(live_server, login, width):
     finally:
         browser.close()
         pw.stop()
+
+
+@pytest.mark.story("U1761")
+@pytest.mark.django_db(transaction=True)
+def test_spell_subtitle_is_not_clipped_on_a_phone(live_server, login):
+    from django.core.management import call_command
+
+    from player_characters.models import Character
+
+    call_command("seed_demo")
+    tilda = Character.objects.get(name="Tilda Brightwater")
+    url = live_server.url + reverse("characters:detail", args=[tilda.club.slug, tilda.pk])
+    pw, browser, page = _open(live_server, login, tilda.owner.user, url, 375)
+    try:
+        page.wait_for_selector(".wm-sheet-spell-meta")
+        metas = page.locator(".wm-sheet-spell-meta")
+        clipped = metas.evaluate_all("els => els.filter(e => e.scrollWidth > e.clientWidth).length")
+        assert clipped == 0
+    finally:
+        browser.close()
+        pw.stop()
