@@ -1,31 +1,52 @@
 <section class="wm-sheet-box wm-sheet-full wm-build-features" aria-labelledby="sheet-features">
   <h2 class="wm-sheet-box-title" id="sheet-features">Features</h2>
-    <ul class="wm-build-feature-list">
-      {% for feature in features %}
-        <li class="wm-build-feature">
-          <p class="wm-build-feature-head">
-            <strong>{{ feature.name }}</strong>
-            <span class="wm-sheet-note">{{ feature.level_label }} · {{ feature.source_label }}{% if feature.category_label %} · {{ feature.category_label }}{% endif %}{% if feature.granted_by %} · from {{ feature.granted_by }}{% endif %}{% if feature.srd_edited %} · SRD, edited{% endif %}</span>
-          </p>
-          {% if feature.uses_text %}<p class="wm-build-numbers wm-text-sm">{{ feature.uses_text }}</p>{% endif %}
-          {% if feature.timing_text %}<p class="wm-build-numbers wm-text-sm">{{ feature.timing_text }}</p>{% endif %}
-          {% if feature.level_text %}<p class="wm-build-numbers wm-text-sm">{{ feature.level_text }}</p>{% endif %}
-          {% for slot in feature.slots %}
-            <p class="wm-build-pick wm-text-sm">
-              {% if slot.kind_label %}{{ slot.kind_label }}: {% endif %}{% if slot.value %}{{ slot.value }}{% if slot.note %} — {{ slot.note }}{% endif %}{% else %}<span class="wm-sheet-note">Not chosen yet</span>{% endif %}
-            </p>
-          {% endfor %}
-          {% if feature.subclass_line %}<p class="wm-build-pick wm-text-sm">{{ feature.subclass_line }}</p>{% endif %}
-          {% if feature.description %}
-            <details class="no-print wm-build-desc">
-              <summary>Description<span class="visually-hidden"> of {{ feature.name }}</span></summary>
-              {{ feature.description|linebreaks }}
+  {% for group in groups %}
+    <section class="wm-build-group" aria-labelledby="features-group-{{ group.key }}">
+      <h3 class="wm-build-group-title" id="features-group-{{ group.key }}">{{ group.title }} ({{ group.count }})</h3>
+      <ul class="wm-build-feature-list wm-build-feature-rows">
+        {% for feature in group.features %}
+          <li class="wm-build-feature">
+            <details class="wm-build-row">
+              <summary class="wm-build-summary">
+                {% include "components/level_badge.html" with level=feature.level label=feature.level_label %}
+                <span class="wm-build-main">
+                  <strong class="wm-build-name">{{ feature.name }}</strong>
+                  <span class="wm-build-quiet wm-sheet-note">{{ feature.source_label }}{% if feature.plain_line %} · {{ feature.plain_line }}{% endif %}</span>
+                </span>
+                <span class="wm-build-trail">
+                  {% if feature.uses_text and feature.group == "table" %}{% include "components/uses_pips.html" with count=feature.uses_count text=feature.uses_text recharge=feature.recharge %}{% endif %}
+                  {% for slot in feature.slots %}
+                    {% if slot.value %}<span class="wm-fact-chip wm-fact-chip--own wm-build-pick">{% if slot.kind_label %}{{ slot.kind_label }}: {% endif %}{{ slot.value }}</span>{% else %}{% include "components/badge.html" with status="warning" text="Not chosen yet" %}{% endif %}
+                  {% endfor %}
+                </span>
+              </summary>
+              <div class="wm-build-body no-print">
+                {% if feature.description %}{{ feature.description|linebreaks }}{% endif %}
+                {% if feature.uses_text %}<p class="wm-build-numbers wm-text-sm">{{ feature.uses_text }}</p>{% endif %}
+                {% if feature.level_chips %}<p class="wm-fact-chips">{% for name, value in feature.level_chips %}<span class="wm-fact-chip">{{ name }} {{ value }}</span>{% endfor %}</p>{% endif %}
+                {% if feature.timing_text %}<p class="wm-build-numbers wm-text-sm">{{ feature.timing_text }}</p>{% endif %}
+                {% for slot in feature.slots %}
+                  <p class="wm-text-sm">{% if slot.kind_label %}{{ slot.kind_label }}: {% endif %}{% if slot.value %}{{ slot.value }}{% if slot.note %} — {{ slot.note }}{% endif %}{% else %}Not chosen yet{% if slot.url %} <a href="{{ slot.url }}">Choose now</a>{% endif %}{% endif %}</p>
+                {% endfor %}
+                {% if feature.subclass_line %}<p class="wm-text-sm">{{ feature.subclass_line }}</p>{% endif %}
+                <p class="wm-sheet-note">{{ feature.level_label }} · {{ feature.source_label }}{% if feature.category_label %} · {{ feature.category_label }}{% endif %}{% if feature.granted_by %} · from {{ feature.granted_by }}{% endif %}{% if feature.srd_edited %} · SRD, edited{% endif %}</p>
+              </div>
             </details>
-            <div class="d-none d-print-block wm-build-desc">{{ feature.description|linebreaks }}</div>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ul>
+            {% if feature.description %}
+              <div class="wm-build-print-only wm-build-desc">{{ feature.description|linebreaks }}</div>
+            {% endif %}
+            {% if feature.uses_text or feature.level_text or feature.subclass_line %}
+              <div class="wm-build-print-only wm-build-desc">
+                {% if feature.uses_text %}<p class="wm-text-sm">{{ feature.uses_text }}</p>{% endif %}
+                {% if feature.level_text %}<p class="wm-text-sm">{{ feature.level_text }}</p>{% endif %}
+                {% if feature.subclass_line %}<p class="wm-text-sm">{{ feature.subclass_line }}</p>{% endif %}
+              </div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
   {% if show_srd_credit %}
     {% for credit in srd_credits %}
       <p class="wm-sheet-note wm-build-credit text-break">{{ credit.text|urlize }}</p>

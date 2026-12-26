@@ -4,7 +4,7 @@ from django.urls import reverse
 from character_ac.tests.factories import give, make_armor, make_shield, mark, set_method
 from character_build.tests.test_attacks import _trainer, _weapon, longsword
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1661"), pytest.mark.story("U1662")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1663"), pytest.mark.story("U1664")]
 
 
 def _get(login, player, club, character, tab):

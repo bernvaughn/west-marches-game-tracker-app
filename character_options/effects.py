@@ -208,6 +208,18 @@ register_target(
     keys=_WEAPON_TRAINING_LABELS,
     key_labels=_WEAPON_TRAINING_LABELS,
 )
+_ARMOR_TRAINING_LABELS = {
+    "light": "Light armor",
+    "medium": "Medium armor",
+    "heavy": "Heavy armor",
+    "shield": "Shields",
+}
+register_target(
+    "armor_training",
+    "Armor training",
+    keys=_ARMOR_TRAINING_LABELS,
+    key_labels=_ARMOR_TRAINING_LABELS,
+)
 _TEMP_HP_AMOUNTS = frozenset({"fixed", "proficiency_times"})
 _AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod", "flat_base", "base_ability"})
 _AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield", "light_or_no_armor_no_shield"})
@@ -288,6 +300,7 @@ def effect_errors(effects, *, source_kind, choice_kind="", state_name=""):
 
 
 _WEAPON_TARGETS = frozenset({"attack", "weapon_training"})
+_TRAINING_TARGETS = frozenset({"armor_training"})
 
 
 def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""):
@@ -343,6 +356,11 @@ def _one_effect_errors(effect, source_kind, choice_kind, seen_ids, state_name=""
         wanted = "fixed" if target.key == "attack" else "proficient"
         if amount is not None and amount != wanted:
             errors.append(f"A {target.label.lower()} effect takes the amount {wanted}.")
+    if target is not None and target.key in _TRAINING_TARGETS:
+        if condition != "always":
+            errors.append("An armor training effect always applies.")
+        if amount is not None and amount != "proficient":
+            errors.append("An armor training effect takes the amount proficient.")
     if (
         target is not None
         and target.key == "speed"
@@ -412,6 +430,8 @@ def _key_errors(effect, target, key, choice_kind):
     if key == CHOICE:
         if target.key in _WEAPON_TARGETS:
             errors.append("A weapon effect cannot be a player choice.")
+        elif target.key in _TRAINING_TARGETS:
+            errors.append("An armor training effect cannot be a player choice.")
         elif not target.keys:
             errors.append("This target has no choice.")
         elif choice_kind:
@@ -516,9 +536,15 @@ def _amount_errors(effect, amount, target, condition="always"):
             errors.append("Caster types are only for spellcasting.")
         if target_key == "spellcasting" and amount not in CASTER_KEYS:
             errors.append("Spellcasting takes a caster type.")
-        if amount == "proficient" and target_key not in ("skill", "save", "weapon_training"):
+        if amount == "proficient" and target_key not in (
+            "skill",
+            "save",
+            "weapon_training",
+            "armor_training",
+        ):
             errors.append(
-                "Proficiency is only for a skill or a saving throw, or for weapon training."
+                "Proficiency is only for a skill, a saving throw, weapon training or "
+                "armor training."
             )
         if amount == "expertise" and target_key != "skill":
             errors.append("Expertise is only for a skill.")
@@ -581,6 +607,8 @@ def _describe_plain(effect, target, amount, value):
         return f"Spellcasting ability {subject}, {_CASTER_TEXT.get(amount, amount)}"
     if target.key == "weapon_training":
         return f"Proficiency with {subject}"
+    if target.key == "armor_training":
+        return f"Training with {subject}"
     if target.key == "attack":
         return f"{format_modifier(value)} to {subject}"
     if target.key == "skill" and effect.get("key") == ALL_SKILLS:
