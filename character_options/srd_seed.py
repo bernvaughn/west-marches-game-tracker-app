@@ -22,7 +22,8 @@ It sets a fixed Eldritch Invocations count to the level table on an unedited SRD
 holds the old seeded count (see `PREVIOUS_SRD_CHOICE`).
 
 It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
-when its list is empty. A list a club set is never overwritten. Each fill is checked with
+when its list is empty, or when it holds the SRD list without its armor training (the list
+an earlier release seeded). A list a club set is never overwritten. Each fill is checked with
 `effect_errors` first; a bad list is a conflict and writes nothing.
 
 It fills a blank `hit_die` on a class with an SRD name (see `srd.hit_dice`). A die a club set
@@ -381,6 +382,14 @@ def _is_unchanged_previous(row, name):
     return old is not None and row.effects == normalize(list(old))
 
 
+def _is_without_armor_training(row, srd_effects):
+    """True when the row holds the SRD list minus its armor training (the pre-armor seed)."""
+    if not any(e.get("target") == "armor_training" for e in srd_effects):
+        return False
+    older = [e for e in srd_effects if e.get("target") != "armor_training"]
+    return bool(older) and row.effects == normalize(older)
+
+
 def _fill_effects(rows, srd_effects, source_kind, report, label, name, choice_kind=""):
     """Fill the effects of blank SRD rows with the SRD list. Never overwrite a list."""
     if not srd_effects:
@@ -388,7 +397,11 @@ def _fill_effects(rows, srd_effects, source_kind, report, label, name, choice_ki
     blank = [
         row
         for row in rows
-        if (not row.effects or _is_unchanged_previous(row, name))
+        if (
+            not row.effects
+            or _is_unchanged_previous(row, name)
+            or _is_without_armor_training(row, srd_effects)
+        )
         and not getattr(row, "srd_edited", False)
     ]
     if not blank:
