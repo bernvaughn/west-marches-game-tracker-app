@@ -11,7 +11,12 @@ from ..transfers import UNCONFIRMED_OWNER_MESSAGE
 
 class ClubCreateForm(forms.Form):
     name = forms.CharField(max_length=200)
-    slug = forms.SlugField(required=False, max_length=50)
+    slug = forms.SlugField(
+        required=False,
+        max_length=50,
+        label="Web address",
+        help_text="Leave blank to make one from the name. The club opens at /c/<web address>/.",
+    )
     admin_email = forms.EmailField()
     admin_display_name = forms.CharField(required=False, max_length=150)
     owner_email = forms.EmailField(
@@ -27,6 +32,10 @@ class ClubCreateForm(forms.Form):
         help_text="The plan belongs to the owner's account and covers all of their clubs.",
     )
     timezone = TimezoneChoiceField(
+        help_text=(
+            "Session times are shown on this clock. "
+            "You can change the time zone later in Club settings."
+        ),
         widget=forms.Select(attrs={"data-pick-browser-zone": "1"}),
         error_messages={
             "required": "Choose the club's time zone.",
@@ -91,7 +100,7 @@ class ClubCreateForm(forms.Form):
             self.add_error("name", "Name must contain letters or numbers.")
             return data
         if Club.objects.filter(slug=slug).exists():
-            self.add_error("slug", "A club with this slug already exists.")
+            self.add_error("slug", "A club with this web address already exists.")
             return data
         data["slug"] = slug
         return data

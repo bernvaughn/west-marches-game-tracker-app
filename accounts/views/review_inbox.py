@@ -134,9 +134,8 @@ def review_inbox_decide(request, club_slug):
             text = str(exc)
 
     if is_htmx(request):
-        response = render(
-            request, "accounts/review_inbox/_list.html", _list_context(request, source_key)
-        )
+        ctx = {**_list_context(request, source_key), "oob": True}
+        response = render(request, "accounts/review_inbox/_list.html", ctx)
         return set_hx_headers(response, trigger={"toast": {"message": text, "type": toast_type}})
     flash = messages.success if toast_type == "success" else messages.warning
     flash(request, text)

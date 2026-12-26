@@ -1,0 +1,3 @@
+summary = "In the review inbox, the filter counts and the Approvals count in the top bar now change as soon as you approve, reject or close an item."
+audience = "gm"
+stories = ["U574"]

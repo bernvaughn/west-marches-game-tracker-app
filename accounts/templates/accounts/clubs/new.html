@@ -11,7 +11,6 @@
 {% endif %}
 {% if plan_owner %}{% include "components/alert.html" with level="info" title="This owner is on another plan." text=plan_notice_text %}{% endif %}
 {% if limit_message %}{% include "partials/plan_notice.html" with message=limit_message %}{% if accounts_url %}<p><a href="{{ accounts_url }}">Change the owner's plan in Accounts</a></p>{% endif %}{% endif %}
-<p class="form-text">The time zone can be changed later in Club settings.</p>
 {% include "components/form_layout.html" with form=form submit_label="Create club" cancel_url=clubs_url %}
 {% include "components/card_close.html" %}
 </div>

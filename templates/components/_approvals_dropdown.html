@@ -1,8 +1,9 @@
 {% comment %}_approvals_dropdown: the Approvals dropdown in the top bar, with one row per kind of waiting item.
    Context: approvals_total (int, renders nothing when 0), approvals (list of objects with url, label, count).
+   oob (bool, optional): render as an htmx out-of-band swap; with a total of 0 it sends a hidden placeholder.
    Used in: templates/base.html.
 {% endcomment %}{% if approvals_total %}
-<div class="dropdown no-print">
+<div id="approvals-dropdown" class="dropdown no-print"{% if oob %} hx-swap-oob="true"{% endif %}>
   <button class="btn btn-sm btn-outline-primary dropdown-toggle approvals-menu" type="button"
           data-bs-toggle="dropdown" aria-expanded="false"
           aria-label="Approvals: {{ approvals_total }} waiting" title="Approvals" data-wm-tooltip>
@@ -18,4 +19,4 @@
     {% endif %}
   </ul>
 </div>
-{% endif %}
+{% elif oob %}<div id="approvals-dropdown" hidden hx-swap-oob="true"></div>{% endif %}
