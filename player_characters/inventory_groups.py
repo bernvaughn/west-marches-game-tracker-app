@@ -8,6 +8,7 @@ from character_ac.unworn import is_shield
 from character_ac.worn import worn_state
 from character_build import adjustments
 from items import armor
+from items.rarity import MAGIC
 from ledger.coins import format_coins
 
 GROUPS = (
@@ -26,7 +27,11 @@ class JunkFold:
 
 
 def _is_magic(item):
-    return bool(item.magic_type) or any(t.name.lower().startswith("+") for t in item.tags.all())
+    return (
+        item.rarity in MAGIC
+        or bool(item.magic_type)
+        or any(t.name.lower().startswith("+") for t in item.tags.all())
+    )
 
 
 def _unworn(row, state):
@@ -85,3 +90,25 @@ def group_rows(row_dicts):
     total = sum(r["value_cp"] or 0 for r in junk_rows)
     fold = JunkFold(len(junk_rows), total, format_coins(total), junk_rows) if junk_rows else None
     return groups, fold
+
+
+def gear_value(row_dicts):
+    """Return the text for the total value of all item rows, junk included."""
+    return format_coins(sum(r["value_cp"] or 0 for r in row_dicts))
+
+
+def filter_chips(row_dicts, player_entry_count):
+    """Return the filter chips as dicts with ``key``, ``label``, ``count``.
+
+    A chip with a count of zero is dropped. A lone "All" chip is not worth showing.
+    """
+    counts = [
+        ("all", "All", len(row_dicts) + player_entry_count),
+        ("worn", "Worn", sum(r["group"] == "worn" for r in row_dicts)),
+        ("favorites", "Favorites", sum(r["group"] == "favorites" for r in row_dicts)),
+        ("magic", "Magic", sum(bool(r["is_magic"]) for r in row_dicts)),
+        ("for_sale", "For sale", sum(bool(r["for_sale"]) for r in row_dicts)),
+        ("junk", "Junk", sum(r["group"] == "junk" for r in row_dicts)),
+    ]
+    chips = [{"key": k, "label": label, "count": n} for k, label, n in counts if n]
+    return chips if len(chips) > 1 else []
