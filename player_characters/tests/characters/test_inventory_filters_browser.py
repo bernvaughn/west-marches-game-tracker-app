@@ -8,7 +8,7 @@ from items.models import Item
 from ledger.services import Line, record
 from player_characters.junk import set_junk
 
-pytestmark = [pytest.mark.story("U1661"), pytest.mark.browser]
+pytestmark = [pytest.mark.story("U1663"), pytest.mark.browser]
 
 
 def test_chips_filter_by_keyboard_and_print_shows_all(

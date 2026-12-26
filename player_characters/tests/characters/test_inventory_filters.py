@@ -7,7 +7,7 @@ from player_characters.favorites import set_favorite
 from player_characters.inventory_groups import filter_chips, gear_value
 from player_characters.junk import set_junk
 
-pytestmark = [pytest.mark.story("U1661"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U1663"), pytest.mark.django_db]
 
 
 def give(character, item):
