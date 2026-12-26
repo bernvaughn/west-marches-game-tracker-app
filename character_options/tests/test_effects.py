@@ -51,7 +51,7 @@ def test_normalize_fills_ids_and_defaults():
         ({"key": "strength"}, "no key"),
         ({"cap": 20}, "Only an ability"),
         ({"amount": "ability_mod", "value": 0}, "Choose an ability"),
-        ({"amount": "proficient", "value": 0}, "skill or a saving"),
+        ({"amount": "proficient", "value": 0}, "skill, a saving"),
         ({"amount": "proficiency", "value": 3}, "no value"),
         ({"ability": "strength"}, "only for an ability modifier"),
         ({"junk": 1}, "Unknown fields"),

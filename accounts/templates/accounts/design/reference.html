@@ -10,6 +10,8 @@
   <li class="list-inline-item"><a href="#component-page-header">Components</a></li>
   <li class="list-inline-item"><a href="#component-fact-chips">Fact chips</a></li>
   <li class="list-inline-item"><a href="#component-pips">Pips</a></li>
+  <li class="list-inline-item"><a href="#component-level-badge">Level badge</a></li>
+  <li class="list-inline-item"><a href="#component-uses-pips">Uses pips</a></li>
   <li class="list-inline-item"><a href="#component-toast-container">Toast container</a></li>
   <li class="list-inline-item"><a href="#component-command-palette">Command Palette</a></li>
 </ul></nav>
@@ -87,6 +89,19 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <h3>pips</h3>
   <pre tabindex="0">{% verbatim %}1st 4 <span class="wm-pips" aria-hidden="true"><span class="wm-pip"></span>...</span>{% endverbatim %}</pre>
   <p>1st 4 <span class="wm-pips" aria-hidden="true"><span class="wm-pip"></span><span class="wm-pip"></span><span class="wm-pip"></span><span class="wm-pip"></span></span> 2nd 3 <span class="wm-pips" aria-hidden="true"><span class="wm-pip"></span><span class="wm-pip"></span><span class="wm-pip"></span></span></p>
+</section>
+
+<section id="component-level-badge" class="wm-section">
+  <h3>level_badge</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/level_badge.html" with level=5 label="Level 5" %}{% endverbatim %}</pre>
+  <p>{% include "components/level_badge.html" with level=1 label="Level 1" %} {% include "components/level_badge.html" with level=12 label="Level 12" %} {% include "components/level_badge.html" with level="" %}</p>
+</section>
+
+<section id="component-uses-pips" class="wm-section">
+  <h3>uses_pips</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/uses_pips.html" with count=2 text="2 uses, short rest" recharge="short rest" %}{% endverbatim %}</pre>
+  <p class="wm-muted-line">Up to 10 dots. Above 10, or with no whole number, it shows the text as a badge.</p>
+  <p>{% include "components/uses_pips.html" with count=2 text="2 uses, short rest" recharge="short rest" %} {% include "components/uses_pips.html" with count=12 text="12 uses, long rest" %}</p>
 </section>
 
 <section id="component-banner" class="wm-section">

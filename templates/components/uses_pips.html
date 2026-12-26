@@ -1,0 +1,5 @@
+{% comment %}uses_pips: one dot per use, up to 10, then a badge with the text instead.
+   Context: count (a whole number or empty), text (the uses in words, shown as a badge when there are no dots), recharge (optional words such as "short rest").
+   Example: {% include "components/uses_pips.html" with count=3 text="3 uses, short rest" recharge="short rest" %}
+{% endcomment %}
+{% if count and count <= 10 %}<span class="wm-uses-pips"><span class="wm-pips" aria-hidden="true">{% for _ in "x"|ljust:count %}<span class="wm-pip"></span>{% endfor %}</span><span class="visually-hidden">{{ count }} use{{ count|pluralize }}</span>{% if recharge %}<span class="wm-uses-recharge">{{ recharge }}</span>{% endif %}</span>{% elif text %}<span class="wm-badge wm-badge--neutral">{{ text }}</span>{% endif %}

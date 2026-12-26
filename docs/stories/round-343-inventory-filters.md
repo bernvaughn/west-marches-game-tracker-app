@@ -1,4 +1,4 @@
-## Round 342: Inventory carrying bar, gear value and filters (2026-12-26)
+## Round 343: Inventory carrying bar, gear value and filters (2026-12-26)
 
 The top of the Inventory tab shows how much I carry, what my gear is worth, and chips to filter the rows.
 

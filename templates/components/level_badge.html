@@ -1,0 +1,5 @@
+{% comment %}level_badge: a small round badge that shows a level number.
+   Context: level (a number; blank shows a dot), label (optional words for screen readers, such as "Level 5").
+   Example: {% include "components/level_badge.html" with level=5 label="Level 5" %}
+{% endcomment %}
+<span class="wm-level-badge"{% if label %} role="img" aria-label="{{ label }}"{% endif %}>{% if level %}{{ level }}{% else %}&middot;{% endif %}</span>
