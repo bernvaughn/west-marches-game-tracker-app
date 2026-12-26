@@ -11,8 +11,6 @@ from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
 
-DIVIDER = 'class="wm-inventory-divider'
-
 
 @pytest.fixture
 def owned(character, item, third_item):
@@ -53,29 +51,33 @@ def test_tag_queries_do_not_grow_with_items(club, login, player, character, item
     assert count() <= one + 2
 
 
+FAVORITES_HEAD = 'data-inv-group-body="favorites"'
+PACK_HEAD = 'data-inv-group-body="pack"'
+
+
 @pytest.mark.story("U362")
-def test_divider_between_favourite_and_other(club, login, player, owned, item):
+def test_favorites_group_comes_before_pack(club, login, player, owned, item):
     FavoriteItem.objects.create(character=owned, item=item)
     html = strip_tokens(sheet(login, player, club, owned))
-    assert html.count(DIVIDER) == 1
-    assert html.index("Rope") < html.index(DIVIDER) < html.index("Bow")
+    assert html.index(FAVORITES_HEAD) < html.index("Rope") < html.index(PACK_HEAD)
+    assert html.index(PACK_HEAD) < html.index("Bow")
 
 
 @pytest.mark.story("U362")
-def test_no_divider_when_all_favourite(club, login, player, owned, item, third_item):
+def test_no_pack_group_when_all_favorite(club, login, player, owned, item, third_item):
     FavoriteItem.objects.create(character=owned, item=item)
     FavoriteItem.objects.create(character=owned, item=third_item)
-    assert DIVIDER not in sheet(login, player, club, owned).content.decode()
+    assert PACK_HEAD not in sheet(login, player, club, owned).content.decode()
 
 
 @pytest.mark.story("U362")
-def test_no_divider_when_no_favourites(club, login, player, owned):
-    assert DIVIDER not in sheet(login, player, club, owned).content.decode()
+def test_no_favorites_group_when_no_favorites(club, login, player, owned):
+    assert FAVORITES_HEAD not in sheet(login, player, club, owned).content.decode()
 
 
 @pytest.mark.story("U362")
-def test_divider_when_favourites_and_player_entry(club, login, player, owned, item, third_item):
+def test_pack_group_when_favorites_and_player_entry(club, login, player, owned, item, third_item):
     FavoriteItem.objects.create(character=owned, item=item)
     FavoriteItem.objects.create(character=owned, item=third_item)
     PlayerItem.objects.create(character=owned, name="Handkerchief", quantity=1, club=club)
-    assert sheet(login, player, club, owned).content.decode().count(DIVIDER) == 1
+    assert PACK_HEAD in sheet(login, player, club, owned).content.decode()

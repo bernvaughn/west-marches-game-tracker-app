@@ -22,7 +22,7 @@
     {% endif %}
   </section>
   {% endif %}
-  <section class="wm-sheet-box wm-sheet-full{% if not favorite_rows and not player_entries and not other_rows %} no-print{% endif %}" aria-labelledby="sheet-items" id="sheet-inventory" hx-get="{{ request.path }}?tab=inventory&amp;panel=1" hx-trigger="sheetInventoryChanged from:body" hx-select="#sheet-inventory" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*">
+  <section class="wm-sheet-box wm-sheet-full{% if not has_inventory_rows and not player_entries %} no-print{% endif %}" aria-labelledby="sheet-items" id="sheet-inventory" hx-get="{{ request.path }}?tab=inventory&amp;panel=1" hx-trigger="sheetInventoryChanged from:body" hx-select="#sheet-inventory" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*">
     <h2 class="wm-sheet-box-title" id="sheet-items">Inventory</h2>
     {% if can_view %}
     {% feature_on "shops" %}
@@ -43,15 +43,30 @@
     </div>
     {% endfeature_on %}
     {% endif %}
-    {% if favorite_rows or player_entries or other_rows %}
-    <div class="wm-table-scroll wm-sheet-inventory"><table class="table table-sm wm-data-table wm-sheet-table">
-      <thead><tr><th>Item</th><th class="num wm-col-value">Value</th><th class="num wm-col-weight">Weight</th><th class="num wm-col-optional">Owned</th><th class="num wm-col-optional">Available</th><th class="no-print wm-row-actions-cell"><span class="visually-hidden">Actions</span></th></tr></thead>
-      <tbody>
-      {% for r in favorite_rows %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endfor %}
-      {% if favorite_rows and player_entries or favorite_rows and other_rows %}<tr class="wm-inventory-divider no-print"><td><span class="visually-hidden">Other items</span></td><td class="wm-col-value"></td><td class="wm-col-weight"></td><td class="wm-col-optional"></td><td class="wm-col-optional"></td><td class="wm-row-actions-cell"></td></tr>{% endif %}
-      {% include "player_items/_inventory_rows.html" %}
-      {% for r in other_rows %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endfor %}
+    {% if has_inventory_rows or player_entries %}
+    <div class="wm-table-scroll wm-sheet-inventory"><table class="table table-sm wm-data-table wm-sheet-table wm-inv-table">
+      <thead><tr><th scope="col">Item</th><th scope="col" class="num wm-col-qty">Qty</th><th scope="col" class="num wm-col-value">Value</th><th scope="col" class="num wm-col-weight">Weight</th><th scope="col" class="no-print wm-row-actions-cell"><span class="visually-hidden">Actions</span></th></tr></thead>
+      {% for g in inventory_groups %}{% if g.rows or g.key == "pack" and player_entries %}
+      <tbody class="wm-inv-group" data-inv-group-body="{{ g.key }}">
+        <tr class="wm-inv-group-head"><th scope="colgroup" colspan="5">{{ g.label }}{% if g.rows %} <span class="wm-sheet-note">({{ g.rows|length }})</span>{% endif %}</th></tr>
+        {% if g.key == "pack" %}{% include "player_items/_inventory_rows.html" %}{% endif %}
+        {% for r in g.rows %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endfor %}
       </tbody>
+      {% endif %}{% endfor %}
+      {% if junk_fold %}
+      <tbody class="wm-inv-group wm-inv-junk-fold">
+        <tr class="wm-inv-group-head wm-inv-fold-row">
+          <th scope="colgroup" colspan="5">
+            <button type="button" class="btn btn-sm btn-link wm-inv-fold-toggle no-print" aria-expanded="false" aria-controls="inventory-junk-body" data-wm-inv-fold>{% include "components/icon.html" with name="chevron-right" %} Junk: {{ junk_fold.count }} item{{ junk_fold.count|pluralize }} &middot; {{ junk_fold.value_text }}</button>
+            <span class="d-none d-print-inline">Junk: {{ junk_fold.count }} item{{ junk_fold.count|pluralize }} &middot; {{ junk_fold.value_text }}</span>
+            {% if can_view %}{% feature_on "shops" %}{% if can_sell_junk %}<a class="btn btn-sm btn-outline-secondary no-print wm-inv-sell-all" href="{% url 'shops:sell_junk_pick' club.slug %}" hx-get="{% url 'shops:sell_junk_pick' club.slug %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-focus-key="sell-junk" data-wm-tooltip title="Sell your marked junk items to an open shop" aria-label="Sell junk">Sell all</a>{% endif %}{% endfeature_on %}{% endif %}
+          </th>
+        </tr>
+      </tbody>
+      <tbody class="wm-inv-group wm-inv-junk-body" id="inventory-junk-body" data-inv-group-body="junk">
+        {% for r in junk_fold.rows %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endfor %}
+      </tbody>
+      {% endif %}
     </table></div>
     {% else %}
     {% include "components/empty_state.html" with compact=True text="No items yet. Items you buy, find or are given show here." %}
@@ -82,11 +97,6 @@
         </button>
       </div>
       {% endif %}
-      {% feature_on "shops" %}
-      <div class="no-print mb-2">
-        {% if junk and can_sell_junk %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'shops:sell_junk_pick' club.slug %}" hx-get="{% url 'shops:sell_junk_pick' club.slug %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-focus-key="sell-junk" data-wm-tooltip title="Sell your marked junk items to an open shop" aria-label="Sell junk">{% include "components/icon.html" with name="bag" %} Sell junk</a>{% endif %}
-      </div>
-      {% endfeature_on %}
     </div>
     {% endif %}
   </section>

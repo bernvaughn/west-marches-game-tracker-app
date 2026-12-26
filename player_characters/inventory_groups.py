@@ -1,0 +1,79 @@
+"""Group the inventory rows of the sheet: Worn, Favorites, Pack and a Junk fold."""
+
+from dataclasses import dataclass
+
+from accounts.dashboard_providers import is_consumable
+from character_ac.unworn import is_shield
+from character_ac.worn import worn_state
+from character_build import adjustments
+from items import armor
+from ledger.coins import format_coins
+
+GROUPS = (
+    ("worn", "Worn"),
+    ("favorites", "Favorites"),
+    ("pack", "Pack"),
+)
+
+
+@dataclass(frozen=True)
+class JunkFold:
+    count: int
+    value_cp: int
+    value_text: str
+    rows: list
+
+
+def _is_magic(item):
+    return bool(item.magic_type) or any(t.name.lower().startswith("+") for t in item.tags.all())
+
+
+def decorate(character, row_dicts, *, user, is_owner, attacks, junk, listed_ids):
+    """Add ``weapon``, ``worn``, ``not_worn``, ``for_sale``, ``is_magic``, ``main_action``."""
+    state = worn_state(character)
+    worn_ids = {
+        m.item_id for m in state.marks if m.role in ("armor", "shield") and state.is_held(m.item_id)
+    }
+    can_wear = adjustments.can_adjust(user, character)
+    for r in row_dicts:
+        item = r["item"]
+        r["weapon"] = attacks.get(item.pk)
+        r["worn"] = item.pk in worn_ids
+        marked = any(m.item_id == item.pk for m in state.marks)
+        r["not_worn"] = (
+            state.is_held(item.pk)
+            and not marked
+            and (item.armor_base_ac is not None or is_shield(item))
+        )
+        r["for_sale"] = item.pk in listed_ids
+        r["is_magic"] = _is_magic(item)
+        r["is_junk"] = junk.get(item.pk, 0) >= r["owned"] > 0
+        action = ""
+        if r["not_worn"] and can_wear and armor.roles_for(item):
+            action = "wear"
+        elif is_consumable(item) and is_owner and r["available"] > 0:
+            action = "use"
+        r["main_action"] = action
+
+
+def group_rows(row_dicts):
+    """Return ``(groups, junk_fold)``. Precedence: Worn, Junk, Favorites, Pack."""
+    buckets = {"worn": [], "favorites": [], "pack": []}
+    junk_rows = []
+    for r in row_dicts:
+        if r["worn"]:
+            group = "worn"
+        elif r["is_junk"]:
+            r["group"] = "junk"
+            junk_rows.append(r)
+            continue
+        elif r["is_favorite"]:
+            group = "favorites"
+        else:
+            group = "pack"
+        r["group"] = group
+        buckets[group].append(r)
+    groups = [{"key": key, "label": label, "rows": buckets[key]} for key, label in GROUPS]
+    total = sum(r["value_cp"] or 0 for r in junk_rows)
+    fold = JunkFold(len(junk_rows), total, format_coins(total), junk_rows) if junk_rows else None
+    return groups, fold

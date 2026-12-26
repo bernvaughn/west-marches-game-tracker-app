@@ -1,5 +1,5 @@
 {% for entry in player_entries %}
-<tr class="no-print">
+<tr class="no-print" data-inv-group="pack" data-inv-magic="0" data-inv-for-sale="0">
   <td>
     <div class="wm-inv-line">
       <div class="wm-inv-main">
@@ -7,14 +7,12 @@
         {% include "components/badge.html" with text="Player-written" status="neutral" %}
         {% if entry.note %}<span class="wm-inv-chip wm-sheet-note">{{ entry.note|truncatechars:24 }}</span>{% endif %}
       </div>
-      <small class="wm-sheet-owned-inline">&times; {% if entry.quantity > 0 %}{{ entry.quantity }}{% else %}0{% endif %}</small>
     </div>
     <div class="wm-inv-tags"></div>
   </td>
+  <td class="num wm-col-qty" data-label="Qty">&times;{% if entry.quantity > 0 %}{{ entry.quantity }}{% else %}0{% endif %}</td>
   <td class="num wm-col-value">&mdash;</td>
   <td class="num wm-col-weight">&mdash;</td>
-  <td class="num wm-col-optional">{{ entry.quantity }}</td>
-  <td class="num wm-col-optional">&mdash;</td>
   <td class="no-print wm-row-actions-cell">
     <div class="dropdown wm-row-actions">
       <button type="button" class="btn btn-sm btn-link wm-row-menu-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for {{ entry.name }}">{% include "components/icon.html" with name="three-dots-vertical" %}</button>
