@@ -17,10 +17,19 @@ from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 F = SrdFeature
 
 
+def _armor(*keys):
+    return tuple({"target": "armor_training", "key": key, "amount": "proficient"} for key in keys)
+
+
 def _train(*keys):
     return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
 
 
+_ARMOR = {
+    "Paladin": ("light", "medium", "heavy", "shield"),
+    "Ranger": ("light", "medium", "shield"),
+    "Rogue": ("light",),
+}
 _TRAINING = {
     "Paladin": ("simple", "martial"),
     "Ranger": ("simple", "martial"),
@@ -45,7 +54,7 @@ def _core(cls, saves, count, skills, text):
         choice_count=count,
         choice_from=skills,
         class_role="first",
-        effects=_train(*_TRAINING[cls]),
+        effects=_train(*_TRAINING[cls]) + _armor(*_ARMOR[cls]),
     )
 
 

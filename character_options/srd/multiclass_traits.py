@@ -25,6 +25,10 @@ def _core_skills(srd_class):
     return next(f for f in srd_class.features if f.name.startswith("Core ")).choice_from
 
 
+def _armor(*keys):
+    return tuple({"target": "armor_training", "key": key, "amount": "proficient"} for key in keys)
+
+
 def _train(*keys):
     return tuple({"target": "weapon_training", "key": key, "amount": "proficient"} for key in keys)
 
@@ -46,12 +50,13 @@ CLASSES = (
     _multiclass(
         "Barbarian",
         "Gain the Hit Point Die, Martial weapons proficiency and Shields training. " + _FEATURES,
-        effects=_train("martial"),
+        effects=_train("martial") + _armor("shield"),
     ),
     _multiclass(
         "Bard",
         "Gain the Hit Point Die, proficiency in one skill of your choice, one Musical "
         "Instrument of your choice and Light armor training. " + _FEATURES + _SLOTS,
+        effects=_armor("light"),
         **_SKILL,
     ),
     _multiclass(
@@ -59,29 +64,31 @@ CLASSES = (
         "Gain the Hit Point Die and Light armor, Medium armor and Shields training. "
         + _FEATURES
         + _SLOTS,
+        effects=_armor("light", "medium", "shield"),
     ),
     _multiclass(
         "Druid",
         "Gain the Hit Point Die and Light armor and Shields training. " + _FEATURES + _SLOTS,
+        effects=_armor("light", "shield"),
     ),
     _multiclass(
         "Fighter",
         "Gain the Hit Point Die, Martial weapons proficiency and Light armor, Medium armor and "
         "Shields training. " + _FEATURES,
-        effects=_train("martial"),
+        effects=_train("martial") + _armor("light", "medium", "shield"),
     ),
     _multiclass("Monk", "Gain the Hit Point Die. " + _FEATURES),
     _multiclass(
         "Paladin",
         "Gain the Hit Point Die, Martial weapons proficiency and Light armor, Medium armor and "
         "Shields training. " + _FEATURES + _SLOTS,
-        effects=_train("martial"),
+        effects=_train("martial") + _armor("light", "medium", "shield"),
     ),
     _multiclass(
         "Ranger",
         "Gain the Hit Point Die, Martial weapons proficiency, one skill from the Ranger skill "
         "list and Light armor, Medium armor and Shields training. " + _FEATURES + _SLOTS,
-        effects=_train("martial"),
+        effects=_train("martial") + _armor("light", "medium", "shield"),
         choice_from=_core_skills(RANGER),
         **_SKILL,
     ),
@@ -89,12 +96,15 @@ CLASSES = (
         "Rogue",
         "Gain the Hit Point Die, one skill from the Rogue skill list, Thieves' Tools "
         "proficiency and Light armor training. " + _FEATURES,
+        effects=_armor("light"),
         choice_from=_core_skills(ROGUE),
         **_SKILL,
     ),
     _multiclass("Sorcerer", "Gain the Hit Point Die. " + _FEATURES + _SLOTS),
     _multiclass(
-        "Warlock", "Gain the Hit Point Die and Light armor training. " + _FEATURES + _SLOTS
+        "Warlock",
+        "Gain the Hit Point Die and Light armor training. " + _FEATURES + _SLOTS,
+        effects=_armor("light"),
     ),
     _multiclass("Wizard", "Gain the Hit Point Die. " + _FEATURES + _SLOTS),
 )
