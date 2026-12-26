@@ -22,6 +22,7 @@ def sheet(login, player, club, character):
 def row(group="pack", magic=False, sale=False, value=0):
     return {
         "group": group,
+        "junk_qty": 1 if group == "junk" else 0,
         "is_magic": magic,
         "for_sale": sale,
         "value_cp": value,
@@ -33,6 +34,14 @@ def test_chip_counts_and_zero_chips_are_dropped():
     chips = {c["key"]: c["count"] for c in filter_chips(rows, 2)}
     assert chips == {"all": 6, "worn": 1, "favorites": 1, "magic": 1, "for_sale": 1, "junk": 1}
     assert "magic" not in {c["key"] for c in filter_chips([row("worn"), row()], 0)}
+
+
+def test_junk_chip_counts_partly_junk_rows():
+    partly = row("pack")
+    partly["junk_qty"] = 5
+    chips = {c["key"]: c["count"] for c in filter_chips([partly, row("junk"), row()], 0)}
+    assert chips["junk"] == 2
+    assert "junk" not in {c["key"] for c in filter_chips([row(), row("worn")], 0)}
 
 
 def test_a_lone_all_chip_is_dropped():

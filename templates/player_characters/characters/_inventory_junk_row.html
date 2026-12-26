@@ -1,0 +1,18 @@
+{% url 'characters:junk' club.slug character.pk r.item.pk as junk_url %}
+<tr id="inventory-junk-row-{{ r.item.pk }}" class="no-print" data-inv-group="junk" data-inv-magic="0" data-inv-for-sale="0">
+  <td>
+    <div class="wm-inv-line">
+      <div class="wm-inv-main">
+        <span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}</span>
+        <span class="wm-badge wm-badge--neutral">Junk &times;{{ r.junk_qty }}</span>
+      </div>
+    </div>
+    <div class="wm-inv-summary wm-inv-phone-only">{{ r.value_text }}</div>
+  </td>
+  <td class="num wm-col-qty" data-label="Qty">{% if r.item.is_stacked %}{{ r.junk_qty }} of {{ r.owned }} {{ r.item.unit_name }}{% else %}&times;{{ r.junk_qty }} of &times;{{ r.owned }}{% endif %}</td>
+  <td class="num wm-col-value">{{ r.value_text }}</td>
+  <td class="num wm-col-weight">&mdash;</td>
+  <td class="no-print wm-row-actions-cell">
+    <a class="btn btn-sm btn-link" href="{{ junk_url }}" hx-get="{{ junk_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-focus-key="inventory-actions-{{ r.item.pk }}" aria-label="Change junk amount for {{ r.item.name }}">{% include "components/icon.html" with name="tag" %}</a>
+  </td>
+</tr>

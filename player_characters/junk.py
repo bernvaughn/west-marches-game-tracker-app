@@ -82,7 +82,7 @@ def prime_junk_rows(characters):
         memo(("junk_rows", c.pk), lambda value=value: value)
 
 
-def _base_value(item, qty):
+def units_value(item, qty):
     """Value of `qty` units of `item` at full price (buy percent 100)."""
     if item.is_stacked:
         return StackedPricingService.sale_price(item, qty, 100)
@@ -91,7 +91,7 @@ def _base_value(item, qty):
 
 def junk_value(character, rows=None):
     rows = junk_rows(character) if rows is None else rows
-    return sum(_base_value(r.item, r.quantity) for r in rows)
+    return sum(units_value(r.item, r.quantity) for r in rows)
 
 
 def junk_value_at(character, shop, rows=None):

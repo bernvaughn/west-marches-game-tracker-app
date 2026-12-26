@@ -1,0 +1,3 @@
+summary = "The Junk group on the Inventory tab now lists items that are only partly junk, with the junk quantity, and the Junk filter counts them."
+audience = "everyone"
+stories = ["U1760"]
