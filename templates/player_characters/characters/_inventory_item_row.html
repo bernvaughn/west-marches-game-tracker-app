@@ -1,12 +1,14 @@
 {% load static character_tags accounts_tags trait_tags ac_tags %}
 {% ac_row character r.item as ac %}
-<tr id="inventory-row-{{ r.item.pk }}"{% if r.item.pk in flash_item_pks %} data-wm-flash{% endif %}>
+<tr id="inventory-row-{{ r.item.pk }}"{% if r.item.pk in flash_item_pks %} data-wm-flash{% endif %} data-inv-group="{{ r.group }}" data-inv-magic="{% if r.is_magic %}1{% else %}0{% endif %}" data-inv-for-sale="{% if r.for_sale %}1{% else %}0{% endif %}">
   <td>
     <div class="wm-inv-line">
       <div class="wm-inv-main">
         <span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}{% if r.is_favorite %}<span class="wm-fav-mark">{% include "components/icon.html" with name="star-fill" label="Favorite" %}</span>{% endif %}</span>
         {% if r.item.retired %}{% include "components/badge.html" with text="Retired" %}{% endif %}
-        {% if ac.badge %}{% include "components/badge.html" with text=ac.badge status="info" %}{% endif %}
+        {% if r.worn %}{% include "components/badge.html" with text="Worn" status="success" %}{% elif ac.badge %}{% include "components/badge.html" with text=ac.badge status="info" %}{% endif %}
+        {% if r.not_worn %}{% include "components/badge.html" with text="Not worn" status="warning" %}{% endif %}
+        {% if r.for_sale %}{% include "components/badge.html" with text="For sale" status="info" %}{% endif %}
         {% for pk, qty in junk.items %}{% if pk == r.item.pk %}{% if qty < r.owned %}<span class="wm-badge wm-badge--neutral">Junk &times;{{ qty }}</span>{% else %}{% include "components/badge.html" with text="Junk" %}{% endif %}{% endif %}{% endfor %}
         {% if r.is_openable %}
           {% url 'characters:open_container' club.slug character.pk r.item.pk as open_url %}
@@ -20,19 +22,20 @@
           {% endif %}
         {% endwith %}
       </div>
-      <small class="wm-sheet-owned-inline">{% if r.item.is_stacked %}{{ r.owned }} {{ r.item.unit_name }}{% else %}&times; {{ r.owned }}{% endif %}{% if r.available != r.owned %}&middot; {% if r.item.is_stacked %}{{ r.available }} {{ r.item.unit_name }}{% else %}{{ r.available }}{% endif %} available{% endif %}</small>
+
     </div>
+    {% if r.weapon %}<div class="wm-inv-summary wm-inv-weapon">{{ r.weapon.bonus_text|default:"&mdash;" }} to hit &middot; {{ r.weapon.damage|default:"no damage" }}{% if r.weapon.versatile_damage %} &middot; {{ r.weapon.versatile_damage }} with two hands{% endif %}</div>{% else %}<div class="wm-inv-summary wm-inv-phone-only">{{ r.value_text }} &middot; {{ r.weight_text }}</div>{% endif %}
     <div class="wm-inv-tags">{% with tags=r.item.sorted_tags %}{% tag_pills tags %}{% endwith %}</div>
     {% with notes|get_item:r.item.pk as note %}{% if note %}<span class="wm-note-print wm-sheet-note">{{ note.text|linebreaksbr }}</span>{% endif %}{% endwith %}
   </td>
+  <td class="num wm-col-qty" data-label="Qty">{% if r.item.is_stacked %}{{ r.owned }} {{ r.item.unit_name }}{% else %}&times;{{ r.owned }}{% endif %}{% if r.available != r.owned %} <span class="wm-sheet-note">({% if r.item.is_stacked %}{{ r.available }} {{ r.item.unit_name }}{% else %}{{ r.available }}{% endif %} available)</span>{% endif %}</td>
   <td class="num wm-col-value"{% if r.item.is_stacked %} data-wm-tooltip title="{{ r.value_per_unit_text }} per {{ r.item.unit_name }}"{% endif %}>{{ r.value_text }}</td>
   <td class="num wm-col-weight"{% if r.item.is_stacked and r.weight_hundredths is not None %} data-wm-tooltip title="{{ r.weight_rate_text }}"{% endif %}>{{ r.weight_text }}</td>
-  <td class="num wm-col-optional">{% if r.item.is_stacked %}{% if r.owned > 0 %}{{ r.owned }} {{ r.item.unit_name }}{% else %}0{% endif %}{% else %}{{ r.owned }}{% endif %}</td>
-  <td class="num wm-col-optional">{% if r.item.is_stacked %}{% if r.available > 0 %}{{ r.available }} {{ r.item.unit_name }}{% else %}0{% endif %}{% else %}{{ r.available }}{% endif %}</td>
   <td class="no-print wm-row-actions-cell">
     {% url 'characters:junk' club.slug character.pk r.item.pk as junk_url %}
     {% url 'characters:print_item' club.slug character.pk r.item.pk as print_url %}
     {% url 'characters:favorite' club.slug character.pk r.item.pk as favorite_url %}
+    {% if r.main_action == "wear" %}{% url 'character_ac:worn' club.slug character.pk r.item.pk as wear_url %}<a class="btn btn-sm btn-outline-primary wm-inv-main-action" href="{{ wear_url }}" hx-get="{{ wear_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Wear {{ r.item.name }}">Wear</a>{% elif r.main_action == "use" %}{% url 'characters:player_consume' club.slug character.pk r.item.pk as use_url %}<a class="btn btn-sm btn-outline-primary wm-inv-main-action" href="{{ use_url }}" hx-get="{{ use_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Use {{ r.item.name }}">Use</a>{% endif %}
     <div class="dropdown wm-row-actions">
       <button type="button" class="btn btn-sm btn-link wm-row-menu-toggle" data-wm-focus-key="inventory-actions-{{ r.item.pk }}" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for {{ r.item.name }}">{% include "components/icon.html" with name="three-dots-vertical" %}</button>
       <ul class="dropdown-menu dropdown-menu-end wm-row-menu">
@@ -44,7 +47,7 @@
           </form>
         </li>
         {% if is_owner and r.available > 0 %}{% url 'characters:player_consume' club.slug character.pk r.item.pk as consume_url %}<li><a class="dropdown-item" href="{{ consume_url }}" hx-get="{{ consume_url }}" hx-target="#app-modal .modal-content" data-wm-focus-key="inventory-actions-{{ r.item.pk }}" data-app-modal>{% include "components/icon.html" with name="dash-circle" %} Use up or lose</a></li>{% endif %}
-        {% if ac.can_apply %}{% url 'character_ac:worn' club.slug character.pk r.item.pk as worn_url %}<li><a class="dropdown-item" href="{{ worn_url }}" hx-get="{{ worn_url }}" hx-target="#app-modal .modal-content" data-app-modal>{% include "components/icon.html" with name="shield" %} Wear (apply to AC)</a></li>{% endif %}
+        {% if ac.can_apply %}{% url 'character_ac:worn' club.slug character.pk r.item.pk as worn_url %}<li><a class="dropdown-item" href="{{ worn_url }}" hx-get="{{ worn_url }}" hx-target="#app-modal .modal-content" data-app-modal>{% include "components/icon.html" with name="shield" %} {% if r.worn %}Change or remove AC mark{% else %}Wear (apply to AC){% endif %}</a></li>{% endif %}
         {% if r.item.is_container and r.available > 0 and can_edit %}{% url 'characters:open_container' club.slug character.pk r.item.pk as open_url %}<li><form method="post" action="{{ open_url }}" hx-post="{{ open_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML">{% csrf_token %}<button class="dropdown-item" type="submit" aria-label="Open {{ r.item.name }}">{% include "components/icon.html" with name="box" %} Open</button></form></li>{% endif %}
         <li><a class="dropdown-item" href="{{ junk_url }}" hx-get="{{ junk_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-focus-key="inventory-actions-{{ r.item.pk }}" aria-label="Mark as junk">{% include "components/icon.html" with name="tag" %} Mark as junk</a></li>
         {% if is_owner and r.available > 0 and not r.stall_reason and not shop_block_reason %}{% feature_on "shops" %}{% url 'characters:stall_item' club.slug character.pk r.item.pk as stall_url %}<li><a class="dropdown-item" href="{{ stall_url }}" hx-get="{{ stall_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-focus-key="inventory-actions-{{ r.item.pk }}">{% include "components/icon.html" with name="shop" %} Sell to other players</a></li>{% endfeature_on %}{% endif %}

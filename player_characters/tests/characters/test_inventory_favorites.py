@@ -217,19 +217,16 @@ def test_favorite_appears_above_player_written_entry(club, login, player, owned,
     assert pos_item < pos_player
 
 
-def test_context_has_favorite_rows_and_other_rows(club, login, player, owned, item, third_item):
+def test_context_groups_favorites_and_pack(club, login, player, owned, item, third_item):
     record(owned, "award", [Line(item=third_item, quantity=1)])
     set_favorite(owned, item, True)
     resp = login(player).get(sheet_url(club, owned), {"tab": "inventory"})
     ctx = resp.context
-    assert "favorite_rows" in ctx
-    assert "other_rows" in ctx
-    assert len(ctx["favorite_rows"]) == 1
-    assert ctx["favorite_rows"][0]["item"].pk == item.pk
-    assert ctx["favorite_rows"][0]["is_favorite"] is True
-    assert len(ctx["other_rows"]) == 1
-    assert ctx["other_rows"][0]["item"].pk == third_item.pk
-    assert ctx["other_rows"][0]["is_favorite"] is False
+    groups = {g["key"]: g["rows"] for g in ctx["inventory_groups"]}
+    assert [r["item"].pk for r in groups["favorites"]] == [item.pk]
+    assert groups["favorites"][0]["is_favorite"] is True
+    assert [r["item"].pk for r in groups["pack"]] == [third_item.pk]
+    assert groups["pack"][0]["is_favorite"] is False
     # rows still present for backward compat
     assert "rows" in ctx
     assert len(ctx["rows"]) == 2

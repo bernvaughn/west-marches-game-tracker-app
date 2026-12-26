@@ -80,7 +80,7 @@ def test_no_query_per_row(club, login, player):
 
     Items are fetched with a single ``Item.objects.filter(pk__in=...)`` query,
     so the number of queries against ``items_item`` stays constant however many
-    rows the sheet has. The Attacks box adds one more fixed query for weapons.
+    rows the sheet has. The Attacks box and the weapon lines add fixed queries for weapons.
     """
 
     def item_query_count(character):
@@ -98,7 +98,7 @@ def test_no_query_per_row(club, login, player):
         item = Item.objects.create(club=club, name=name, value_cp=10, weight_hundredth_lb=100)
         _award(many, item)
 
-    assert item_query_count(one_item) == item_query_count(many) == 2
+    assert item_query_count(one_item) == item_query_count(many) == 3
 
 
 def test_gm_details_not_exposed_to_player(club, login, player):

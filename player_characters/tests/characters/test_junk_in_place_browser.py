@@ -42,6 +42,10 @@ def test_junk_saves_without_navigation(transactional_db, live_server, width):
                 link = page.locator(f'#{row_id} a[href*="/junk/"]').first
                 pill = page.locator(f'#{row_id} .wm-badge:has-text("Junk")')
                 pill.first.wait_for(state="attached" if expect_pill else "detached")
+                page.evaluate(
+                    "document.querySelector('[data-wm-inv-fold][aria-expanded=false]')?.click()"
+                )
+                link = page.locator(f'#{row_id} a[href*="/junk/"]').first
             assert page.evaluate("document.documentElement.scrollWidth") <= width
         finally:
             browser.close()
