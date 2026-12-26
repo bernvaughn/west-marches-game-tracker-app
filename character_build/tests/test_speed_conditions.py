@@ -10,7 +10,7 @@ from character_build import numbers
 from character_build.tests.test_numbers import grant, hero  # noqa: F401
 from character_options.models import Species
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1557")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1558")]
 
 TABLE = {
     "columns": ["Unarmored Movement"],
