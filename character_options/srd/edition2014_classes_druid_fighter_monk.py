@@ -15,7 +15,7 @@ training stay as text. Use counts, rests and class-table columns sit in the numb
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
-from character_options.srd.edition2014_multiclass_traits import _train
+from character_options.srd.edition2014_multiclass_traits import _armor, _train
 
 EDITION = "2014"
 
@@ -219,7 +219,7 @@ DRUID = SrdClass(
             # The SRD names ten weapons. Nine of them are simple weapons, so "simple" plus
             # the scimitar is a small, generous approximation (it also adds Greatclub,
             # Handaxe, Light Hammer, Light Crossbow and Shortbow).
-            effects=_train("simple", "scimitar"),
+            effects=_train("simple", "scimitar") + _armor("light", "medium", "shield"),
         ),
         _f(
             "Druidic",
@@ -359,7 +359,7 @@ FIGHTER = SrdClass(
                 "perception",
                 "survival",
             ),
-            effects=_train("simple", "martial"),
+            effects=_train("simple", "martial") + _armor("light", "medium", "heavy", "shield"),
         ),
         SrdFeature(
             "Fighting Style",

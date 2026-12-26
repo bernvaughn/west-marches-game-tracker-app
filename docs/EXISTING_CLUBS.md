@@ -35,6 +35,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Ranged attack bonus on SRD Archery | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_archery` |
 | Weapon training on 2024 SRD class Core Traits | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_weapon_training_2024` |
 | Armor and shield training on 2024 SRD class Core Traits, Protector, Warden and multiclass traits | 2026-12-26 (U1661) | `seed_srd_features --all --apply` | `srd_armor_training_2024` |
+| Armor and shield training on 2014 SRD class Proficiencies, Life Domain and multiclass traits | 2026-12-26 (U1661) | `seed_srd_features --all --apply` | `srd_armor_training_2014` |
 | Eldritch Invocation picks by level on the SRD Warlock (both editions); a warlock above level 1 gets open invocation picks | 2026-12-24 (U1105) | `seed_srd_features --all --apply` | `srd_invocation_counts` |
 | Tool proficiency on the SRD Acolyte, Criminal, Sage and Soldier backgrounds. A Soldier character gets one open tool pick (a gaming set) | 2026-12-24 (U1089) | `seed_srd_features --all --apply` | `srd_background_tools` |
 | Resistance, speed and skill effects on SRD rows whose text states them: Tiefling and Dwarf resistance, Barbarian Fast Movement, Monk Unarmored Movement, Ranger Roving and the Skilled feat | 2026-12-26 (U1664) | `seed_srd_features --all --apply` | `srd_permanent_rules` |

@@ -378,6 +378,14 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_armor_training_2014",
+        "seed_srd_features",
+        _d("2026-12-26"),
+        "Armor and shield training on 2014 SRD class Proficiencies, Life Domain and "
+        "multiclass traits",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "srd_common_magic",
         "seed_srd_common_magic",
         _d("2026-12-24"),
