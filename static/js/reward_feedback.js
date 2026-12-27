@@ -67,7 +67,8 @@
   function vibrate() {
     try {
       var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (typeof navigator.vibrate === "function" && !reduced) navigator.vibrate(30);
+      var tapped = !navigator.userActivation || navigator.userActivation.hasBeenActive;
+      if (typeof navigator.vibrate === "function" && !reduced && tapped) navigator.vibrate(30);
     } catch (e) {}
   }
   window.wmRewardFeedback = { soundOn: soundOn, setSound: setSound, play: play, vibrate: vibrate };

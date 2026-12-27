@@ -54,6 +54,41 @@ def test_cards_pop_in_then_page_moves_on(
             browser.close()
 
 
+@pytest.mark.parametrize("width", [390, 1280])
+def test_no_vibrate_console_error_on_load_without_tap(
+    width, transactional_db, live_server, player, login, club, character
+):
+    """Loading the reveal with no tap must not log a blocked navigator.vibrate error.
+
+    Playwright's evaluate, locators and wait_for calls grant user activation,
+    so this test only uses goto and wait_for_timeout until the fanfare settles.
+    """
+    from playwright.sync_api import sync_playwright
+
+    grant_starting_equipment(character, player, make_items(club, 3), coins_cp=1500)
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(
+            viewport={"width": width, "height": 844},
+            reduced_motion="no-preference",
+        )
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        errors = []
+
+        def collect(message):
+            if message.type == "error":
+                errors.append(message.text)
+
+        page.on("console", collect)
+        page.goto(live_server.url + reveal_url(club, character))
+        page.wait_for_timeout(4000)
+        vibrate_errors = [error for error in errors if error and "navigator.vibrate" in error]
+        assert vibrate_errors == []
+        browser.close()
+
+
 def test_reduced_motion_shows_everything_and_stays(
     transactional_db, live_server, player, login, club, character
 ):
