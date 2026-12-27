@@ -6,7 +6,7 @@ from items.tests.factories import make_item_tag
 from shops.models import Shop
 from shops.tests.test_manage import shop_data
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1766")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1767")]
 
 
 def test_shop_sections(club, club_admin, login):
