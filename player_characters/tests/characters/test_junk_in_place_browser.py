@@ -25,7 +25,10 @@ def test_junk_saves_without_navigation(transactional_db, live_server, width):
             page.goto(url + "?tab=inventory")
             page.wait_for_load_state("networkidle")
             page.evaluate("window.__noNav = 1")
-            link = page.locator('#sheet-inventory a[href*="/junk/"]').first
+            # The Junk group starts folded, so its rows are not clickable. Use a row outside it.
+            link = page.locator(
+                '#sheet-inventory tbody:not(.wm-inv-junk-body) a[href*="/junk/"]'
+            ).first
             row_id = link.locator("xpath=ancestor::tr[1]").get_attribute("id")
             for qty, expect_pill in (("1", True), ("0", False)):
                 link.locator("xpath=ancestor::div[contains(@class,'wm-row-actions')][1]").locator(
