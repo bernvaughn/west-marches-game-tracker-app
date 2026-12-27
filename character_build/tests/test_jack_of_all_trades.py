@@ -12,7 +12,7 @@ from character_options.tests.test_srd_permanent_rules import _srd
 from core import catch_up
 from core.models import ClubCatchUp
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1766")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1767")]
 
 NAME = "Jack of All Trades"
 

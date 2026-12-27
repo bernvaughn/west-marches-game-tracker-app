@@ -180,7 +180,8 @@ def _effects_rule() -> str:
         "target spellcasting gives a casting ability as its key and takes only the amounts "
         "full_caster, half_caster, third_caster, pact_magic or no_slots. Example, Wizard: "
         '{"target":"spellcasting","key":"intelligence","amount":"full_caster"}. '
-        "Use a damage type key for resistance (value 0, always): "
+        "The target resistance takes a damage type key, amount resistance, "
+        "value 0 and condition always, as in "
         '{"target":"resistance","key":"fire","amount":"resistance"}. '
         "The target temp_hp is for a feature only, with condition always. Use amount "
         f"proficiency_times with value 1 to {effect_rules.PROFICIENCY_TIMES_MAX} for the "
