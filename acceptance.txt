@@ -1,0 +1,8 @@
+## code
+- [x] seed_srd_feature_spells matches an option name with or without a trailing " Land", tries the exact name first, and never renames an option.
+- [x] Tests cover: short-named options with grants (no "No matching option" line, nothing changed); empty short-named options (24 grants added to them); a missing option (the line stays).
+- [x] changelog/entries/circle-land-short-names.toml exists with audience "admin".
+- [x] The PR is open and links the task.
+
+## verify
+- [ ] CI is green and the PR is merged.
