@@ -91,7 +91,7 @@ def test_special_keys_and_unknown_targets():
         "with_save",
     }
     assert rules.field_rules()["overrides"] == {
-        "skill|all": {"amounts": ["proficient"], "conditions": ["always"]}
+        "skill|all": {"amounts": ["proficient", "half_proficiency"], "conditions": ["always"]}
     }
 
 
