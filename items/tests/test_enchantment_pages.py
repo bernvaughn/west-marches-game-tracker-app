@@ -104,7 +104,7 @@ def test_enchantment_create_page(client, db, club, club_admin, login):
     assert "name_pattern" in response.context["form"].fields
 
 
-@pytest.mark.story("U1767")
+@pytest.mark.story("U1768")
 def test_enchantment_editor_groups_fields_and_explains_price(club_admin_client, club):
     tag = ItemTag.objects.create(club=club, name="weapon")
     enc = _make_enchantment(club, name_pattern="{base} of Light", require_all=[tag])
@@ -134,7 +134,7 @@ def test_enchantment_editor_groups_fields_and_explains_price(club_admin_client, 
             assert checkbox.parent.get_text(strip=True) == "weapon"
 
 
-@pytest.mark.story("U1767")
+@pytest.mark.story("U1768")
 def test_missing_choice_label_marks_choices_section(club_admin_client, club):
     response = club_admin_client.post(
         reverse("items:enchantment_create", args=[club.slug]),
