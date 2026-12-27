@@ -117,6 +117,14 @@ def test_sheet_tab_strip_shows_more_tabs(live_server, login, player, club, chara
             start, end, mask = _edges(page)
             assert (start, end) == (False, True)
             assert mask != "none"
+            assert strip.evaluate("""strip => {
+                const edge = strip.getBoundingClientRect().right;
+                return [...strip.querySelectorAll('[role=tab]')].some(tab => {
+                    const box = tab.getBoundingClientRect();
+                    const fraction = (edge - box.left) / box.width;
+                    return fraction >= 0.3 && fraction <= 0.7;
+                });
+            }""")
             page.evaluate("(el) => { el.scrollLeft = el.scrollWidth; }", strip.element_handle())
             page.wait_for_function(
                 "() => document.querySelector('[role=tablist]').hasAttribute('data-wm-more-start')"

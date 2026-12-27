@@ -7,7 +7,7 @@ from items.models import Enchantment, ItemTag
 from items.tags import SRD_TAG_NAMES, seed_club_tags
 from tests.browser import open_page, session_cookie
 
-pytestmark = [pytest.mark.story("U1765"), pytest.mark.browser]
+pytestmark = [pytest.mark.story("U1766"), pytest.mark.browser]
 
 
 @pytest.fixture

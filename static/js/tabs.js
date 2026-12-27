@@ -6,6 +6,31 @@
 
   const FADE = 24;
 
+  // Measure from either end to predict the cut without scrolling the strip.
+  function showsPartialTab(widths, space, gap) {
+    for (const width of widths) {
+      if (space <= width) return space >= width * 0.3 && space <= width * 0.7;
+      space -= width + gap;
+    }
+    return false;
+  }
+
+  function fitPeek(strip, tabs) {
+    strip.style.removeProperty("column-gap");
+    const space = strip.clientWidth;
+    if (!space || strip.scrollWidth <= space) return;
+
+    const base = parseFloat(getComputedStyle(strip).columnGap);
+    const widths = tabs.map(tab => tab.getBoundingClientRect().width);
+    const reversed = [...widths].reverse();
+    // Prefer the smallest spacing change that gives a cue at both ends.
+    const gaps = Array.from({ length: 17 }, (_, i) => i + 8);
+    gaps.sort((a, b) => Math.abs(a - base) - Math.abs(b - base) || b - a);
+    const candidates = gaps.filter(gap => showsPartialTab(widths, space, gap));
+    const gap = candidates.find(g => showsPartialTab(reversed, space, g)) ?? candidates[0];
+    if (gap !== undefined && gap !== base) strip.style.columnGap = gap + "px";
+  }
+
   function updateEdges(strip) {
     const max = strip.scrollWidth - strip.clientWidth;
     strip.toggleAttribute("data-wm-more-start", strip.scrollLeft > 1);
@@ -81,10 +106,15 @@
     }
 
     strip.addEventListener("scroll", () => updateEdges(strip), { passive: true });
-    if (window.ResizeObserver) new ResizeObserver(() => updateEdges(strip)).observe(strip);
-    const selected = tabs.find((tab) => tab.getAttribute("aria-selected") === "true");
-    if (selected) revealTab(strip, selected);
-    updateEdges(strip);
+    function layout() {
+      fitPeek(strip, tabs);
+      const selected = tabs.find(tab => tab.getAttribute("aria-selected") === "true");
+      if (selected) revealTab(strip, selected);
+      else updateEdges(strip);
+    }
+    layout();
+    if (window.ResizeObserver) new ResizeObserver(layout).observe(strip);
+    document.fonts?.ready.then(layout);
     return true;
   }
 
