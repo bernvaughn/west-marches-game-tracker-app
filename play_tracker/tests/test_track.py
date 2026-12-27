@@ -255,3 +255,24 @@ def test_rests_and_notes_use_box_title(club, copy, login, player):
     html = login(player).get(url).content.decode()
     assert '<h3 class="wm-sheet-box-title" id="pc-rests-heading">' in html
     assert '<h3 id="pc-notes-title" class="wm-sheet-box-title">' in html
+
+
+@pytest.mark.story("U765")
+def test_undo_after_long_rest_says_undone(club, copy, login, player):
+    rest = reverse("play_tracker:rest", args=[club.slug, copy.pk])
+    client = login(player)
+    client.post(rest, {"rest": "long"})
+    url = reverse("play_tracker:undo", args=[club.slug, copy.pk])
+    assert client.post(url, **JSON).json()["announce"].startswith("Undone: Long rest")
+
+
+@pytest.mark.story("U765")
+def test_plain_undo_after_plain_rest_has_no_bare_rest_message(club, copy, login, player):
+    rest = reverse("play_tracker:rest", args=[club.slug, copy.pk])
+    client = login(player)
+    client.post(rest, {"rest": "long"}, follow=True)
+    url = reverse("play_tracker:undo", args=[club.slug, copy.pk])
+    response = client.post(url, follow=True)
+    texts = [str(m) for m in response.context["messages"]]
+    assert any(t.startswith("Undone: ") for t in texts)
+    assert not any(t.startswith("Long rest") for t in texts)

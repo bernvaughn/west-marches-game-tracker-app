@@ -1,0 +1,3 @@
+summary = "The effects editor shows only the fields an effect uses. Saved effects fold to one sentence with Edit and Remove."
+audience = "admin"
+stories = ["U1768", "U1769"]

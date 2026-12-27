@@ -1,6 +1,6 @@
 ## Round 349: Jack of All Trades (2026-12-27)
 
-**U1768 Jack of All Trades adds half the Proficiency Bonus.** As a Bard, I want my sheet to show the bonus on skills where I lack proficiency. *(character_build)*
+**U1773 Jack of All Trades adds half the Proficiency Bonus.** As a Bard, I want my sheet to show the bonus on skills where I lack proficiency. *(character_build)*
 - Round down and count the bonus once. Skip proficient skills and skills with Expertise.
 - Show the source in the working and get_character. Include the bonus in passive scores.
 - Add the bonus to initiative only under 2014 rules.

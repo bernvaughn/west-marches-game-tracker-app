@@ -1,4 +1,4 @@
 summary = "Jack of All Trades now adds half your Proficiency Bonus to skills where you lack proficiency. Under 2014 rules, it also adds the bonus to initiative."
 audience = "everyone"
-stories = ["U1768"]
+stories = ["U1773"]
 agent_tools = ["get_character", "list_effect_gaps"]

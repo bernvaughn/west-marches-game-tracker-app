@@ -32,6 +32,11 @@ def trade_name(use, cost, *, summary=False):
 
 
 @register.simple_tag
+def pc_death_note(state):
+    return actions.death_note(state)
+
+
+@register.simple_tag
 def pc_name(box):
     return circle_name(box)
 

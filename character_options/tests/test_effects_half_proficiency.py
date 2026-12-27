@@ -6,7 +6,7 @@ from character_options.forms_effects import EffectFormSet
 from character_options.srd import iter_srd_modules
 from character_options.tests.test_srd_permanent_rules import _rows, _srd
 
-pytestmark = pytest.mark.story("U1768")
+pytestmark = pytest.mark.story("U1773")
 
 HALF = {"target": "skill", "key": "all", "amount": "half_proficiency"}
 
