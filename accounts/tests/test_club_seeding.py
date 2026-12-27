@@ -890,7 +890,8 @@ def test_catch_up_keeps_short_land_names_with_grants(club):
         option.name = short
         option.save(update_fields=["name"])
     report = seed_srd_feature_spells(club)
-    assert "No matching option" not in report.lines
+    assert not any("No matching option" in line for line in report.lines)
+    assert report.lines == []
     assert report.added == 0
     assert report.kept_slots >= 4
     assert FeatureSpell.objects.filter(feature=feature).count() == 24
