@@ -1,0 +1,3 @@
+summary = "The feature editor folds Grants, Choice, Uses, Table and Effects, and keeps Save at the bottom of the screen. Open folds show what the feature uses."
+audience = "admin"
+stories = ["U2331"]

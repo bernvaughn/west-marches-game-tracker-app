@@ -1,5 +1,7 @@
 """Forms for club features and their options."""
 
+from types import SimpleNamespace
+
 from django import forms
 from django.db.models import Max
 
@@ -120,6 +122,34 @@ def form_with_starter(data, *, club, source, instance):
 def form_with_hint_action(data, *, club, source, instance):
     """Return an unbound form after Add this effect or Dismiss on a hint."""
     return FeatureForm(data, club=club, source=source, instance=instance).with_hint_action(data)
+
+
+USES_FIELDS = (
+    "state_name",
+    "uses_kind",
+    "uses_count",
+    "uses_ability",
+    "recharge",
+    "recharge_dice",
+    "restore_kind",
+    "restore_min_level",
+    "restore_resource",
+    "restore_amount",
+    "resource",
+)
+
+
+# Which Uses fields show for which kind: "field:value" or "field:*" for any non-empty value.
+USES_SHOW_FOR = {
+    "uses_count": "uses_kind:fixed",
+    "uses_ability": "uses_kind:ability",
+    "restore_kind": "uses_kind:*",
+    "resource": "uses_kind:*",
+    "recharge_dice": "recharge:long_dice",
+    "restore_min_level": "restore_kind:spell_slot",
+    "restore_resource": "restore_kind:resource",
+    "restore_amount": "restore_kind:resource",
+}
 
 
 class FeatureForm(forms.Form):
@@ -364,6 +394,83 @@ class FeatureForm(forms.Form):
             self.fields["choice_kind"].widget.choices = [
                 c for c in rules.CHOICE_KINDS if c[0] != "subclass"
             ]
+
+    @staticmethod
+    def _labels(choices, keys):
+        """Return the labels of the chosen keys, in the order of the choices."""
+        chosen = set(keys or [])
+        return [label for key, label in choices if key in chosen]
+
+    def _fold(self, names, summary_open, summary):
+        """Return one fold: open when a field has an error or the section holds a value."""
+        has_error = any(name in self.errors for name in names)
+        return SimpleNamespace(open=has_error or bool(summary_open), summary=summary)
+
+    def uses_fields(self):
+        """Return each Uses field with the rule that shows it ("" for always)."""
+        return [(self[name], USES_SHOW_FOR.get(name, "")) for name in USES_FIELDS]
+
+    @property
+    def folds(self):
+        """Return the open flag and the summary line of each optional section."""
+        value = {name: self[name].value() for name in self.fields}
+        skills = self._labels([(k, label) for k, label, _a in rules.SKILLS], value["grants_skills"])
+        saves = [f"{n} save" for n in self._labels(rules.SAVES, value["grants_saves"])]
+        tools = self._labels(rules.TOOLS, value["grants_tools"])
+        names = skills + saves + tools
+        grants = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+        choice_kind = (
+            value["choice_kind"] and dict(rules.CHOICE_KINDS).get(value["choice_kind"])
+        ) or ""
+        choice = choice_kind
+        if choice_kind:
+            if value["choice_count_kind"] == "table":
+                choice += ", pick from level table"
+            elif str(value["choice_count"] or "").strip() not in ("", "0"):
+                choice += f", pick {value['choice_count']}"
+        uses_parts = [
+            (value["uses_kind"] and dict(rules.USES_KINDS).get(value["uses_kind"])) or "",
+            (value["recharge"] and dict(rules.RECHARGES).get(value["recharge"])) or "",
+        ]
+        uses_parts = [part for part in uses_parts if part]
+        if (value["state_name"] or "").strip():
+            uses_parts.append(f"state {value['state_name'].strip()}")
+        table_rows = [line for line in (value["level_table"] or "").splitlines() if line.strip()]
+        formset = self.effects_formset
+        saved = sum(1 for row in formset if getattr(row, "effect_summary", ""))
+        effects_open = bool(
+            saved
+            or formset.hints
+            or formset.notice
+            or formset.non_form_errors()
+            or any(row.errors for row in formset)
+        )
+        return SimpleNamespace(
+            grants=self._fold(
+                ["grants_skills", "grants_saves", "grants_tools"],
+                names,
+                f"Grants: {grants or 'none'}",
+            ),
+            choice=self._fold(
+                [n for n in self.fields if n.startswith("choice_")],
+                value["choice_kind"],
+                f"Choice: {choice or 'none'}",
+            ),
+            uses=self._fold(
+                list(USES_FIELDS),
+                any(value[n] for n in ("uses_kind", "state_name", "recharge", "restore_kind"))
+                or value["resource"],
+                f"Uses: {', '.join(uses_parts) or 'none'}",
+            ),
+            table=self._fold(
+                ["level_table"],
+                table_rows,
+                f"Table: {max(len(table_rows) - 1, 0)} levels" if table_rows else "Table: none",
+            ),
+            effects=SimpleNamespace(
+                open=effects_open, summary=f"Effects: {saved} saved" if saved else "Effects: none"
+            ),
+        )
 
     def with_hint_action(self, post):
         """Return an unbound form that holds the posted values and the hint action."""
