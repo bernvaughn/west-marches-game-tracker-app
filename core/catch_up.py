@@ -428,6 +428,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_jack_of_all_trades",
+        "seed_srd_features",
+        _d("2026-12-27"),
+        "Jack of All Trades skill bonus on the SRD Bard (both editions)",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "srd_draconic_resistance",
         "seed_srd_features",
         _d("2026-12-27"),

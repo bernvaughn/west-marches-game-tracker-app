@@ -185,11 +185,8 @@ class BaseEffectFormSet(forms.BaseFormSet):
     def _refresh_hints(self):
         description, source_kind, dismissed, can_dismiss = self._hint_args
         self.can_dismiss = can_dismiss
-        shown = [
-            {"target": row["target"] or "", "key": row["key"] or ""} for row in self._row_values()
-        ]
         self.hints = effect_hints.find_hints(
-            description, shown, source_kind=source_kind, dismissed=dismissed
+            description, self._row_values(), source_kind=source_kind, dismissed=dismissed
         )
 
     def hint(self, key):

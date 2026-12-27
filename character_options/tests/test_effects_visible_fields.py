@@ -77,9 +77,9 @@ def test_choice_without_count_has_no_summary():
 def test_special_keys_and_unknown_targets():
     for target in ("", "unknown"):
         assert rules.visible_fields(target, "", "fixed") == {"target"}
-    assert rules.amounts_for("skill", "all") == ("proficient",)
+    assert rules.amounts_for("skill", "all") == ("proficient", "half_proficiency")
     assert rules.conditions_for("skill", "all") == ("always",)
-    assert rules.visible_fields("skill", "all", "fixed") == {"target", "key"}
+    assert rules.visible_fields("skill", "all", "proficient") == {"target", "key", "amount"}
     assert rules.visible_fields("ability", "choice", "fixed") == {
         "target",
         "key",
@@ -91,7 +91,7 @@ def test_special_keys_and_unknown_targets():
         "with_save",
     }
     assert rules.field_rules()["overrides"] == {
-        "skill|all": {"amounts": ["proficient"], "conditions": ["always"]}
+        "skill|all": {"amounts": ["proficient", "half_proficiency"], "conditions": ["always"]}
     }
 
 

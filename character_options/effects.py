@@ -34,6 +34,7 @@ AMOUNTS = [
     ("ability_mod", "Ability modifier"),
     ("proficient", "Proficiency"),
     ("expertise", "Expertise"),
+    ("half_proficiency", "Half the Proficiency Bonus on skills you lack"),
     ("proficient_or_expertise", "Proficiency, or Expertise if already proficient"),
     ("advantage", "Advantage on the roll"),
     ("flat_base", "Flat base AC (no Dexterity)"),
@@ -271,7 +272,7 @@ TARGET_CONDITIONS = {
     ),
     "ac_base": tuple(key for key in _ALL_CONDITIONS if key in _AC_BASE_CONDITIONS),
 }
-_FIELD_OVERRIDES = {("skill", ALL_SKILLS): (("proficient",), _ALWAYS)}
+_FIELD_OVERRIDES = {("skill", ALL_SKILLS): (("proficient", "half_proficiency"), _ALWAYS)}
 _VALUE_FIELDS = VALUE_AMOUNTS | {"flat_base", "base_ability", "proficiency_times"}
 _ABILITY_FIELDS = ("ability_mod", "base_ability")
 _WITH_SAVE = {"target": "ability", "amount": "fixed"}
@@ -557,8 +558,8 @@ def _key_errors(effect, target, key, choice_kind):
     if "choose" in effect:
         errors.append("Choose is only for a player choice.")
     if key == ALL_SKILLS and target.key == "skill":
-        if effect.get("amount") != "proficient":
-            errors.append("All skills takes the amount proficient.")
+        if effect.get("amount") not in ("proficient", "half_proficiency"):
+            errors.append("All skills takes the amount proficient or half_proficiency.")
         if effect.get("condition", "always") != "always":
             errors.append("All skills always applies.")
         return errors
@@ -659,6 +660,10 @@ def _amount_errors(effect, amount, target, condition="always"):
                 "Proficiency is only for a skill, a saving throw, weapon training or "
                 "armor training."
             )
+        if amount == "half_proficiency" and (
+            target_key != "skill" or effect.get("key") != ALL_SKILLS
+        ):
+            errors.append("Half proficiency is only for the skill key all.")
         if amount == "expertise" and target_key != "skill":
             errors.append("Expertise is only for a skill.")
         if amount == "proficient_or_expertise" and target_key != "skill":
@@ -725,6 +730,8 @@ def _describe_plain(effect, target, amount, value):
     if target.key == "attack":
         return f"{format_modifier(value)} to {subject}"
     if target.key == "skill" and effect.get("key") == ALL_SKILLS:
+        if amount == "half_proficiency":
+            return "Half your Proficiency Bonus on skills you are not proficient in"
         return "Proficiency in all skills"
     if amount == "proficient":
         return f"Proficiency in {subject}"

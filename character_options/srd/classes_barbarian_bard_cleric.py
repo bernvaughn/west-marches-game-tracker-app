@@ -359,6 +359,7 @@ BARD = SrdClass(
             "Jack of All Trades",
             2,
             "Add half your Proficiency Bonus to ability checks that use a skill you lack.",
+            effects=({"target": "skill", "key": "all", "amount": "half_proficiency"},),
         ),
         _subclass("Bard"),
         _asi(4),

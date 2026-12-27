@@ -296,6 +296,7 @@ BARD = SrdClass(
             2,
             "Add half your proficiency bonus, rounded down, to any ability check that does "
             "not already include it.",
+            effects=({"target": "skill", "key": "all", "amount": "half_proficiency"},),
         ),
         F(
             "Song of Rest",

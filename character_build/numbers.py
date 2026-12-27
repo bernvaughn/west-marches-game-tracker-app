@@ -32,6 +32,7 @@ from django.core.exceptions import ValidationError
 from character_build import build as build_module
 from character_options import effects as effect_rules
 from character_options import feature_numbers, rules
+from character_options.editions import EDITION_2014, club_edition
 from core import request_memo
 from player_characters.sheet import ability_modifier
 
@@ -395,6 +396,8 @@ def _amount(ctx, source, effect, multiple):
     """Return an effect's amount for a character, or None when a blank score blocks it."""
     amount = effect["amount"]
     value = effect.get("value", 0)
+    if amount == "half_proficiency":
+        return ctx.bonus // 2
     if amount == "flat_base":
         return value
     if amount == "fixed":
@@ -430,6 +433,16 @@ def _gather(state):
                 gathered.setdefault((effect["target"], key), []).append(
                     (source, effect, key, multiple)
                 )
+    # Half proficiency is a bonus, not a proficiency grant. Count only the first source.
+    all_skills = gathered.pop(("skill", effect_rules.ALL_SKILLS), ())
+    if all_skills:
+        character = state.character
+        trained = build_module.proficiencies(character, build=state).skills
+        for key in rules.SKILL_KEYS - trained.keys():
+            gathered.setdefault(("skill", key), []).append(all_skills[0])
+        if (character.rules_edition or club_edition(character.club)) == EDITION_2014:
+            source, effect, _, multiple = all_skills[0]
+            gathered.setdefault(("initiative", ""), []).append((source, effect, "", multiple))
     return gathered
 
 
@@ -452,6 +465,8 @@ def _line(ctx, kind, entry, new_levels=None):
     detail = effect_rules.describe(
         {k: v for k, v in effect.items() if k != "choose"} | {"key": key}
     )
+    if effect["amount"] == "half_proficiency" and not key:
+        detail = "Half your Proficiency Bonus on initiative"
     if multiple > 1:
         detail += f" (chosen {multiple} times)"
     condition = effect.get("condition", "always")
