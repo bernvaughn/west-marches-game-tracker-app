@@ -75,6 +75,29 @@
     if (data.announce) { say(data.announce); }
   }
 
+  function afterRest(form, data) {
+    var modal = form.closest('.modal');
+    if (modal && window.bootstrap) {
+      var top = window.scrollY;
+      modal.addEventListener('hidden.bs.modal', function () {
+        if (Math.abs(window.scrollY - top) > 1) { window.scrollTo(window.scrollX, top); }
+      }, { once: true });
+      bootstrap.Modal.getOrCreateInstance(modal).hide();
+    }
+    var left = data.left || {};
+    document.querySelectorAll('input[data-pc-dice]').forEach(function (input) {
+      var key = input.getAttribute('data-pc-dice');
+      input.value = 0;
+      if (key in left) { input.max = left[key]; }
+    });
+    document.querySelectorAll('[data-pc-dice-left]').forEach(function (el) {
+      var key = el.getAttribute('data-pc-dice-left');
+      if (key in left) { el.textContent = left[key]; }
+    });
+    var hp = form.querySelector('input[name="hp"]');
+    if (hp) { hp.value = 0; }
+  }
+
   function send(form, submitter) {
     var body = new FormData(form);
     if (submitter && submitter.name) { body.append(submitter.name, submitter.value); }
@@ -91,6 +114,8 @@
       return response.json().catch(function () { return {}; }).then(function (data) {
         if (!response.ok) { say(data.error || 'That change did not save.'); return; }
         apply(data);
+        document.querySelectorAll('.wm-messages .wm-alert').forEach(function (el) { el.remove(); });
+        if (form.hasAttribute('data-pc-rest')) { afterRest(form, data); }
         var rollInput = form.querySelector('input[name="roll"]');
         if (rollInput) { rollInput.value = ''; }
         if (form.hasAttribute('data-pc-hp-form')) {
