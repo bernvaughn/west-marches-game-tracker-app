@@ -125,7 +125,13 @@ def test_controls_keep_the_layout_at_390(transactional_db, live_server, club, he
 
 
 CHECK = """() => {
-  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const vis = e => {
+    const r = e.getBoundingClientRect();
+    return (
+      r.width > 0 && r.height > 0
+      && e.checkVisibility({contentVisibilityAuto: true, visibilityProperty: true})
+    );
+  };
   const others = [...document.querySelectorAll('button, a[href], input, select')].filter(vis);
   const bad = [];
   for (const b of document.querySelectorAll('[data-wm-explain]')) {
@@ -198,5 +204,35 @@ def test_explain_taps_are_clear_and_bubbles_not_uppercase(
             page.set_viewport_size({"width": 390, "height": 844})
             page.emulate_media(color_scheme=scheme)
             _check_page(page)
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_explain_taps_clear_with_skills_fold_open(
+    transactional_db, live_server, club, hero, player, scheme
+):
+    from playwright.sync_api import sync_playwright
+
+    from tests.browser import session_cookie
+
+    session = session_cookie(player)
+    url = reverse("characters:detail", args=[club.slug, hero.pk]) + "?tab=abilities"
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(
+                viewport={"width": 390, "height": 844}, color_scheme=scheme, has_touch=True
+            )
+            context.add_cookies([{"name": "sessionid", "value": session, "url": live_server.url}])
+            page = context.new_page()
+            page.goto(live_server.url + url)
+            page.wait_for_load_state("networkidle")
+            fold = page.locator(".wm-sheet-numbers details > summary")
+            fold.click()
+            assert page.locator(".wm-sheet-numbers details").evaluate("e => e.open") is True
+            assert page.get_by_role("button", name="Adjust Strength save").is_visible()
+            assert page.evaluate(CHECK) == []
         finally:
             browser.close()
