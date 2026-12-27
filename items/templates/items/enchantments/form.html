@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load accounts_tags %}
+{% load static %}
 
 {% block title %}{{ page_title }} - {{ club.name }}{% endblock %}
 
@@ -27,6 +27,7 @@
       <div class="mb-3">
         <label for="{{ form.flat.id_for_label }}" class="form-label">{{ form.flat.label }}</label>
         {{ form.flat }}
+        <div class="form-text" id="{{ form.flat.auto_id }}_helptext">{{ form.flat.help_text }}</div>
         {% if form.flat.errors %}
         <div class="text-danger mt-1">{{ form.flat.errors }}</div>
         {% endif %}
@@ -57,115 +58,165 @@
         {% endif %}
       </div>
     </div>
-
-    <div class="col-12">
-      <div class="mb-3">
-        <label for="{{ form.gm_details.id_for_label }}" class="form-label">{{ form.gm_details.label }}</label>
-        {{ form.gm_details }}
-        {% if form.gm_details.errors %}
-        <div class="text-danger mt-1">{{ form.gm_details.errors }}</div>
-        {% endif %}
-      </div>
-    </div>
-
-    <div class="col-md-6">
-      <div class="mb-3 form-check">
-        {{ form.no_starting_equipment }}
-        <label class="form-check-label" for="{{ form.no_starting_equipment.id_for_label }}">
-          {{ form.no_starting_equipment.label }}
-        </label>
-      </div>
-    </div>
-
-    <div class="col-md-6">
-      <div class="mb-3 form-check">
-        {{ form.cannot_be_removed }}
-        <label class="form-check-label" for="{{ form.cannot_be_removed.id_for_label }}">
-          {{ form.cannot_be_removed.label }}
-        </label>
-      </div>
-    </div>
-
-    <div class="col-12">
-      <div class="mb-3">
-        <label for="{{ form.choice_label.id_for_label }}" class="form-label">{{ form.choice_label.label }}</label>
-        {{ form.choice_label }}
-        {% if form.choice_label.errors %}
-        <div class="text-danger mt-1">{{ form.choice_label.errors }}</div>
-        {% endif %}
-      </div>
-    </div>
-
-    <div class="col-12">
-      <div class="mb-3">
-        <label for="{{ form.choices.id_for_label }}" class="form-label">{{ form.choices.label }}</label>
-        {{ form.choices }}
-        {% if form.choices.errors %}
-        <div class="text-danger mt-1">{{ form.choices.errors }}</div>
-        {% endif %}
-        <div class="form-text">Enter one choice per line. Leave blank for no choices.</div>
-      </div>
-    </div>
-
-    <div class="col-12">
-      <fieldset class="mb-3">
-        <legend class="col-form-label pt-0">{{ form.tags_added.label }}</legend>
-        {{ form.tags_added }}
-        {% if form.tags_added.errors %}
-        <div class="text-danger small mt-1">{{ form.tags_added.errors }}</div>
-        {% endif %}
-        {% if form.tags_added.field.queryset %}
-        <div class="form-text">Tags added to the generated item.</div>
-        {% else %}
-        <div class="form-text text-muted">This club has no tags yet.</div>
-        {% endif %}
-      </fieldset>
-    </div>
-
-    <div class="col-12">
-      <fieldset class="mb-3">
-        <legend class="col-form-label pt-0">{{ form.tags_removed.label }}</legend>
-        {{ form.tags_removed }}
-        {% if form.tags_removed.errors %}
-        <div class="text-danger small mt-1">{{ form.tags_removed.errors }}</div>
-        {% endif %}
-        <div class="form-text">Tags removed from the base item.</div>
-      </fieldset>
-    </div>
-
-    <div class="col-12">
-      <fieldset class="mb-3">
-        <legend class="col-form-label pt-0">{{ form.require_all.label }}</legend>
-        {{ form.require_all }}
-        {% if form.require_all.errors %}
-        <div class="text-danger small mt-1">{{ form.require_all.errors }}</div>
-        {% endif %}
-        <div class="form-text">Base item must have all of these tags.</div>
-      </fieldset>
-    </div>
-
-    <div class="col-12">
-      <fieldset class="mb-3">
-        <legend class="col-form-label pt-0">{{ form.require_any.label }}</legend>
-        {{ form.require_any }}
-        {% if form.require_any.errors %}
-        <div class="text-danger small mt-1">{{ form.require_any.errors }}</div>
-        {% endif %}
-        <div class="form-text">Base item must have at least one of these tags.</div>
-      </fieldset>
-    </div>
-
-    <div class="col-12">
-      <fieldset class="mb-3">
-        <legend class="col-form-label pt-0">{{ form.require_none.label }}</legend>
-        {{ form.require_none }}
-        {% if form.require_none.errors %}
-        <div class="text-danger small mt-1">{{ form.require_none.errors }}</div>
-        {% endif %}
-        <div class="form-text">Base item must have none of these tags.</div>
-      </fieldset>
-    </div>
   </div>
+
+  <section class="wm-section" data-wm-phone-fold>
+    <div>
+      <h2 class="h6 mb-0">GM details and rules</h2>
+      <p class="form-text mb-0 d-sm-none text-truncate">
+        {% if form.no_starting_equipment.value %}No starting gear{% else %}Starting gear OK{% endif %} ·
+        {% if form.cannot_be_removed.value %}Permanent{% else %}Removable{% endif %}
+      </p>
+    </div>
+    <div class="row g-3 mt-0">
+      <div class="col-12">
+        <div class="mb-3">
+          <label for="{{ form.gm_details.id_for_label }}" class="form-label">{{ form.gm_details.label }}</label>
+          {{ form.gm_details }}
+          {% if form.gm_details.errors %}
+          <div class="text-danger mt-1">{{ form.gm_details.errors }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="mb-3 form-check">
+          {{ form.no_starting_equipment }}
+          <label class="form-check-label d-block py-3 py-sm-0" for="{{ form.no_starting_equipment.id_for_label }}">
+            {{ form.no_starting_equipment.label }}
+          </label>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="mb-3 form-check">
+          {{ form.cannot_be_removed }}
+          <label class="form-check-label d-block py-3 py-sm-0" for="{{ form.cannot_be_removed.id_for_label }}">
+            {{ form.cannot_be_removed.label }}
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wm-section" data-wm-phone-fold>
+    <div>
+      <h2 class="h6 mb-0">Choices</h2>
+      <p class="form-text mb-0 d-sm-none text-truncate">
+        {% if form.choice_label.value %}
+          {{ form.choice_label.value }} · {{ form.choice_count }} choice{{ form.choice_count|pluralize }}
+        {% else %}
+          No choice
+        {% endif %}
+      </p>
+    </div>
+    <div class="row g-3 mt-0">
+      <div class="col-12">
+        <div class="mb-3">
+          <label for="{{ form.choice_label.id_for_label }}" class="form-label">{{ form.choice_label.label }}</label>
+          {{ form.choice_label }}
+          {% if form.choice_label.errors %}
+          <div class="text-danger mt-1">{{ form.choice_label.errors }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="mb-3">
+          <label for="{{ form.choices.id_for_label }}" class="form-label">{{ form.choices.label }}</label>
+          {{ form.choices }}
+          {% if form.choices.errors %}
+          <div class="text-danger mt-1">{{ form.choices.errors }}</div>
+          {% endif %}
+          <div class="form-text">Enter one choice per line. Leave blank for no choices.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wm-section" data-wm-phone-fold>
+    <div>
+      <h2 class="h6 mb-0">Tags changed</h2>
+      <p class="form-text mb-0 d-sm-none text-truncate">
+        {{ form.tags_added.value|length }} added, {{ form.tags_removed.value|length }} removed
+      </p>
+    </div>
+    <div class="row g-3 mt-0">
+      <div class="col-12">
+        <fieldset class="mb-3">
+          <legend class="col-form-label pt-0">{{ form.tags_added.label }}</legend>
+          {{ form.tags_added }}
+          {% if form.tags_added.errors %}
+          <div class="text-danger small mt-1">{{ form.tags_added.errors }}</div>
+          {% endif %}
+          {% if form.tags_added.field.queryset %}
+          <div class="form-text">Tags added to the generated item.</div>
+          {% else %}
+          <div class="form-text text-muted">This club has no tags yet.</div>
+          {% endif %}
+        </fieldset>
+      </div>
+
+      <div class="col-12">
+        <fieldset class="mb-3">
+          <legend class="col-form-label pt-0">{{ form.tags_removed.label }}</legend>
+          {{ form.tags_removed }}
+          {% if form.tags_removed.errors %}
+          <div class="text-danger small mt-1">{{ form.tags_removed.errors }}</div>
+          {% endif %}
+          <div class="form-text">Tags removed from the base item.</div>
+        </fieldset>
+      </div>
+    </div>
+  </section>
+
+  <section class="wm-section" data-wm-phone-fold>
+    <div>
+      <h2 class="h6 mb-0">Which base items qualify</h2>
+      <p class="form-text mb-0 d-sm-none text-truncate">
+        {% if form.require_all.value or form.require_any.value or form.require_none.value %}
+          All {{ form.require_all.value|length }} · Any {{ form.require_any.value|length }} ·
+          Exclude {{ form.require_none.value|length }}
+        {% else %}
+          No tag rules
+        {% endif %}
+      </p>
+    </div>
+    <div class="row g-3 mt-0">
+      <div class="col-12">
+        <fieldset class="mb-3">
+          <legend class="col-form-label pt-0">{{ form.require_all.label }}</legend>
+          {{ form.require_all }}
+          {% if form.require_all.errors %}
+          <div class="text-danger small mt-1">{{ form.require_all.errors }}</div>
+          {% endif %}
+          <div class="form-text">Base item must have all of these tags.</div>
+        </fieldset>
+      </div>
+
+      <div class="col-12">
+        <fieldset class="mb-3">
+          <legend class="col-form-label pt-0">{{ form.require_any.label }}</legend>
+          {{ form.require_any }}
+          {% if form.require_any.errors %}
+          <div class="text-danger small mt-1">{{ form.require_any.errors }}</div>
+          {% endif %}
+          <div class="form-text">Base item must have at least one of these tags.</div>
+        </fieldset>
+      </div>
+
+      <div class="col-12">
+        <fieldset class="mb-3">
+          <legend class="col-form-label pt-0">{{ form.require_none.label }}</legend>
+          {{ form.require_none }}
+          {% if form.require_none.errors %}
+          <div class="text-danger small mt-1">{{ form.require_none.errors }}</div>
+          {% endif %}
+          <div class="form-text">Base item must have none of these tags.</div>
+        </fieldset>
+      </div>
+    </div>
+  </section>
 
   <div class="wm-preview card card-body mb-3"
        hx-post="{% url 'items:enchantment_preview' club.slug %}"
@@ -188,4 +239,5 @@
     <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
   </div>
 </form>
+<script src="{% static 'js/tag_chips.js' %}" defer></script>
 {% endblock %}
