@@ -160,6 +160,8 @@ def test_rests_update_in_place(transactional_db, live_server, club, player):
 
     wiz = factories.wizard(club, Membership.objects.get(user=player, club=club))
     copy = factories.make_play_copy(wiz)
+    copy.state = {**copy.state, "hp": 10}
+    copy.save(update_fields=["state"])
     session_id = _session_id(player)
     with sync_playwright() as pw:
         browser, context, page = _open(pw, live_server, club, session_id, copy, 375)

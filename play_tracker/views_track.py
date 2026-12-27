@@ -46,6 +46,7 @@ def payload(copy, announce=""):
         "state": state,
         "left": {b.key: state_mod.left(state, b) for b in tracker.boxes},
         "max_hp": tracker.max_hp,
+        "death_note": actions.death_note(state),
         "announce": announce,
     }
 
@@ -65,6 +66,8 @@ def _announce(copy, text, box=None):
     out = f"{text}. {_hp_text(data['state'], data['max_hp'])}"
     if box is not None:
         out += f" {data['left'][box.key]} of {box.count} left."
+    if data["death_note"]:
+        out += f" {data['death_note']}"
     return out
 
 

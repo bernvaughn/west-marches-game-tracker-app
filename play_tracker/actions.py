@@ -112,6 +112,17 @@ def trade(state, use_key, cost_key, amount):
     return restore(new, use_key)
 
 
+def death_note(state):
+    """One plain line about death saves at 0 HP, or "" when HP is above 0."""
+    if state["hp"] > 0:
+        return ""
+    if state["death"]["fail"] >= MAX_DEATH:
+        return "Three failures. Your character has died. Tell your GM."
+    if state["death"]["success"] >= MAX_DEATH:
+        return "Stable. You are no longer dying."
+    return "At 0 HP. Roll a death save at the start of each of your turns."
+
+
 def death_mark(state, which):
     new = _new(state)
     new["death"][which] = min(MAX_DEATH, new["death"][which] + 1)
