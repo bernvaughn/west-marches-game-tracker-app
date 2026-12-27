@@ -167,6 +167,18 @@ class FeatureSpellSeedReport:
 CHOICE_BACKFILL = (("Circle of the Land", "Circle of the Land Spells"),)
 
 
+def _match_option(options, feature_pk, option_name):
+    """Find an option by exact name, then by the name with or without a trailing " Land"."""
+    key = option_name.lower()
+    option = options.get((feature_pk, key))
+    if option is None:
+        if key.endswith(" land"):
+            option = options.get((feature_pk, key[: -len(" land")]))
+        else:
+            option = options.get((feature_pk, key + " land"))
+    return option
+
+
 def _backfill_choices(club, report):
     """Give an unedited SRD feature with no options its choice and options."""
     for subclass_name, feature_name in CHOICE_BACKFILL:
@@ -262,7 +274,7 @@ def seed_srd_feature_spells(club, apply=True) -> FeatureSpellSeedReport:
                 continue
             option = None
             if option_name:
-                option = options.get((feature.pk, option_name.lower()))
+                option = _match_option(options, feature.pk, option_name)
                 if option is None:
                     report.lines.append(f"No matching option: {label}")
                     continue
