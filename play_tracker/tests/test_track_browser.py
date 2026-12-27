@@ -151,3 +151,40 @@ def test_restore_by_spending_shows_and_hides(transactional_db, live_server, club
             page.locator('[aria-label="2nd-level slot 1 of 3, spent"]').wait_for(state="attached")
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U766")
+def test_rests_update_in_place(transactional_db, live_server, club, player):
+    from playwright.sync_api import sync_playwright
+
+    wiz = factories.wizard(club, Membership.objects.get(user=player, club=club))
+    copy = factories.make_play_copy(wiz)
+    session_id = _session_id(player)
+    with sync_playwright() as pw:
+        browser, context, page = _open(pw, live_server, club, session_id, copy, 375)
+        try:
+            url = page.url
+            page.locator("#pc-rests-heading").scroll_into_view_if_needed()
+            page.evaluate("window.__pcMark = 1")
+            for label, confirm in (
+                ("Short rest", "Take a short rest"),
+                ("Long rest", "Take a long rest"),
+            ):
+                before = page.evaluate("window.scrollY")
+                page.get_by_role("button", name=label).or_(
+                    page.get_by_role("link", name=label)
+                ).first.click()
+                modal = page.locator(".modal.show")
+                modal.get_by_role("button", name=confirm).click()
+                page.locator(".modal.show").wait_for(state="detached")
+                page.locator("[data-pc-live]").filter(has_text=label).wait_for()
+                assert page.evaluate("window.__pcMark") == 1
+                assert page.url == url
+                assert abs(page.evaluate("window.scrollY") - before) <= 4
+            page.get_by_role("button", name="Undo").click()
+            live = page.locator("[data-pc-live]")
+            live.filter(has_text="Undone: Long rest").wait_for()
+            assert page.locator(".wm-messages .wm-alert", has_text="Long rest").count() == 0
+        finally:
+            browser.close()
