@@ -12,13 +12,25 @@
 {% if is_admin %}
   {% include "components/page_header_open.html" with title="Items" %}
   <a class="btn btn-primary" href="{{ create_url }}">{% include "components/icon.html" with name="plus-lg" %} New item</a>
-  <a class="btn btn-outline-secondary" href="{{ loot_url }}">Print loot cards</a>
-  {% if is_admin %}
-    <a class="btn btn-outline-secondary" href="{% url 'items:spell_scrolls' club.slug %}">Add spell scrolls</a>
-  {% endif %}
+  {% url 'items:spell_scrolls' club.slug as scroll_url %}
+  {% url 'items:index' club.slug as index_url %}
+  <a class="btn btn-outline-secondary wm-items-wide" href="{{ loot_url }}">Print loot cards</a>
+  <a class="btn btn-outline-secondary wm-items-wide" href="{{ scroll_url }}">Add spell scrolls</a>
   {% for link in sheet_links %}
-    <a class="btn btn-outline-secondary" href="{{ link.url }}">{% if link.icon %}{% include "components/icon.html" with name=link.icon %} {% endif %}{{ link.label }}</a>
+    <a class="btn btn-outline-secondary wm-items-wide" href="{{ link.url }}">{% if link.icon %}{% include "components/icon.html" with name=link.icon %} {% endif %}{{ link.label }}</a>
   {% endfor %}
+  <div class="dropdown d-sm-none wm-items-more">
+    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">More actions</button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li><a class="dropdown-item" href="{{ loot_url }}">Print loot cards</a></li>
+      <li><a class="dropdown-item" href="{{ scroll_url }}">Add spell scrolls</a></li>
+      {% for link in sheet_links %}
+        <li><a class="dropdown-item" href="{{ link.url }}">{{ link.label }}</a></li>
+      {% endfor %}
+      <li>{% if show_retired %}<a class="dropdown-item" href="{{ index_url }}{{ hide_retired_qs }}">Hide retired</a>
+        {% else %}<a class="dropdown-item" href="{{ index_url }}?retired=1{{ retired_qs }}">Show retired</a>{% endif %}</li>
+    </ul>
+  </div>
   {% include "components/page_header_close.html" %}
 {% elif is_game_master %}
   {% include "components/page_header_open.html" with title="Items" %}
@@ -31,7 +43,7 @@
   {% include "components/page_header.html" with title="Items" %}
 {% endif %}
 {% if is_admin %}
-<p>{% if show_retired %}<a href="{% url 'items:index' club.slug %}{{ hide_retired_qs }}">Hide retired</a>
+<p class="wm-items-wide">{% if show_retired %}<a href="{% url 'items:index' club.slug %}{{ hide_retired_qs }}">Hide retired</a>
   {% else %}<a href="{% url 'items:index' club.slug %}?retired=1{{ retired_qs }}">Show retired</a>{% endif %}</p>
 {% endif %}
 <form method="get" class="wm-items-filter mb-3 no-print">
@@ -61,10 +73,16 @@
     </fieldset>
   </div>
   {% endif %}
+    {% if is_admin %}
+    <div class="d-flex d-sm-none gap-2">
+      <button class="btn btn-outline-secondary" type="submit">Apply</button>
+      <a class="btn btn-outline-secondary" href="{{ clear_url }}">Reset</a>
+    </div>
+    {% endif %}
     </div>
   </details>
-  <button class="btn btn-outline-secondary" type="submit">Apply</button>
-  <a class="btn btn-outline-secondary" href="{{ clear_url }}">Reset</a>
+  <button class="btn btn-outline-secondary{% if is_admin %} wm-items-wide{% endif %}" type="submit">Apply</button>
+  <a class="btn btn-outline-secondary{% if is_admin %} wm-items-wide{% endif %}" href="{{ clear_url }}">Reset</a>
 </form>
 {% if searching %}
 <p role="status">{{ result_count }} item{{ result_count|pluralize }} match{{ result_count|pluralize:"es," }} "{{ q }}".</p>
@@ -74,8 +92,9 @@
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
   <div class="wm-bulk-tag-bar no-print">
+    <span class="d-sm-none" data-wm-bulk-count aria-live="polite"></span>
     <button type="button" class="btn btn-outline-secondary btn-sm" data-wm-check-all data-wm-check-all-for="items" hidden>Select all</button>
-    <span class="small text-muted">Select all ticks the items on this page.</span>
+    <span class="small text-muted d-none d-sm-inline">Select all ticks the items on this page.</span>
     <button type="button" class="btn btn-outline-secondary btn-sm" data-wm-check-none data-wm-check-all-for="items" hidden>Select none</button>
     {% if bulk_tags %}
     <label for="id_bulk_tag" class="form-label mb-0">Tag</label>
@@ -97,7 +116,7 @@
   {% for i in items %}
     <tr>
       {% if is_admin %}<td><input class="form-check-input" type="checkbox" name="items" value="{{ i.pk }}" aria-label="Select {{ i.name }}"></td>{% endif %}
-      <td><a href="{% url 'items:detail' club.slug i.pk %}">{% if i.symbol %}<span class="wm-item-symbol" aria-hidden="true">{{ i.symbol }}</span> {% endif %}{{ i.name }}</a>{% if i.retired %} {% include "components/badge.html" with status="neutral" text="Retired" %}{% endif %}{% if i.is_srd %} {% if i.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}{% if i.no_starting_equipment %} {% include "components/badge.html" with status="neutral" text="Not starting equipment" %}{% endif %}{% with tags=i.sorted_tags %}{% if tags %}<div class="no-print">{% tag_pills tags %}</div>{% endif %}{% endwith %}{% with r=i|coin_range %}{% if r %}<div class="small text-muted">Coins: {{ r }}</div>{% endif %}{% endwith %}{% url 'items:details_modal' club.slug i.pk as modal_url %}<a class="wm-item-info no-print" href="{% url 'items:detail' club.slug i.pk %}" hx-get="{{ modal_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Details for {{ i.name }}">{% include "components/icon.html" with name="info-circle" %}</a></td>
+      <td><a class="wm-cell-link" href="{% url 'items:detail' club.slug i.pk %}">{% if i.symbol %}<span class="wm-item-symbol" aria-hidden="true">{{ i.symbol }}</span> {% endif %}{{ i.name }}</a>{% if i.retired %} {% include "components/badge.html" with status="neutral" text="Retired" %}{% endif %}{% if i.is_srd %} {% if i.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}{% if i.no_starting_equipment %} {% include "components/badge.html" with status="neutral" text="Not starting equipment" %}{% endif %}{% with tags=i.sorted_tags %}{% if tags %}<div class="no-print">{% tag_pills tags %}</div>{% endif %}{% endwith %}{% with r=i|coin_range %}{% if r %}<div class="small text-muted">Coins: {{ r }}</div>{% endif %}{% endwith %}{% url 'items:details_modal' club.slug i.pk as modal_url %}<a class="wm-item-info no-print" href="{% url 'items:detail' club.slug i.pk %}" hx-get="{{ modal_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Details for {{ i.name }}">{% include "components/icon.html" with name="info-circle" %}</a></td>
       <td class="wm-col-optional">{{ i.get_rarity_display|default:"—" }}</td>
       <td class="wm-col-optional">{{ i.get_magic_type_display|default:"—" }}</td>
       <td class="num">{{ i.value_cp|coins }}</td>

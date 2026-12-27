@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from character_options.models import CharacterClass, Feat, OptionFeature, Species, Subclass
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1766")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U1767")]
 
 
 def menus(html):
