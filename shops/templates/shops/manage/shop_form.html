@@ -6,25 +6,32 @@
 {% if shop %}{% include "components/page_header.html" with title="Edit "|add:shop.name back_url=back_url back_label="Back to Manage shops" %}{% else %}{% include "components/page_header.html" with title="New shop" back_url=back_url back_label="Back to Manage shops" %}{% endif %}
 {% if limit_message %}{% include "partials/plan_notice.html" with message=limit_message %}{% endif %}
 {% if shop.is_starter %}<p>{% include "components/starter_badge.html" %}</p>{% endif %}
+<div class="wm-shop-editor">
 {% if shop %}
 {% include "components/tab_nav.html" with tabs=section_tabs label="Shop sections" %}
-<section id="stock" class="wm-section wm-stock-section">
-<div class="wm-section-bar"><h2>Stock</h2><a class="btn btn-outline-primary" href="{% url 'shops:stock_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a></div>
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+<section id="stock" data-wm-phone-fold data-wm-phone-fold-group="shop-editor" class="wm-section wm-stock-section">
+<div class="wm-section-bar"><h2>Stock<span class="wm-fold-summary">{{ rows|length }} line{{ rows|length|pluralize }}</span></h2><a class="btn btn-outline-primary" href="{% url 'shops:stock_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a></div>
+<input type="search" class="form-control mb-2" aria-label="Search stock" placeholder="Search stock" data-wm-row-filter="stock-rows">
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-shop-stock-table">
 <thead><tr><th>Item</th><th class="num">Bundle</th><th class="num">Value</th><th class="num">Amount in stock</th><th class="num">Sell %</th><th class="num">Buy %</th><th class="num">Sell price</th><th class="num">Buy price</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
-<tbody>
+<tbody id="stock-rows" data-wm-phone-limit="20" data-wm-phone-noun="lines">
 {% for row in rows %}
-<tr>
+<tr data-wm-filter-text="{{ row.stock.item.name }}">
 <td>{{ row.stock.item.name }}{% if row.stock.item.base_item_id %} {% include "shops/_enchanted_parts.html" with item=row.stock.item %}{% endif %}{% if row.stock.quantity == 0 %} (Sold out){% endif %}{% if row.stock.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}</td>
-<td class="num">{% if row.stock.item.is_stacked %}{{ row.stock.item|bundle_label:row.stock.bundle_units }}{% else %}—{% endif %}</td>
+<td class="num wm-shop-bundle">{% if row.stock.item.is_stacked %}{{ row.stock.item|bundle_label:row.stock.bundle_units }}{% else %}—{% endif %}</td>
 <td class="num">{{ row.stock.item.value_cp|coins }}</td>
-<td class="num">{% if row.stock.quantity is None %}Unlimited{% else %}{{ row.stock.quantity }}{% endif %}</td>
+<td class="num wm-shop-quantity">{% if row.stock.quantity is None %}Unlimited{% else %}{{ row.stock.quantity }}<span class="wm-phone-label"> in stock</span>{% endif %}</td>
 <td class="num">{% if row.stock.sell_percent is None %}default{% else %}{{ row.stock.sell_percent }}{% endif %}</td>
 <td class="num">{% if row.stock.buy_percent is None %}default{% else %}{{ row.stock.buy_percent }}{% endif %}</td>
-<td class="num">{{ row.sell_price|coins }}</td>
+<td class="num wm-shop-price">{{ row.sell_price|coins }}{% if row.stock.item.is_stacked %}<span class="wm-phone-label"> / {{ row.stock.item|bundle_label:row.stock.bundle_units }}</span>{% endif %}</td>
 <td class="num">{% if row.buy_price is None %}Won't buy{% else %}{{ row.buy_price|coins }}{% endif %}</td>
-<td class="actions"><a class="btn btn-sm btn-outline-secondary" href="{% url 'shops:stock_edit' club.slug shop.pk row.stock.pk %}">Edit</a>
-<form method="post" action="{% url 'shops:stock_remove' club.slug shop.pk row.stock.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remove</button></form></td>
+<td class="actions">
+<button type="button" class="btn btn-link wm-row-menu-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for {{ row.stock.item.name }}">{% include "components/icon.html" with name="three-dots-vertical" %}</button>
+<ul class="dropdown-menu dropdown-menu-end wm-row-menu">
+<li><a class="btn btn-sm btn-outline-secondary dropdown-item" href="{% url 'shops:stock_edit' club.slug shop.pk row.stock.pk %}">Edit</a></li>
+<li><form method="post" action="{% url 'shops:stock_remove' club.slug shop.pk row.stock.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-sm btn-outline-danger dropdown-item" type="submit">Remove</button></form></li>
+</ul>
+</td>
 </tr>
 {% empty %}
 {% include "components/data_table_empty.html" with cols=9 text="No stock." %}
@@ -32,19 +39,25 @@
 </tbody>
 </table></div>
 </section>
-<section id="buy-list" class="wm-section wm-buy-list-section">
-<div class="wm-section-bar"><h2>Buy list</h2><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" href="{% url 'shops:buy_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a><a class="btn btn-outline-primary" href="{% url 'shops:buy_tag_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add tag</a></div></div>
+<section id="buy-list" data-wm-phone-fold data-wm-phone-fold-group="shop-editor" class="wm-section wm-buy-list-section">
+<div class="wm-section-bar"><h2>Buy list<span class="wm-fold-summary">{{ buy_entries|length }} item{{ buy_entries|length|pluralize }}, {{ buy_tag_entries|length }} tag{{ buy_tag_entries|length|pluralize }}</span></h2><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" href="{% url 'shops:buy_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a><a class="btn btn-outline-primary" href="{% url 'shops:buy_tag_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add tag</a></div></div>
 {% if not buy_list_in_use %}<div class="alert alert-info">This shop is set to {{ shop.get_buy_mode_display }}, so it does not use the buy list. The entries are kept. Set the mode to Whitelist only to use them.</div>{% elif buy_list_empty %}<div class="alert alert-info">Whitelist only with an empty buy list buys nothing.</div>{% endif %}
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+<input type="search" class="form-control mb-2" aria-label="Search buy list" placeholder="Search buy list" data-wm-row-filter="buy-items buy-tags">
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-shop-stock-table">
 <thead><tr><th>Item</th><th class="num">Value</th><th class="num">Buy %</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
-<tbody>
+<tbody id="buy-items">
 {% for entry in buy_entries %}
-<tr>
+<tr data-wm-filter-text="{{ entry.item.name }}">
 <td>{{ entry.item.name }}{% if entry.item.base_item_id %} {% include "shops/_enchanted_parts.html" with item=entry.item %}{% endif %}{% if entry.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}</td>
 <td class="num">{{ entry.item.value_cp|coins }}</td>
-<td class="num">{% if entry.buy_percent is None %}Default{% else %}{{ entry.buy_percent }}{% endif %}</td>
-<td class="actions"><a class="btn btn-sm btn-outline-secondary" href="{% url 'shops:buy_entry_edit' club.slug shop.pk entry.pk %}">Edit</a>
-<form method="post" action="{% url 'shops:buy_entry_remove' club.slug shop.pk entry.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remove</button></form></td>
+<td class="num wm-shop-price"><span class="wm-phone-label">Buy </span>{% if entry.buy_percent is None %}Default{% else %}{{ entry.buy_percent }}<span class="wm-phone-label">%</span>{% endif %}</td>
+<td class="actions">
+<button type="button" class="btn btn-link wm-row-menu-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for {{ entry.item.name }}">{% include "components/icon.html" with name="three-dots-vertical" %}</button>
+<ul class="dropdown-menu dropdown-menu-end wm-row-menu">
+<li><a class="btn btn-sm btn-outline-secondary dropdown-item" href="{% url 'shops:buy_entry_edit' club.slug shop.pk entry.pk %}">Edit</a></li>
+<li><form method="post" action="{% url 'shops:buy_entry_remove' club.slug shop.pk entry.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-sm btn-outline-danger dropdown-item" type="submit">Remove</button></form></li>
+</ul>
+</td>
 </tr>
 {% empty %}
 {% include "components/data_table_empty.html" with cols=4 text="No buy list entries." %}
@@ -52,14 +65,19 @@
 </tbody>
 </table></div>
 <h3 class="h6 mt-3">Tags</h3>
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-shop-stock-table">
 <thead><tr><th>Tag</th><th class="num">Buy %</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
-<tbody>
+<tbody id="buy-tags">
 {% for entry in buy_tag_entries %}
-<tr>
+<tr data-wm-filter-text="{{ entry.tag.name }}">
 <td>{{ entry.tag.name }}{% if entry.tag.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}</td>
-<td class="num">{% if entry.buy_percent is None %}Default{% else %}{{ entry.buy_percent }}{% endif %}</td>
-<td class="actions"><form method="post" action="{% url 'shops:buy_tag_entry_remove' club.slug shop.pk entry.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remove</button></form></td>
+<td class="num wm-shop-price"><span class="wm-phone-label">Buy </span>{% if entry.buy_percent is None %}Default{% else %}{{ entry.buy_percent }}<span class="wm-phone-label">%</span>{% endif %}</td>
+<td class="actions">
+<button type="button" class="btn btn-link wm-row-menu-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for {{ entry.tag.name }}">{% include "components/icon.html" with name="three-dots-vertical" %}</button>
+<ul class="dropdown-menu dropdown-menu-end wm-row-menu">
+<li><form method="post" action="{% url 'shops:buy_tag_entry_remove' club.slug shop.pk entry.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-sm btn-outline-danger dropdown-item" type="submit">Remove</button></form></li>
+</ul>
+</td>
 </tr>
 {% empty %}
 {% include "components/data_table_empty.html" with cols=3 text="No tag entries." %}
@@ -68,8 +86,8 @@
 </table></div>
 <p class="form-text">Default on an item: a matching tag's buy %, else the stock line's buy %, else the shop's buy % ({{ shop.buy_percent }}%). Default on a tag: the stock line's buy %, else the shop's buy %. A retired tag stays on the list but matches no items.</p>
 </section>
-<section id="enchantments" class="wm-section">
-<div class="wm-section-bar"><h2>Enchantments</h2><a class="btn btn-outline-primary" href="{% url 'shops:enchantment_line_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add enchantment</a></div>
+<section id="enchantments" data-wm-phone-fold data-wm-phone-fold-group="shop-editor" class="wm-section">
+<div class="wm-section-bar"><h2>Enchantments<span class="wm-fold-summary">{{ enchantment_rows|length }} line{{ enchantment_rows|length|pluralize }}</span></h2><a class="btn btn-outline-primary" href="{% url 'shops:enchantment_line_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add enchantment</a></div>
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
 <thead><tr><th>Enchantment</th><th class="num">Flat amount</th><th class="num">Amount left</th><th class="num">Sell %</th><th class="num">Buy %</th><th class="num">Enchant price</th><th class="num">Removal credit</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
 <tbody>
@@ -91,19 +109,45 @@
 </tbody>
 </table></div>
 </section>
-<section id="shopkeeper-lines" class="wm-section">
-<div class="wm-section-bar"><h2>Shopkeeper lines</h2><a class="btn btn-outline-primary" href="{% url 'shops:shop_lines' club.slug shop.pk %}">Edit lines</a></div>
+<section id="shopkeeper-lines" data-wm-phone-fold data-wm-phone-fold-group="shop-editor" class="wm-section">
+<div class="wm-section-bar"><h2>Shopkeeper lines<span class="wm-fold-summary">{{ shop.keeper_name|default:"Shopkeeper" }}</span></h2><a class="btn btn-outline-primary" href="{% url 'shops:shop_lines' club.slug shop.pk %}">Edit lines</a></div>
 </section>
 {% endif %}
-<section id="shop-details" class="wm-section">
-<div class="wm-section-bar"><h2>Shop details</h2></div>
-<form method="post" class="wm-form"{% if shop %} action="#shop-details"{% endif %}>
+<form method="post" class="wm-form">
 {% csrf_token %}
-{{ form }}
-{% include "components/save_bar_open.html" %}<button type="submit" class="btn btn-primary">Save</button><a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>{% include "components/save_bar_close.html" %}
-</form>
+<section id="shop-details" data-wm-phone-fold data-wm-phone-fold-group="shop-editor" class="wm-section">
+<div class="wm-section-bar"><h2>Details<span class="wm-fold-summary">{{ shop.name|default:"New shop" }}</span></h2></div>
+{{ form.non_field_errors }}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% include "forms/field.html" with field=form.name %}
+{% include "forms/field.html" with field=form.description %}
+{% include "forms/field.html" with field=form.keeper_name %}
+{% include "forms/field.html" with field=form.keeper_description %}
+{% include "forms/field.html" with field=form.sell_percent %}
+{% include "forms/field.html" with field=form.buy_percent %}
+{% include "forms/field.html" with field=form.buy_mode %}
+{% include "forms/field.html" with field=form.departments %}
+{% include "components/save_bar_open.html" %}
+<button type="submit" class="btn btn-primary" name="section" value="details">Save</button>
+<a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
+{% include "components/save_bar_close.html" %}
 </section>
+<section id="shop-look" data-wm-phone-fold data-wm-phone-fold-group="shop-editor" class="wm-section">
+<div class="wm-section-bar"><h2>Look<span class="wm-fold-summary">{{ shop.get_building_display|default:"Appearance" }}</span></h2></div>
+{% include "forms/field.html" with field=form.color %}
+{% include "forms/field.html" with field=form.silhouette %}
+{% include "forms/field.html" with field=form.building %}
+{% include "forms/field.html" with field=form.street_position %}
+{% include "forms/field.html" with field=form.symbol %}
+{% include "components/save_bar_open.html" %}
+<button type="submit" class="btn btn-primary" name="section" value="look">Save</button>
+<a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
+{% include "components/save_bar_close.html" %}
+</section>
+</form>
+</div>
 {% endblock %}
 {% block extra_scripts %}
 <script src="{% static 'js/shop_departments.js' %}"></script>
+<script src="{% static 'js/row_filter.js' %}"></script>
 {% endblock %}
