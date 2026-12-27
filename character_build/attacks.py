@@ -61,7 +61,7 @@ def _damage(dice, modifier, magic, damage_type):
     return f"{dice}{_signed((modifier or 0) + magic)} {damage_type}".strip()
 
 
-def _covered(item, keys):
+def covered(item, keys):
     """Return True when a weapon training key covers the weapon."""
     category = item.weapon_category
     props = set(weapons.property_keys(item))
@@ -79,7 +79,7 @@ def _row(item, scores, proficiency, edition, training, attack_effects):
     short, label = _ABILITY_NAMES[key]
     modifier = ability_modifier(scores[key])
     magic = _magic(item)
-    trained = training is None or _covered(item, training)
+    trained = training is None or covered(item, training)
     kind = "ranged" if item.weapon_category.endswith("_ranged") else "melee"
     extras = [
         (source.obj.name, effect["value"]) for source, effect, k in attack_effects if k == kind
@@ -107,7 +107,7 @@ def _row(item, scores, proficiency, edition, training, attack_effects):
     )
 
 
-def _training_keys(character, state):
+def weapon_training_keys(character, state):
     """Return every weapon training key of the build, or None.
 
     Training turns on only when the starting class has a weapon training effect.
@@ -140,6 +140,6 @@ def attack_rows(character, *, build=None):
     scores = numbers.ability_scores(character, build=state)
     proficiency = build_module.proficiency_bonus(state.total)
     edition = character.rules_edition or club_edition(character.club)
-    training = _training_keys(character, state)
+    training = weapon_training_keys(character, state)
     attack_effects = numbers.target_effects(state, "attack")
     return [_row(item, scores, proficiency, edition, training, attack_effects) for item in items]
