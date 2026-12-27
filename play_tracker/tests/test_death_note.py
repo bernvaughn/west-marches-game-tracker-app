@@ -36,7 +36,7 @@ def _act(login, player, club, copy, **data):
     return login(player).post(url, data, **JSON).json()
 
 
-@pytest.mark.story("U1771")
+@pytest.mark.story("U1772")
 def test_death_note_rows():
     assert actions.death_note(_state(5, 0, 3)) == ""
     assert actions.death_note(_state(0)) == ZERO
@@ -46,7 +46,7 @@ def test_death_note_rows():
     assert actions.death_note(_state(0, 3, 3)) == DIED
 
 
-@pytest.mark.story("U1771")
+@pytest.mark.story("U1772")
 def test_view_lines_follow_hp_and_marks(club, copy, login, player):
     data = _act(login, player, club, copy, op="damage", amount="9999")
     assert data["death_note"] == ZERO
@@ -64,7 +64,7 @@ def test_view_lines_follow_hp_and_marks(club, copy, login, player):
     assert data["death_note"] == ""
 
 
-@pytest.mark.story("U1771")
+@pytest.mark.story("U1772")
 def test_page_line_and_amount_help(club, copy, login, player):
     url = reverse("play_tracker:play_copy", args=[club.slug, copy.pk])
     _act(login, player, club, copy, op="heal", amount="5")
@@ -77,7 +77,7 @@ def test_page_line_and_amount_help(club, copy, login, player):
     assert ZERO in html
 
 
-@pytest.mark.story("U1771")
+@pytest.mark.story("U1772")
 def test_blank_damage_takes_one(club, copy, login, player):
     before = _act(login, player, club, copy, op="heal", amount="1")["state"]["hp"]
     after = _act(login, player, club, copy, op="damage")["state"]["hp"]
