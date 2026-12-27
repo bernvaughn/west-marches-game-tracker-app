@@ -33,8 +33,8 @@
     {% endif %}
   </fieldset>
 
-  <fieldset class="mb-4">
-    <legend class="h5">Grants</legend>
+  <details class="wm-feature-fold mb-2" id="feature-grants"{% if form.folds.grants.open %} open{% endif %}>
+    <summary class="wm-feature-fold-summary"><span class="h5 mb-0">{{ form.folds.grants.summary }}</span></summary>
     {% for field in form %}{% if field.name == "grants_skills" or field.name == "grants_saves" %}
     <fieldset class="mb-3">
       <legend class="form-label fs-6">{{ field.label }}</legend>
@@ -47,10 +47,10 @@
       {{ form.grants_tools }}
       {% if form.grants_tools.errors %}<div class="text-danger mt-1">{{ form.grants_tools.errors }}</div>{% endif %}
     </details>
-  </fieldset>
+  </details>
 
-  <fieldset class="mb-4" id="feature-choice">
-    <legend class="h5">Choice</legend>
+  <details class="wm-feature-fold mb-2" id="feature-choice"{% if form.folds.choice.open %} open{% endif %}>
+    <summary class="wm-feature-fold-summary"><span class="h5 mb-0">{{ form.folds.choice.summary }}</span></summary>
     {% for field in form %}{% if field.name == "choice_kind" or field.name == "choice_timing" or field.name == "choice_count" or field.name == "choice_count_kind" %}
     <div class="mb-3">
       <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
@@ -80,22 +80,22 @@
       <div id="id_choice_from_weapons_help" class="form-text">{{ form.choice_from_weapons.help_text }}</div>
       {% if form.choice_from_weapons.errors %}<div class="text-danger mt-1">{{ form.choice_from_weapons.errors }}</div>{% endif %}
     </fieldset>
-  </fieldset>
+  </details>
 
-  <fieldset class="mb-4">
-    <legend class="h5">Uses and recharge</legend>
-    {% for field in form %}{% if field.name == "state_name" or field.name == "uses_kind" or field.name == "uses_count" or field.name == "uses_ability" or field.name == "recharge" or field.name == "recharge_dice" or field.name == "restore_kind" or field.name == "restore_min_level" or field.name == "restore_resource" or field.name == "restore_amount" or field.name == "resource" %}
-    <div class="mb-3">
+  <details class="wm-feature-fold mb-2" id="feature-uses"{% if form.folds.uses.open %} open{% endif %}>
+    <summary class="wm-feature-fold-summary"><span class="h5 mb-0">{{ form.folds.uses.summary }}</span></summary>
+    {% for field, show_for in form.uses_fields %}
+    <div class="mb-3"{% if show_for %} data-show-for="{{ show_for }}"{% endif %}>
       <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
       {{ field }}
       {% if field.help_text %}<div id="id_{{ field.name }}_help" class="form-text">{{ field.help_text }}</div>{% endif %}
       {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
     </div>
-    {% endif %}{% endfor %}
-  </fieldset>
+    {% endfor %}
+  </details>
 
-  <fieldset class="mb-4">
-    <legend class="h5">Table by level</legend>
+  <details class="wm-feature-fold mb-2" id="feature-table"{% if form.folds.table.open %} open{% endif %}>
+    <summary class="wm-feature-fold-summary"><span class="h5 mb-0">{{ form.folds.table.summary }}</span></summary>
     {% for field in form %}{% if field.name == "level_table" %}
     <div class="mb-3">
       <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
@@ -105,15 +105,20 @@
       {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
     </div>
     {% endif %}{% endfor %}
-  </fieldset>
+    {% if form.show_slot_starter %}<button type="submit" name="fill_table" value="third_caster" formaction="{{ feature_form_url }}#id_level_table" class="btn btn-outline-secondary mb-2">Fill third-caster spell slots</button>{% endif %}
+  </details>
 
-  {% include "character_options/_effects_fields.html" with formset=form.effects_formset %}
+  <details class="wm-feature-fold mb-2" id="feature-effects"{% if form.folds.effects.open %} open{% endif %}>
+    <summary class="wm-feature-fold-summary"><span class="h5 mb-0">{{ form.folds.effects.summary }}</span></summary>
+    {% include "character_options/_effects_fields.html" with formset=form.effects_formset %}
+  </details>
 
-  <div class="wm-form-actions mt-3">
+  {% include "components/save_bar_open.html" %}
+  <div class="wm-form-actions">
     <button type="submit" class="btn btn-primary">Save</button>
-    {% if form.show_slot_starter %}<button type="submit" name="fill_table" value="third_caster" formaction="{{ feature_form_url }}#id_level_table" class="btn btn-outline-secondary">Fill third-caster spell slots</button>{% endif %}
     <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
   </div>
+  {% include "components/save_bar_close.html" %}
 </form>
 
 <section id="feature-options-section" class="mt-5" data-choice-for="option">
