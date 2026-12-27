@@ -18,6 +18,11 @@
     var state = data.state;
     var hp = document.querySelector('[data-pc-hp]');
     if (hp) { hp.textContent = state.hp + (data.max_hp === null || data.max_hp === undefined ? '' : ' of ' + data.max_hp); }
+    var note = document.querySelector('[data-pc-death-note]');
+    if (note && typeof data.death_note === 'string') {
+      note.textContent = data.death_note;
+      note.hidden = !data.death_note;
+    }
     var temp = document.querySelector('[data-pc-temp]');
     if (temp && document.activeElement !== temp) { temp.value = state.temp_hp; }
     document.querySelectorAll('form[data-pc-death]').forEach(function (form) {
