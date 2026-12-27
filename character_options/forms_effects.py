@@ -4,9 +4,11 @@ An admin sees the saved effects plus two blank rows. ``EffectFormSet.collect`` t
 posted rows into the stored list, keeps saved ids and puts each message on its own row.
 """
 
+import json
 import re
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.forms import formset_factory
 
 from character_options import effect_hints, rules
@@ -145,6 +147,25 @@ class BaseEffectFormSet(forms.BaseFormSet):
         self.notice = ""
         self._hint_args = None
 
+    @property
+    def field_rules_json(self):
+        return json.dumps(effect_rules.field_rules())
+
+    def _summary(self, form):
+        if self.is_bound or not form.initial.get("id") or _is_blank(form.initial):
+            return ""
+        # A hint action rebuilds an unbound form with posted strings.
+        try:
+            cleaned = {
+                name: field.clean(form.initial.get(name)) for name, field in form.fields.items()
+            }
+        except ValidationError:
+            return ""
+        effect = self._row(cleaned, cleaned["id"])
+        if "choose" in effect and effect["choose"]["count"] is None:
+            return ""
+        return effect_rules.describe(effect)
+
     def _row_values(self):
         """Return the values of each row that is not blank and not ticked Remove."""
         rows = []
@@ -164,11 +185,8 @@ class BaseEffectFormSet(forms.BaseFormSet):
     def _refresh_hints(self):
         description, source_kind, dismissed, can_dismiss = self._hint_args
         self.can_dismiss = can_dismiss
-        shown = [
-            {"target": row["target"] or "", "key": row["key"] or ""} for row in self._row_values()
-        ]
         self.hints = effect_hints.find_hints(
-            description, shown, source_kind=source_kind, dismissed=dismissed
+            description, self._row_values(), source_kind=source_kind, dismissed=dismissed
         )
 
     def hint(self, key):
@@ -206,6 +224,7 @@ class BaseEffectFormSet(forms.BaseFormSet):
     def add_fields(self, form, index):
         super().add_fields(form, index)
         form.fields["DELETE"].label = "Remove this effect"
+        form.effect_summary = self._summary(form)
 
     def _kept(self):
         return [
@@ -216,6 +235,17 @@ class BaseEffectFormSet(forms.BaseFormSet):
 
     @staticmethod
     def _row(data, effect_id):
+        target, key = data.get("target"), data.get("key")
+        if target in effect_rules.TARGETS:
+            visible = effect_rules.visible_fields(target, key, data.get("amount") or "fixed")
+            # Use the normal row defaults for omitted fields. A single amount is implied.
+            fields = set(visible)
+            if "choose" in visible:
+                fields.update(("choose_count", "choose_from", "same_max"))
+            data = {name: data.get(name) for name in fields}
+            if "amount" not in visible:
+                data["amount"] = effect_rules.amounts_for(target, key)[0]
+
         effect = {
             "id": effect_id,
             "target": data.get("target") or "",

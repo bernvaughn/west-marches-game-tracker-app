@@ -14,7 +14,7 @@ from .upcoming import upcoming_sessions
 
 def register():
     from accounts import navigation
-    from accounts.apps import is_member
+    from accounts.apps import is_member, is_member_or_site_admin
     from accounts.dashboard_providers import BaseDashboardProvider, register_provider
 
     reg = navigation.register
@@ -22,7 +22,7 @@ def register():
         "sessions",
         "Sessions",
         "play_sessions:calendar",
-        is_member,
+        is_member_or_site_admin,
         55,
         icon="calendar-date",
         shortcut_order=55,

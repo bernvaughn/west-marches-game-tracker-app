@@ -40,48 +40,11 @@
               {% if not row.is_active %}{% include "components/badge.html" with status="neutral" text="Archived" %}{% endif %}
               {% if row.class_role != "any" %}{% include "components/badge.html" with status="neutral" text=row.get_class_role_display %}{% endif %}
               {% preview_option_url club row source as preview_url %}
-              <div class="wm-text-sm"><a href="{{ preview_url }}" aria-label="Preview {{ row.name }}">Preview</a></div>
+              <div class="wm-text-sm d-none d-sm-block"><a href="{{ preview_url }}" aria-label="Preview {{ row.name }}">Preview</a></div>
             </td>
             <td class="wm-col-optional">{% for part in row.summary %}<div class="wm-text-sm">{{ part }}</div>{% empty %}—{% endfor %}</td>
             <td class="actions wm-row-actions-cell">
-              <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ row }}">
-                <a href="{{ edit_url }}" class="btn btn-sm btn-outline-secondary" data-wm-tooltip title="Edit {{ row }}" aria-label="Edit {{ row }}">
-                  {% include "components/icon.html" with name="pencil" %}
-                </a>
-                {% if row.is_active %}
-                <form method="post" action="{{ archive_url }}" class="d-inline-flex">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-outline-secondary" data-wm-tooltip title="Archive {{ row }}" aria-label="Archive {{ row }}">
-                    {% include "components/icon.html" with name="archive" %}
-                  </button>
-                </form>
-                {% else %}
-                <form method="post" action="{{ restore_url }}" class="d-inline-flex">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-outline-success" data-wm-tooltip title="Restore {{ row }}" aria-label="Restore {{ row }}">
-                    {% include "components/icon.html" with name="archive" %}
-                  </button>
-                </form>
-                {% endif %}
-                <a href="{{ delete_url }}" hx-get="{{ delete_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal
-                   class="btn btn-sm btn-outline-danger" data-wm-tooltip title="Delete {{ row }}" aria-label="Delete {{ row }}">
-                  {% include "components/icon.html" with name="trash" %}
-                </a>
-                <form method="post" action="{{ move_url }}" class="d-inline-flex">
-                  {% csrf_token %}
-                  <input type="hidden" name="direction" value="up">
-                  <button type="submit" class="btn btn-sm btn-outline-primary" title="Move up" aria-label="Move {{ row }} up"{% if forloop.first %} disabled{% endif %}>
-                    {% include "components/icon.html" with name="chevron-up" %}
-                  </button>
-                </form>
-                <form method="post" action="{{ move_url }}" class="d-inline-flex">
-                  {% csrf_token %}
-                  <input type="hidden" name="direction" value="down">
-                  <button type="submit" class="btn btn-sm btn-outline-primary" title="Move down" aria-label="Move {{ row }} down"{% if forloop.last %} disabled{% endif %}>
-                    {% include "components/icon.html" with name="chevron-down" %}
-                  </button>
-                </form>
-              </div>
+              {% include "character_options/_row_actions.html" with row=row edit_url=edit_url archive_url=archive_url restore_url=restore_url delete_url=delete_url move_url=move_url preview_url=preview_url is_first=forloop.first is_last=forloop.last %}
             </td>
           </tr>
           {% endfor %}

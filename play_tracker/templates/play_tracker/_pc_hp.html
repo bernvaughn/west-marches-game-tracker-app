@@ -4,13 +4,15 @@
 <section id="pc-hp" class="wm-sheet-box wm-sheet-full wm-pc-hp" aria-labelledby="pc-hp-title">
   <h3 id="pc-hp-title" class="wm-sheet-box-title">Hit points {% explain "hp" %}</h3>
   <p class="wm-pc-hp-value" data-pc-hp>{{ state.hp }}{% if tracker.max_hp is not None %} of {{ tracker.max_hp }}{% endif %}</p>
+  {% pc_death_note state as note %}<p class="wm-pc-death-note fw-semibold mb-2" data-pc-death-note{% if not note %} hidden{% endif %}>{{ note }}</p>
   <form method="post" action="{{ act_url }}" class="wm-pc-hp-form" data-pc-act data-pc-hp-form>
     {% csrf_token %}
     <label class="visually-hidden" for="pc-amount">Amount of HP to change</label>
     <button type="submit" name="op" value="damage" class="btn btn-outline-secondary wm-pc-hp-btn"{% if not can_track %} disabled{% endif %}><span aria-hidden="true">&minus;</span> Damage</button>
-    <input type="number" id="pc-amount" name="amount" class="form-control wm-pc-amount" inputmode="numeric" min="0" max="9999" placeholder="1"{% if not can_track %} disabled{% endif %}>
+    <input type="number" id="pc-amount" name="amount" class="form-control wm-pc-amount" inputmode="numeric" min="0" max="9999" placeholder="1" aria-describedby="pc-amount-help"{% if not can_track %} disabled{% endif %}>
     <button type="submit" name="op" value="heal" class="btn btn-outline-secondary wm-pc-hp-btn"{% if not can_track %} disabled{% endif %}><span aria-hidden="true">+</span> Heal</button>
   </form>
+  <p id="pc-amount-help" class="form-text mt-0 mb-2">Leave the amount blank to change HP by 1.</p>
   <form method="post" action="{{ act_url }}" class="wm-pc-temp-form" data-pc-act>
     {% csrf_token %}
     <label for="pc-temp" class="form-label mb-0">Temp HP</label>

@@ -35,6 +35,7 @@ _AC_FLAT = re.compile(rf"\b{_AC}\s+(?:is|equals)\s+(\d+)\b(?!\s*(?:\+|plus))", r
 _AC_BONUS = re.compile(rf"\+(\d+) bonus to (?:your )?{_AC}", re.IGNORECASE)
 _RESISTANCE = re.compile(r"resistance to ([a-z,\s]+?) damage", re.IGNORECASE)
 _SPEED = re.compile(r"(?:walking )?speed increases by (\d+) feet", re.IGNORECASE)
+_HALF_PROFICIENCY = re.compile(r"\bhalf your proficiency bonus\b", re.IGNORECASE)
 _INITIATIVE = re.compile(r"advantage on initiative", re.IGNORECASE)
 _MAX_HP = re.compile(r"Hit Point maximum increases by (\d+)", re.IGNORECASE)
 _PER_LEVEL = re.compile(r"whenever you gain a level|for each level", re.IGNORECASE)
@@ -114,6 +115,16 @@ def _ac_base_hint(sentence):
 
 def _sentence_hints(sentence):
     hints = []
+    found = _HALF_PROFICIENCY.search(sentence)
+    if found and "ability check" in sentence.lower() and "round up" not in sentence.lower():
+        hints.append(
+            Hint(
+                "half_proficiency",
+                "The text adds half your Proficiency Bonus to skills you are not proficient in.",
+                found.group(0),
+                _effect("skill", "half_proficiency", key=effect_rules.ALL_SKILLS),
+            )
+        )
     ac_base = _ac_base_hint(sentence)
     if ac_base:
         hints.append(ac_base)
@@ -189,6 +200,8 @@ def _covered(hint, effects):
     keyed = bool(hint.effect["key"])
     for effect in effects or []:
         if not isinstance(effect, dict) or effect.get("target") != target:
+            continue
+        if hint.key == "half_proficiency" and effect.get("amount") != hint.effect["amount"]:
             continue
         if not keyed or effect.get("key") == hint.effect["key"]:
             return True

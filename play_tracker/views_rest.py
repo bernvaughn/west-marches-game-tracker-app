@@ -2,13 +2,14 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_member_required
 
-from . import access, rests, services
+from . import access, rests, services, views_track
 from . import state as state_mod
 from .models import PlayCopyChange as K
 from .tracker import Tracker
@@ -61,5 +62,8 @@ def rest(request, club_slug, copy_pk):
         )
     except services.ReadOnlyCopy:
         raise PermissionDenied from None
+    if request.headers.get("Accept", "").startswith("application/json"):
+        return JsonResponse(views_track.payload(copy, views_track._announce(copy, text)))
     messages.success(request, text)
-    return redirect("play_tracker:play_copy", club_slug=club_slug, copy_pk=copy.pk)
+    url = reverse("play_tracker:play_copy", args=[club_slug, copy.pk])
+    return redirect(f"{url}#pc-hp")

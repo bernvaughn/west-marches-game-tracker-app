@@ -38,7 +38,9 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Armor and shield training on 2014 SRD class Proficiencies, Life Domain and multiclass traits | 2026-12-26 (U1661) | `seed_srd_features --all --apply` | `srd_armor_training_2014` |
 | Eldritch Invocation picks by level on the SRD Warlock (both editions); a warlock above level 1 gets open invocation picks | 2026-12-24 (U1105) | `seed_srd_features --all --apply` | `srd_invocation_counts` |
 | Tool proficiency on the SRD Acolyte, Criminal, Sage and Soldier backgrounds. A Soldier character gets one open tool pick (a gaming set) | 2026-12-24 (U1089) | `seed_srd_features --all --apply` | `srd_background_tools` |
+| Jack of All Trades on the SRD Bard in both editions | 2026-12-27 (U1765) | `seed_srd_features --all --apply` | `srd_jack_of_all_trades` |
 | Resistance, speed and skill effects on SRD rows whose text states them: Tiefling and Dwarf resistance, Barbarian Fast Movement, Monk Unarmored Movement, Ranger Roving and the Skilled feat | 2026-12-26 (U1664) | `seed_srd_features --all --apply` | `srd_permanent_rules` |
+| Both editions give Dragonborn damage resistance from Draconic Ancestry. The command keeps and reports options the club edited. | 2026-12-27 (U1664) | `seed_srd_features --all --apply` | `srd_draconic_resistance` |
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |
 | Advantage on initiative for SRD Feral Instinct (2014, 2024) and Remarkable Athlete (2024) | 2026-12-18 (U715) | `seed_srd_features --all --apply` | `srd_initiative_advantage` |

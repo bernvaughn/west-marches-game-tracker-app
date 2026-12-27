@@ -4,6 +4,9 @@ from typing import Any
 
 from django.db.models import Prefetch
 
+from character_build import build
+from character_build.training import Training
+from items.models import Item
 from ledger.coins import format_coins
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import coin_balance, item_quantities
@@ -34,7 +37,7 @@ def get_character(
     limit: int = 20,
     offset: int = 0,
 ) -> dict[str, Any]:
-    """Get a character's sheet facts, coin balance, items held, and paged history.
+    """Get a character's sheet, armor and weapon training, items, coin balance and history.
 
     `character_id` must belong to this club. Unknown or other-club id gives the
     same "No character" error.
@@ -50,15 +53,22 @@ def get_character(
       class, "Fighter 3 / Wizard 2" for several, and "" when there is no class.
     - `coins` (int copper), `coins_formatted` (formatted via format_coins).
     - `items` = list of `{item_id, item_name, quantity}` for items with quantity > 0,
-      sorted by item name then id.
+      sorted by item name then id. Armor, shields and weapons add `trained` (true, false
+      or null if unknown). Weapon training can be known even when the club lacks armor
+      data and `training_known` is false.
     - `history` = paged history entries, newest first. Each entry has:
       `entry_id`, `date` (ISO), `kind`, `note` (blank if entry has a source_message),
       `via_agent` (bool), `reverses_entry_id` (int or null),
       `lines` = list of `{item_id, item_name, quantity, coins, coins_formatted}`.
     - `history_total`, `has_more`, `offset`, `limit` for paging.
     - `build` = `{total_level, level_is_blank, proficiency_bonus, class_levels, saves,
-      skills, tools, features, pending_choices, sheet_numbers, ac_method, worn,
+      skills, tools, resistances, armor_training, weapon_training, training_known,
+      features, pending_choices, sheet_numbers, ac_method, worn,
       pending_parts, abilities, hit_points, spellcasting}`, from the character build core.
+      `resistances` lists damage resistances. `armor_training` includes shields and
+      `weapon_training` lists weapon grants. All three list `{key, label, sources}`.
+      `training_known` is false if the sheet lacks starting class weapon training or
+      club armor data. In that case, empty lists can mean unknown training.
       `sheet_numbers` holds
       each worked number (total, advantage, base (label, amount, detail), lines,
       adjustment). `ac_method` is "hand" or "worked". `abilities` has `method`
@@ -96,27 +106,16 @@ def get_character(
 
     # Item quantities (non-zero only)
     quantities = item_quantities(character)
-    # Fetch all item names in one query to avoid N+1
-    item_ids = [iid for iid, qty in quantities.items() if qty > 0]
-    item_names = {}
-    if item_ids:
-        from items.models import Item as ItemModel
-
-        for item in ItemModel.objects.filter(pk__in=item_ids).only("pk", "name"):
-            item_names[item.pk] = item.name
-    # Sort by name then id
+    training = Training(character, build.load_build(character))
+    item_ids = [pk for pk, qty in quantities.items() if qty > 0]
+    held = Item.objects.filter(pk__in=item_ids).select_related("base_item")
+    trained = training.for_items(held)
     items = []
-    for item_id, qty in sorted(quantities.items(), key=lambda x: (item_names.get(x[0], ""), x[0])):
-        if qty > 0:
-            name = item_names.get(item_id)
-            if name:
-                items.append(
-                    {
-                        "item_id": item_id,
-                        "item_name": name,
-                        "quantity": qty,
-                    }
-                )
+    for item in sorted(held, key=lambda item: (item.name, item.pk)):
+        row = {"item_id": item.pk, "item_name": item.name, "quantity": quantities[item.pk]}
+        if item.pk in trained:
+            row["trained"] = trained[item.pk]
+        items.append(row)
 
     # Ledger history with paging (newest first)
     # Prefetch lines with items to avoid N+1
@@ -188,5 +187,5 @@ def get_character(
         "has_more": history_meta["has_more"],
         "offset": history_meta["offset"],
         "limit": history_meta["limit"],
-        "build": build_block(character),
+        "build": build_block(character, training=training),
     }

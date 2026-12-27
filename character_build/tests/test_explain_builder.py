@@ -130,6 +130,8 @@ CHECK = """() => {
   const bad = [];
   for (const b of document.querySelectorAll('[data-wm-explain]')) {
     if (!vis(b)) continue;
+    // The fixed bottom bar covers the page end only until a person scrolls.
+    b.scrollIntoView({block: 'center', behavior: 'instant'});
     const r = b.getBoundingClientRect();
     if (r.width >= 44 && r.height >= 44) continue;
     for (const o of others) {

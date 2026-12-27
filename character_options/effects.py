@@ -34,6 +34,7 @@ AMOUNTS = [
     ("ability_mod", "Ability modifier"),
     ("proficient", "Proficiency"),
     ("expertise", "Expertise"),
+    ("half_proficiency", "Half the Proficiency Bonus on skills you lack"),
     ("proficient_or_expertise", "Proficiency, or Expertise if already proficient"),
     ("advantage", "Advantage on the roll"),
     ("flat_base", "Flat base AC (no Dexterity)"),
@@ -223,6 +224,119 @@ register_target(
 _TEMP_HP_AMOUNTS = frozenset({"fixed", "proficiency_times"})
 _AC_BASE_AMOUNTS = frozenset({"fixed", "ability_mod", "flat_base", "base_ability"})
 _AC_BASE_CONDITIONS = frozenset({"no_armor", "no_armor_no_shield", "light_or_no_armor_no_shield"})
+
+
+# These lists describe each option independently. The validator still checks pairs,
+# source kinds and feature states.
+_BONUS_AMOUNTS = ("fixed", "per_level", "per_class_level", "proficiency", "ability_mod")
+TARGET_AMOUNTS = {
+    **dict.fromkeys(
+        (
+            "ability",
+            "ac",
+            "max_hp",
+            "passive_perception",
+            "spell_attack",
+            "spell_dc",
+            "cantrips_known",
+            "spells_prepared",
+            "spell_slots",
+            "pact_slots",
+        ),
+        _BONUS_AMOUNTS,
+    ),
+    "initiative": (*_BONUS_AMOUNTS, "advantage"),
+    "skill": (*_BONUS_AMOUNTS, "proficient", "expertise", "proficient_or_expertise"),
+    "save": (*_BONUS_AMOUNTS, "proficient", "advantage"),
+    "ac_base": ("fixed", "ability_mod", "flat_base", "base_ability"),
+    "spellcasting": tuple(key for key, _ in CASTER_AMOUNTS),
+    "resistance": ("resistance",),
+    "temp_hp": ("fixed", "proficiency_times"),
+    "speed": ("fixed", "level_table"),
+    "attack": ("fixed",),
+    "weapon_training": ("proficient",),
+    "armor_training": ("proficient",),
+}
+_ALL_CONDITIONS = tuple(key for key, _ in CONDITIONS)
+_PASSIVE_CONDITIONS = tuple(key for key in _ALL_CONDITIONS if key != "while_on")
+_ALWAYS = ("always",)
+TARGET_CONDITIONS = {
+    **dict.fromkeys(_WHILE_ON_TARGETS, _ALL_CONDITIONS),
+    **dict.fromkeys(
+        ("cantrips_known", "spells_prepared", "spell_slots", "pact_slots", "speed"),
+        _PASSIVE_CONDITIONS,
+    ),
+    **dict.fromkeys(
+        ("spellcasting", "resistance", "temp_hp", "attack", "weapon_training", "armor_training"),
+        _ALWAYS,
+    ),
+    "ac_base": tuple(key for key in _ALL_CONDITIONS if key in _AC_BASE_CONDITIONS),
+}
+_FIELD_OVERRIDES = {("skill", ALL_SKILLS): (("proficient", "half_proficiency"), _ALWAYS)}
+_VALUE_FIELDS = VALUE_AMOUNTS | {"flat_base", "base_ability", "proficiency_times"}
+_ABILITY_FIELDS = ("ability_mod", "base_ability")
+_WITH_SAVE = {"target": "ability", "amount": "fixed"}
+
+
+def amounts_for(target_key, key):
+    override = _FIELD_OVERRIDES.get((target_key, key))
+    return override[0] if override else TARGET_AMOUNTS.get(target_key, ())
+
+
+def conditions_for(target_key, key):
+    override = _FIELD_OVERRIDES.get((target_key, key))
+    return override[1] if override else TARGET_CONDITIONS.get(target_key, ())
+
+
+def visible_fields(target_key, key, amount):
+    """Return the fields used by this row, including any implied amount."""
+    target = TARGETS.get(target_key)
+    fields = {"target"}
+    if target is None:
+        return frozenset(fields)
+    if target.keys:
+        fields.add("key")
+        if key == CHOICE:
+            fields.add("choose")
+    amounts = amounts_for(target_key, key)
+    if len(amounts) == 1:
+        amount = amounts[0]
+    else:
+        fields.add("amount")
+    if amount in _VALUE_FIELDS:
+        fields.add("value")
+    if amount in _ABILITY_FIELDS:
+        fields.add("ability")
+    if target.cap:
+        fields.add("cap")
+    if conditions_for(target_key, key) != _ALWAYS:
+        fields.add("condition")
+    if target_key == _WITH_SAVE["target"] and key == CHOICE and amount == _WITH_SAVE["amount"]:
+        fields.add("with_save")
+    return frozenset(fields)
+
+
+def field_rules():
+    """Return the same rules as JSON-safe values for the editor."""
+    return {
+        "choice": CHOICE,
+        "targets": {
+            key: {
+                "keys": bool(target.keys),
+                "cap": target.cap,
+                "amounts": list(TARGET_AMOUNTS[key]),
+                "conditions": list(TARGET_CONDITIONS[key]),
+            }
+            for key, target in TARGETS.items()
+        },
+        "overrides": {
+            f"{target}|{key}": {"amounts": list(amounts), "conditions": list(conditions)}
+            for (target, key), (amounts, conditions) in _FIELD_OVERRIDES.items()
+        },
+        "value_amounts": sorted(_VALUE_FIELDS),
+        "ability_amounts": list(_ABILITY_FIELDS),
+        "with_save": _WITH_SAVE.copy(),
+    }
 
 
 def _is_int(value):
@@ -444,8 +558,8 @@ def _key_errors(effect, target, key, choice_kind):
     if "choose" in effect:
         errors.append("Choose is only for a player choice.")
     if key == ALL_SKILLS and target.key == "skill":
-        if effect.get("amount") != "proficient":
-            errors.append("All skills takes the amount proficient.")
+        if effect.get("amount") not in ("proficient", "half_proficiency"):
+            errors.append("All skills takes the amount proficient or half_proficiency.")
         if effect.get("condition", "always") != "always":
             errors.append("All skills always applies.")
         return errors
@@ -546,6 +660,10 @@ def _amount_errors(effect, amount, target, condition="always"):
                 "Proficiency is only for a skill, a saving throw, weapon training or "
                 "armor training."
             )
+        if amount == "half_proficiency" and (
+            target_key != "skill" or effect.get("key") != ALL_SKILLS
+        ):
+            errors.append("Half proficiency is only for the skill key all.")
         if amount == "expertise" and target_key != "skill":
             errors.append("Expertise is only for a skill.")
         if amount == "proficient_or_expertise" and target_key != "skill":
@@ -612,6 +730,8 @@ def _describe_plain(effect, target, amount, value):
     if target.key == "attack":
         return f"{format_modifier(value)} to {subject}"
     if target.key == "skill" and effect.get("key") == ALL_SKILLS:
+        if amount == "half_proficiency":
+            return "Half your Proficiency Bonus on skills you are not proficient in"
         return "Proficiency in all skills"
     if amount == "proficient":
         return f"Proficiency in {subject}"
