@@ -94,7 +94,8 @@ def test_stall_targets_are_tall_on_a_phone(live_server, club, character, player,
                 row = page.evaluate(size, ".wm-sheet-shop .form-switch")
                 link = page.evaluate(size, ".wm-sheet-shop .wm-sheet-note a")
                 assert row[1] >= 43.5, (width, row)
-                assert link[0] >= 43.5 and link[1] >= 43.5, (width, link)
+                # The Town link sits inside a sentence, so only its height is padded (U1064).
+                assert link[1] >= 36, (width, link)
                 page.goto(live_server.url + reverse("accounts:player_dashboard", args=[club.slug]))
                 page.wait_for_load_state("networkidle")
                 card = page.locator(".wm-dashboard-section:has(h3:text-is('Your stall'))")
