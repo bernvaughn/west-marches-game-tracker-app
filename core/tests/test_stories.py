@@ -3,21 +3,18 @@
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from collections import Counter
 from pathlib import Path
 
 import pytest
 
-from core import stories as stories_module
 from core.stories import (
     INDEX_NAME,
     REPO_ROOT,
-    STORIES_DIR,
     STORY_LINE,
     load_stories,
-    main,
-    next_free_ids,
-    next_round,
     render_index,
 )
 
@@ -70,26 +67,26 @@ def _write(directory: Path, name: str, text: str) -> None:
     (directory / name).write_text(text, encoding="utf-8")
 
 
-def test_index_is_current():
-    committed = (STORIES_DIR / INDEX_NAME).read_text(encoding="utf-8")
-    assert render_index() == committed, "run uv run python -m core.stories"
-
-
 def test_no_new_double_ids():
     counts = Counter(story.id for story in load_stories())
     doubled = {story_id for story_id, count in counts.items() if count > 1}
-    assert doubled - KNOWN_DOUBLE_IDS == set(), "take the next free id from INDEX.md"
+    assert doubled - KNOWN_DOUBLE_IDS == set(), "take the id from the PR number: U<PR>, or U<PR>01"
     assert KNOWN_DOUBLE_IDS - doubled == set(), "remove ids that are no longer doubled"
 
 
-def test_test_story_ids_are_indexed():
-    indexed = {story.id for story in load_stories()}
+def _unknown_ids(values, indexed):
     unknown = set()
-    for value in _test_story_ids():
+    for value in values:
         ends = value.split("-") if re.fullmatch(r"[A-Z]\d+-[A-Z]?\d+", value) else [value]
         ends = [e if e[0].isalpha() else value[0] + e for e in ends]
         if not all(end in indexed for end in ends):
             unknown.add(value)
+    return unknown
+
+
+def test_test_story_ids_are_indexed():
+    indexed = {story.id for story in load_stories()}
+    unknown = _unknown_ids(_test_story_ids(), indexed)
     assert unknown - KNOWN_UNINDEXED_TEST_IDS == set(), "add the story to docs/stories/"
     assert KNOWN_UNINDEXED_TEST_IDS & indexed == set(), "remove ids that are now indexed"
 
@@ -122,11 +119,50 @@ def test_missing_directory_is_empty(tmp_path):
     assert load_stories(tmp_path / "nope") == []
 
 
-def test_next_ids_and_round(tmp_path):
-    _write(tmp_path, "a.md", "## Round 4: a\n\n**U9 A.** x\n**A2 B.** y\n")
-    _write(tmp_path, "b.md", "## Round 7: b\n\n**U3 C.** z\n")
-    assert next_free_ids(load_stories(tmp_path)) == {"A": "A3", "U": "U10"}
-    assert next_round(tmp_path) == 8
+def test_pr_number_ids_are_found_and_match_markers(tmp_path):
+    _write(
+        tmp_path,
+        "round-pr2330-x.md",
+        "## PR 2330: x (2026-12-27)\n\n**U233001 One.** a\n**U233002 Two.** b\n",
+    )
+    ids = {story.id for story in load_stories(tmp_path)}
+    assert ids == {"U233001", "U233002"}
+    assert _unknown_ids({"U233001", "U233001-U233002", "U233003"}, ids) == {"U233003"}
+
+
+def test_local_index_is_not_a_story_file(tmp_path):
+    _write(tmp_path, "a.md", "**U1 One.** x\n**U2 Two.** y\n")
+    before = load_stories(tmp_path)
+    _write(tmp_path, INDEX_NAME, render_index(tmp_path))
+    assert load_stories(tmp_path) == before
+
+
+def _index_is_tracked(root: Path) -> bool:
+    result = subprocess.run(
+        ["git", "ls-files", f"docs/stories/{INDEX_NAME}"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return bool(result.stdout.strip())
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is missing")
+def test_index_is_not_tracked():
+    if not (REPO_ROOT / ".git").exists():
+        pytest.skip("not a git checkout")
+    assert not _index_is_tracked(REPO_ROOT), "git rm docs/stories/INDEX.md; it is not tracked"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is missing")
+def test_tracked_index_guard_fails_when_added(tmp_path):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "docs" / "stories").mkdir(parents=True)
+    assert not _index_is_tracked(tmp_path)
+    _write(tmp_path / "docs" / "stories", INDEX_NAME, "x\n")
+    subprocess.run(["git", "add", f"docs/stories/{INDEX_NAME}"], cwd=tmp_path, check=True)
+    assert _index_is_tracked(tmp_path)
 
 
 def test_double_id_gives_two_rows(tmp_path):
@@ -136,13 +172,3 @@ def test_double_id_gives_two_rows(tmp_path):
     assert index.count("| U1 |") == 2
     assert "One \\| pipe" in index
     assert index.endswith("\n")
-
-
-def test_check_exits_one_on_stale_index(tmp_path, monkeypatch):
-    _write(tmp_path, "a.md", "**U1 One.** x\n")
-    _write(tmp_path, INDEX_NAME, "old\n")
-    monkeypatch.setattr(stories_module, "STORIES_DIR", tmp_path)
-    monkeypatch.setattr(stories_module, "render_index", lambda: render_index(tmp_path))
-    assert main(["--check"]) == 1
-    assert main([]) == 0
-    assert main(["--check"]) == 0
