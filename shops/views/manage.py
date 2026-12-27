@@ -3,6 +3,7 @@ from django.db import transaction
 from django.db.models import Count
 from django.db.models.functions import Lower
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -35,8 +36,8 @@ from shops.views.manage_enchantments import line_rows
 PLACE_KINDS = ("shop", "quest", "downtime", "goal", "cartographer", "graveyard")
 
 
-def _back(club_slug, shop):
-    return redirect("shops:manage_edit", club_slug=club_slug, shop_id=shop.pk)
+def _back(club_slug, shop, section="stock"):
+    return redirect(reverse("shops:manage_edit", args=[club_slug, shop.pk], fragment=section))
 
 
 def _list_context(request, street_form):
@@ -252,7 +253,8 @@ SHOP_SECTION_TABS = [
         ("Buy list", "buy-list"),
         ("Enchantments", "enchantments"),
         ("Shopkeeper lines", "shopkeeper-lines"),
-        ("Shop details", "shop-details"),
+        ("Details", "shop-details"),
+        ("Look", "shop-look"),
     ]
 ]
 
@@ -268,7 +270,8 @@ def shop_edit(request, club_slug, shop_id):
             form.save()
             form.save_departments(shop)
         messages.success(request, "Shop saved.")
-        return _back(club_slug, shop)
+        section = "shop-look" if request.POST.get("section") == "look" else "shop-details"
+        return _back(club_slug, shop, section)
     stocks = list(
         shop.stock.select_related("item__base_item", "item__enchantment").order_by(
             "item__name", "bundle_units"

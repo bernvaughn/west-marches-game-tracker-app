@@ -277,13 +277,20 @@ def test_new_shop_page_has_back_link(admin_client, club):
 @pytest.mark.story("U650")
 def test_edit_page_has_tabs_and_stock_first(admin_client, club, shop):
     html = admin_client.get(u("manage_edit", club, shop.pk)).content.decode()
-    hrefs = ["#stock", "#buy-list", "#enchantments", "#shopkeeper-lines", "#shop-details"]
+    hrefs = [
+        "#stock",
+        "#buy-list",
+        "#enchantments",
+        "#shopkeeper-lines",
+        "#shop-details",
+        "#shop-look",
+    ]
     positions = [html.index(f'href="{h}"') for h in hrefs]
     assert positions == sorted(positions)
     for anchor in hrefs:
         assert f'id="{anchor[1:]}"' in html
     form_at = html.index('<form method="post" class="wm-form"')
-    assert html.index('id="stock"') < html.index('id="shop-details"') < form_at
+    assert html.index('id="stock"') < form_at < html.index('id="shop-details"')
     save_bar = html.index("wm-save-bar")
     assert form_at < save_bar
     assert "Save</button>" in html[save_bar:]
