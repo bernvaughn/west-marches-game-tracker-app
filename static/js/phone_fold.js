@@ -72,10 +72,20 @@
     );
   }
 
-  function openFold(fold) {
-    fold.setAttribute("data-wm-phone-open", "");
+  function setOpen(fold, open) {
+    fold.toggleAttribute("data-wm-phone-open", open);
     const toggle = fold.querySelector("[data-wm-phone-fold-toggle]");
-    if (toggle) toggle.setAttribute("aria-expanded", "true");
+    if (toggle) toggle.setAttribute("aria-expanded", String(open));
+  }
+
+  function selectFold(fold) {
+    const group = fold.dataset.wmPhoneFoldGroup;
+    if (group) {
+      for (const other of document.querySelectorAll("[data-wm-phone-fold-group]")) {
+        if (other !== fold && other.dataset.wmPhoneFoldGroup === group) setOpen(other, false);
+      }
+    }
+    setOpen(fold, true);
   }
 
   function makeReady(fold) {
@@ -113,13 +123,26 @@
     } else if (!ready) {
       makeReady(fold);
     } else if (fold.querySelector(ERRORS)) {
-      openFold(fold);
+      setOpen(fold, true);
     }
   }
 
   function sync() {
     for (const box of document.querySelectorAll("[data-wm-phone-limit]")) syncLimit(box);
-    for (const fold of document.querySelectorAll("[data-wm-phone-fold]")) syncFold(fold);
+    const groups = new Map();
+    for (const fold of document.querySelectorAll("[data-wm-phone-fold]")) {
+      syncFold(fold);
+      const group = fold.dataset.wmPhoneFoldGroup;
+      if (!phone.matches || !group) continue;
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(fold);
+    }
+    for (const folds of groups.values()) {
+      const selected = folds.find((fold) => fold.querySelector(ERRORS)) ||
+        folds.find((fold) => holds(fold, hashTarget())) ||
+        folds.find((fold) => fold.hasAttribute("data-wm-phone-open")) || folds[0];
+      selectFold(selected);
+    }
   }
 
   document.addEventListener("click", (event) => {
@@ -139,9 +162,12 @@
     const toggle = event.target.closest("[data-wm-phone-fold-toggle]");
     if (toggle) {
       const fold = toggle.closest("[data-wm-phone-fold]");
-      const open = !fold.hasAttribute("data-wm-phone-open");
-      fold.toggleAttribute("data-wm-phone-open", open);
-      toggle.setAttribute("aria-expanded", String(open));
+      if (fold.dataset.wmPhoneFoldGroup) {
+        selectFold(fold);
+        toggle.scrollIntoView({ block: "nearest" });
+      } else {
+        setOpen(fold, !fold.hasAttribute("data-wm-phone-open"));
+      }
     }
   });
 
@@ -149,7 +175,7 @@
     "invalid",
     (event) => {
       const fold = event.target.closest("[data-wm-phone-fold]");
-      if (fold && fold.hasAttribute("data-wm-phone-ready")) openFold(fold);
+      if (fold && fold.hasAttribute("data-wm-phone-ready")) setOpen(fold, true);
     },
     true,
   );
@@ -158,7 +184,7 @@
     const target = hashTarget();
     if (!target) return;
     const fold = target.closest("[data-wm-phone-fold]");
-    if (fold && phone.matches) openFold(fold);
+    if (fold && phone.matches) selectFold(fold);
     target.scrollIntoView();
   });
   document.addEventListener("htmx:afterSettle", () => sync());
