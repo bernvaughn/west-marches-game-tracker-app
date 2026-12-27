@@ -11,7 +11,7 @@ from character_options.models import Feat
 from character_options.rules import ABILITY_KEYS
 from character_options.tests.test_effects_admin import feat_data, feat_url, rows
 
-pytestmark = pytest.mark.story("U1766")
+pytestmark = pytest.mark.story("U1767")
 
 TRAINING = {"target": "armor_training", "key": "light"}
 

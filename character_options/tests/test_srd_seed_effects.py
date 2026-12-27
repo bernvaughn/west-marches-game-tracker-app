@@ -125,7 +125,7 @@ def test_fill_option_under_an_srd_feature(club, monk, monkeypatch):
     )
     _use(monkeypatch, _module([style]))
     row = _row(monk, club, name="Style", choice_kind="option", choice_count=1)
-    option = FeatureOption.objects.create(feature=row, name="TANK")
+    option = FeatureOption.objects.create(feature=row, name="TANK", description="x")
     own = FeatureOption.objects.create(feature=row, name="Tank2", effects=HP)
     report = seed_srd_features(club)
     option.refresh_from_db()
