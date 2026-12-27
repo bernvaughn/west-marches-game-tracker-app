@@ -1,6 +1,7 @@
 """Tests for enchantment pages (list, create, and edit)."""
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from items.enchanting import get_or_create_generated_item
@@ -101,6 +102,49 @@ def test_enchantment_create_page(client, db, club, club_admin, login):
     assert "New enchantment" in response.context["page_title"]
     # Form should be present
     assert "name_pattern" in response.context["form"].fields
+
+
+@pytest.mark.story("U1770")
+def test_enchantment_editor_groups_fields_and_explains_price(club_admin_client, club):
+    tag = ItemTag.objects.create(club=club, name="weapon")
+    enc = _make_enchantment(club, name_pattern="{base} of Light", require_all=[tag])
+    for url in (
+        reverse("items:enchantment_create", args=[club.slug]),
+        reverse("items:enchantment_edit", args=[club.slug, enc.pk]),
+    ):
+        soup = BeautifulSoup(club_admin_client.get(url).content, "html.parser")
+        form = soup.select_one("form.wm-form")
+        assert form.find("label", string="Flat price")
+        assert "Flat price (cp)" not in form.get_text()
+        assert (
+            "1 pp = 10 gp, 1 gp = 10 sp, and 1 sp = 10 cp"
+            in form.select_one("#id_flat_helptext").get_text()
+        )
+        folds = form.select("[data-wm-phone-fold]")
+        assert len(folds) == 4
+        for fold in folds:
+            assert not fold.find(recursive=False).select("button, a")
+        for name in ("name_pattern", "flat_gp", "rarity", "description", "sample_base"):
+            field = form.find(attrs={"name": name})
+            assert field.find_parent(attrs={"data-wm-phone-fold": True}) is None
+        for name in ("tags_added", "tags_removed", "require_all", "require_any", "require_none"):
+            checkbox = form.select_one(f"fieldset div.wm-check-list--chips input[name={name}]")
+            assert checkbox["type"] == "checkbox"
+            assert "form-control" not in checkbox.get("class", [])
+            assert checkbox.parent.get_text(strip=True) == "weapon"
+
+
+@pytest.mark.story("U1770")
+def test_missing_choice_label_marks_choices_section(club_admin_client, club):
+    response = club_admin_client.post(
+        reverse("items:enchantment_create", args=[club.slug]),
+        {"name_pattern": "{base} of Fire", "choices": "Fire"},
+    )
+    soup = BeautifulSoup(response.content, "html.parser")
+    errors = soup.select("[data-wm-phone-fold]:has(.errorlist)")
+    assert len(errors) == 1
+    assert errors[0].h2.get_text(strip=True) == "Choices"
+    assert "A choice label is required" in errors[0].get_text()
 
 
 @pytest.mark.story("U215")

@@ -1,9 +1,11 @@
 (function () {
   var LIMIT = 12;
+  var tagFields = ["tags", "tags_added", "tags_removed", "require_all", "require_any", "require_none"];
   function init(root) {
     (root || document).querySelectorAll("div.wm-check-list--chips").forEach(function (list) {
       if (list.hasAttribute("data-tag-filter-ready")) return;
-      if (!list.querySelector('input[type="checkbox"][name="tags"]')) return;
+      var checkbox = list.querySelector('input[type="checkbox"]');
+      if (!checkbox || !tagFields.includes(checkbox.name)) return;
       list.setAttribute("data-tag-filter-ready", "");
       var options = Array.prototype.slice.call(list.children);
       if (options.length <= LIMIT) return;
@@ -11,7 +13,9 @@
       box.type = "search";
       box.className = "form-control mb-2";
       box.placeholder = "Filter tags";
-      box.setAttribute("aria-label", "Filter tags");
+      var legend = checkbox.name !== "tags" && list.parentElement.querySelector(":scope > legend");
+      var label = legend ? "Filter tags: " + legend.textContent.trim() : "Filter tags";
+      box.setAttribute("aria-label", label);
       box.autocomplete = "off";
       if (list.id) box.setAttribute("aria-controls", list.id);
       var empty = document.createElement("p");
