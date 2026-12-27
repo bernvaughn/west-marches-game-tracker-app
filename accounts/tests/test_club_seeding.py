@@ -874,6 +874,64 @@ def test_seed_srd_feature_spells_leaves_edited_circle_feature(club):
     assert sum("No matching option" in line for line in report.lines) == 4
 
 
+def _short_land_names(feature):
+    return list(feature.options.order_by("sort_order").values_list("name", flat=True))
+
+
+@pytest.mark.story("U1553")
+def test_catch_up_keeps_short_land_names_with_grants(club):
+    seed_new_club(club)
+    feature = _circle_feature(club)
+    for option, short in zip(
+        feature.options.order_by("sort_order"),
+        ["Arid", "Polar", "Temperate", "Tropical"],
+        strict=False,
+    ):
+        option.name = short
+        option.save(update_fields=["name"])
+    report = seed_srd_feature_spells(club)
+    assert "No matching option" not in report.lines
+    assert report.added == 0
+    assert report.kept_slots >= 4
+    assert FeatureSpell.objects.filter(feature=feature).count() == 24
+    assert _short_land_names(feature) == ["Arid", "Polar", "Temperate", "Tropical"]
+
+
+@pytest.mark.story("U1553")
+def test_catch_up_fills_empty_short_land_options(club):
+    seed_new_club(club)
+    feature = _circle_feature(club)
+    for option, short in zip(
+        feature.options.order_by("sort_order"),
+        ["Arid", "Polar", "Temperate", "Tropical"],
+        strict=False,
+    ):
+        option.name = short
+        option.save(update_fields=["name"])
+    FeatureSpell.objects.filter(feature=feature).delete()
+    report = seed_srd_feature_spells(club)
+    assert report.added == 24
+    assert "No matching option" not in report.lines
+    for option in feature.options.all():
+        assert FeatureSpell.objects.filter(feature=feature, option=option).count() == 6
+    assert _short_land_names(feature) == ["Arid", "Polar", "Temperate", "Tropical"]
+
+
+@pytest.mark.story("U1553")
+def test_catch_up_reports_a_missing_land_option(club):
+    seed_new_club(club)
+    feature = _circle_feature(club)
+    desert = feature.options.get(name="Arid Land")
+    desert.name = "Desert"
+    desert.save(update_fields=["name"])
+    report = seed_srd_feature_spells(club)
+    assert report.lines == [
+        "No matching option: Circle of the Land Circle of the Land Spells (Arid Land)"
+    ]
+    assert feature.options.get(name="Desert") is not None
+    assert _short_land_names(feature) == ["Desert", "Polar Land", "Temperate Land", "Tropical Land"]
+
+
 @pytest.mark.story("U1553")
 def test_circle_of_the_land_polar_grants_for_druid_level_5(club, player):
     from character_build.models import CharacterChoice
