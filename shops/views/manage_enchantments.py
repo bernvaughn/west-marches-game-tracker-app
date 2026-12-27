@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.db.models.functions import Lower
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_admin_required
@@ -12,7 +13,9 @@ from shops.models import Shop, ShopEnchantment
 
 
 def _back(club_slug, shop):
-    return redirect("shops:manage_edit", club_slug=club_slug, shop_id=shop.pk)
+    return redirect(
+        reverse("shops:manage_edit", args=[club_slug, shop.pk], fragment="enchantments")
+    )
 
 
 def _is_stacked_only(club, enchantment):
