@@ -39,14 +39,8 @@ markers = [
 ]
 addopts = "--strict-markers -m \"not browser and not slow\" -n auto"
 filterwarnings = [
-    "error::DeprecationWarning",
-    "error::PendingDeprecationWarning",
-    "error::SyntaxWarning",
-    "error::RuntimeWarning",
-    # A leaked file shows up at garbage collection. Pytest reports it as an
-    # unraisable-exception warning, so both lines are needed.
-    "error::ResourceWarning",
-    "error::pytest.PytestUnraisableExceptionWarning",
+    # Any warning fails the test. This also catches a leaked file: pytest reports it at garbage collection as an unraisable-exception warning.
+    "error",
 ]
 
 [tool.ruff]
