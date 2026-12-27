@@ -13,6 +13,22 @@
   document.addEventListener("DOMContentLoaded", function () {
     var form = document.querySelector("form.wm-bulk-tag");
     if (!form) return;
+    var counter = form.querySelector("[data-wm-bulk-count]");
+    function update() {
+      var count = form.querySelectorAll('input[name="items"]:checked').length;
+      counter.textContent = count + " selected";
+      form.toggleAttribute("data-wm-bulk-on", count > 0);
+    }
+
+    form.setAttribute("data-wm-bulk-gate", "");
+    window.addEventListener("pageshow", update);
+    form.addEventListener("change", update);
+    // Select all and Select none change boxes without dispatching change.
+    form.addEventListener("click", function (event) {
+      if (event.target.closest("[data-wm-check-all], [data-wm-check-none]")) update();
+    });
+    update();
+
     form.addEventListener("submit", function (evt) {
       if (!check(form)) evt.preventDefault();
     });
