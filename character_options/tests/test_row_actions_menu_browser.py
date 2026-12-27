@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from character_options.models import CharacterClass, OptionFeature
 
-pytestmark = [pytest.mark.browser, pytest.mark.django_db, pytest.mark.story("U1770")]
+pytestmark = [pytest.mark.browser, pytest.mark.django_db, pytest.mark.story("U1771")]
 
 
 @pytest.fixture

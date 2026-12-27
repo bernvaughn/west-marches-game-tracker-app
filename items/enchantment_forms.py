@@ -13,8 +13,11 @@ class EnchantmentForm(forms.ModelForm):
 
     flat = CoinsField(
         required=False,
-        label="Flat price (cp)",
-        help_text="Flat price added per unit of the base item.",
+        label="Flat price",
+        help_text=(
+            "The four amounts add to the base item's price per unit. "
+            "1 pp = 10 gp, 1 gp = 10 sp, and 1 sp = 10 cp."
+        ),
     )
     choices = forms.CharField(
         required=False,
@@ -48,6 +51,11 @@ class EnchantmentForm(forms.ModelForm):
         # Set initial choices from JSON list
         if self.instance.pk and self.instance.choices:
             self.initial["choices"] = "\n".join(self.instance.choices)
+
+    @property
+    def choice_count(self):
+        raw = self["choices"].value() or ""
+        return sum(1 for line in raw.splitlines() if line.strip())
 
     def clean_name_pattern(self):
         pattern = self.cleaned_data["name_pattern"].strip()
@@ -112,9 +120,9 @@ class EnchantmentForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "gm_details": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "choice_label": forms.TextInput(attrs={"class": "form-control"}),
-            "tags_added": forms.CheckboxSelectMultiple(attrs={"class": "form-control"}),
-            "tags_removed": forms.CheckboxSelectMultiple(attrs={"class": "form-control"}),
-            "require_all": forms.CheckboxSelectMultiple(attrs={"class": "form-control"}),
-            "require_any": forms.CheckboxSelectMultiple(attrs={"class": "form-control"}),
-            "require_none": forms.CheckboxSelectMultiple(attrs={"class": "form-control"}),
+            "tags_added": forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
+            "tags_removed": forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
+            "require_all": forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
+            "require_any": forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
+            "require_none": forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
         }
