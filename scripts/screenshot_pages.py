@@ -1079,6 +1079,7 @@ def _build_pages() -> list[Page]:
         P("characters-stats-gm", "gm", _c("characters:stats")),
         # items
         P("items-index", "alice", _c("items:index")),
+        P("items-index-site-admin", "site_admin", _c("items:index")),
         P("items-index-gm", "gm", _c("items:index")),
         P(
             "items-index-search",
