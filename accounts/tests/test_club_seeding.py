@@ -912,7 +912,7 @@ def test_catch_up_fills_empty_short_land_options(club):
     FeatureSpell.objects.filter(feature=feature).delete()
     report = seed_srd_feature_spells(club)
     assert report.added == 24
-    assert "No matching option" not in report.lines
+    assert not any("No matching option" in line for line in report.lines)
     for option in feature.options.all():
         assert FeatureSpell.objects.filter(feature=feature, option=option).count() == 6
     assert _short_land_names(feature) == ["Arid", "Polar", "Temperate", "Tropical"]
