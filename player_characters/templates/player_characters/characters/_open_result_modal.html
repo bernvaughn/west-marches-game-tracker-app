@@ -1,5 +1,5 @@
 {% extends "components/modal_frame.html" %}
-{% block title %}Container opened{% endblock %}
+{% block title %}{% if lock_url %}Inventory locked{% elif error %}Could not open{% else %}Container opened{% endif %}{% endblock %}
 {% block body %}{% include "player_characters/characters/_open_result_body.html" with container=container rows=rows error=error coins_cp=coins_cp purse_cp=purse_cp purse_before_cp=purse_before_cp lock_url=lock_url %}{% endblock %}
 {% block footer %}
 {% if error %}
