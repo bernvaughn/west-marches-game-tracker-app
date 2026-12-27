@@ -1,6 +1,6 @@
 {# Effect rows of one item. Needs formset. Works without JavaScript. #}
 {% with prefix=formset.prefix %}
-<fieldset class="mb-4">
+<fieldset class="mb-4" data-effect-rows data-effect-rules="{{ formset.field_rules_json }}">
   <legend class="h5">Effects</legend>
   <div class="form-text mb-2">Blank rows are ignored. Tick Remove to delete an effect.</div>
   {% if formset.notice %}<div class="alert alert-warning py-2" role="alert">{{ formset.notice }}</div>{% endif %}
@@ -19,15 +19,27 @@
   {{ formset.management_form }}
   {% if formset.non_form_errors %}<div class="text-danger mb-2" role="alert">{{ formset.non_form_errors }}</div>{% endif %}
   {% for row in formset %}
-  <fieldset class="border rounded p-2 mb-2">
+  <fieldset class="border rounded p-2 mb-2" data-effect-row>
     <legend class="fs-6">Effect {{ forloop.counter }}</legend>
     {{ row.id }}
+    {% if row.effect_summary %}
+    <div class="wm-effect-fold" data-effect-fold hidden>
+      <span class="wm-effect-sentence">{{ row.effect_summary }}</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-effect-edit aria-label="Edit effect {{ forloop.counter }}">Edit</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-effect-remove aria-label="Remove effect {{ forloop.counter }}">Remove</button>
+    </div>
+    <div class="wm-effect-fold" data-effect-removed hidden>
+      <span class="wm-effect-sentence">Removed when you save.</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-effect-undo aria-label="Undo removing effect {{ forloop.counter }}">Undo</button>
+    </div>
+    {% endif %}
+    <div data-effect-body>
     {% if row.non_field_errors %}<div class="text-danger mb-2" role="alert">{{ row.non_field_errors }}</div>{% endif %}
     <div class="row g-2">
       {% for field in row.visible_fields %}
-      <div class="col-6 col-md-3">
+      <div class="col-12 col-sm-6" data-effect-field="{{ field.name }}">
         {% if field.name == "DELETE" or field.name == "with_save" %}
-        <div class="form-check mt-4">
+        <div class="form-check mt-sm-4">
           {{ field }}
           <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
         </div>
@@ -39,6 +51,7 @@
         {% if field.errors %}<div class="text-danger mt-1" role="alert">{{ field.errors }}</div>{% endif %}
       </div>
       {% endfor %}
+    </div>
     </div>
   </fieldset>
   {% endfor %}
