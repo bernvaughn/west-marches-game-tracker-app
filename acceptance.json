@@ -1,0 +1,9 @@
+{
+  "items": [
+    {"id": "01a2b7d6-dc30-78ce-a0ce-6554b92c00a8", "text": "The PR is open and links the task.", "checked": true, "proofStage": "code"},
+    {"id": "01a2b7d3-404d-7ce2-8375-7f6cc4d7c3fd", "text": "`filterwarnings` in `pyproject.toml` starts with `\"error\"`, and no blanket `ignore` entry exists.", "checked": false, "proofStage": "review"},
+    {"id": "01a2b7d3-404d-7ceb-81b9-8eda2f24e72b", "text": "Any `ignore` line added is narrow and has a comment that names its source.", "checked": false, "proofStage": "review"},
+    {"id": "01a2b7d3-404d-7cef-b8ca-76797a35a155", "text": "The test files run locally pass, and the hand-off names them and the browser file run (or why not).", "checked": false, "proofStage": "review"},
+    {"id": "01a2b7d3-404d-7cf3-a167-c74ca9af0d18", "text": "The merge request pipeline is green.", "checked": false, "deferrals": [{"at": "2026-12-27T14:10:50.362507632Z", "to": "verify", "from": "review", "reason": "CI green is proven after the PR pipeline runs; house rule puts it at verify.", "byHuman": false, "byMemberId": "01a1c6c2-3e5c-7d04-b49a-a9ea35927e39"}], "proofStage": "verify"}
+  ]
+}
