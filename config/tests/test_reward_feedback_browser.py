@@ -85,10 +85,12 @@ def test_set_sound_updates_every_switch(admin, live_server):
 def test_vibrate_once_and_not_with_reduced_motion(admin, live_server):
     with sync_playwright() as pw:
         browser, page, _ = _open(pw, live_server, admin, init=STUB_VIBRATE)
+        page.mouse.click(50, 50)
         page.evaluate("wmRewardFeedback.vibrate()")
         assert page.evaluate("window.__vib") == [30]
         browser.close()
         browser, page, _ = _open(pw, live_server, admin, init=STUB_VIBRATE, reduced=True)
+        page.mouse.click(50, 50)
         page.evaluate("wmRewardFeedback.vibrate()")
         assert page.evaluate("window.__vib") == []
         browser.close()
