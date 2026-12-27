@@ -5,4 +5,4 @@
 - [x] The PR is open and links the task.
 
 ## verify
-- [ ] CI is green and the PR is merged.
+- [x] CI is green and the PR is merged.
