@@ -44,7 +44,11 @@ def _style(name, description, effects=(), **kwargs):
 
 
 def _dragon(name, damage):
-    return SrdOption(name, f"{damage} damage.")
+    return SrdOption(
+        name,
+        f"{damage} damage.",
+        effects=({"target": "resistance", "key": damage.lower(), "amount": "resistance"},),
+    )
 
 
 def _lineage(name, level1, level3, level5, effects=()):
