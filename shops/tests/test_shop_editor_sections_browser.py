@@ -6,7 +6,7 @@ from shops.models import Shop, ShopBuyEntry, ShopBuyTagEntry
 from shops.seeding import seed_default_general_store
 from tests.browser import open_page, session_cookie
 
-pytestmark = [pytest.mark.story("U1765"), pytest.mark.browser]
+pytestmark = [pytest.mark.story("U1766"), pytest.mark.browser]
 
 
 def test_general_store_on_phone(live_server, club, club_admin):
