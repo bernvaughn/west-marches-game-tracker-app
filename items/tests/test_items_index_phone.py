@@ -108,7 +108,7 @@ def test_desktop_shows_every_row(live_server, club, club_admin, login):
             browser.close()
 
 
-@pytest.mark.story("U1765")
+@pytest.mark.story("U1766")
 @pytest.mark.django_db
 def test_admin_phone_tools(club, club_admin, game_master, player, login):
     soup = BeautifulSoup(get(club, login, club_admin), "html.parser")
@@ -122,7 +122,7 @@ def test_admin_phone_tools(club, club_admin, game_master, player, login):
         assert "wm-items-more" not in get(club, login, user)
 
 
-@pytest.mark.story("U1765")
+@pytest.mark.story("U1766")
 @pytest.mark.browser
 @pytest.mark.django_db
 def test_phone_first_row_and_selection(live_server, club, club_admin, login):
@@ -172,7 +172,7 @@ def test_phone_first_row_and_selection(live_server, club, club_admin, login):
             browser.close()
 
 
-@pytest.mark.story("U1765")
+@pytest.mark.story("U1766")
 @pytest.mark.browser
 @pytest.mark.django_db
 def test_phone_more_actions(live_server, club, club_admin, login):
@@ -225,7 +225,7 @@ def test_phone_more_actions(live_server, club, club_admin, login):
             browser.close()
 
 
-@pytest.mark.story("U1765")
+@pytest.mark.story("U1766")
 @pytest.mark.browser
 @pytest.mark.django_db
 def test_wide_admin_actions(live_server, club, club_admin, login):
