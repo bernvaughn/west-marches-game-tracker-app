@@ -1,4 +1,4 @@
-summary = "The spell grants catch-up now matches Circle of the Land options named Arid, Polar, Temperate or Tropical, so it no longer reports them as missing"
+summary = "Circle of the Land spells now match shortened land names like Arid and Polar without the Land suffix."
 audience = "admin"
 stories = ["U1553"]
 agent_tools = []

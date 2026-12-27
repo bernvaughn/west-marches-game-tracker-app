@@ -168,15 +168,11 @@ CHOICE_BACKFILL = (("Circle of the Land", "Circle of the Land Spells"),)
 
 
 def _match_option(options, feature_pk, option_name):
-    """Find an option by exact name, then by the name with or without a trailing " Land".
-    """
+    """Find an option by exact name, then by the name without a trailing " Land"."""
     key = option_name.lower()
     option = options.get((feature_pk, key))
-    if option is None:
-        if key.endswith(" land"):
-            option = options.get((feature_pk, key[: -len(" land")]))
-        elif key.endswith("land"):
-            option = options.get((feature_pk, key[: -len("land")]))
+    if option is None and key.endswith(" land"):
+        option = options.get((feature_pk, key[: -len(" land")]))
     return option
 
 
