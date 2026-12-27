@@ -1,4 +1,4 @@
-summary = "Fixed 'No matching option' check in _match_option function to handle shortened land names"
+summary = "The spell grants catch-up now matches Circle of the Land options named Arid, Polar, Temperate or Tropical, so it no longer reports them as missing"
 audience = "admin"
 stories = ["U1553"]
 agent_tools = []
