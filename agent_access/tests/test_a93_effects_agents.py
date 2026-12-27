@@ -258,7 +258,7 @@ def hero(club, character, fighter):
     return character
 
 
-@pytest.mark.story("U1765")
+@pytest.mark.story("U1766")
 def test_agent_proposes_half_proficiency_and_reads_the_source(call, secret, conn, hero):
     effect = {"target": "skill", "key": "all", "amount": "half_proficiency"}
     hero.wisdom = 12
