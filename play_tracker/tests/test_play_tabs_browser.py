@@ -1,4 +1,4 @@
-"""Browser checks for the play copy tabs at 390 and 1280 wide. Run with ``-m browser``."""
+"""Browser checks for the play copy tabs on phones and desktop. Run with ``-m browser``."""
 
 import pytest
 from django.test import Client
@@ -82,5 +82,53 @@ def test_arrow_keys_move_tabs_and_reload_keeps_the_tab(transactional_db, live_se
             page.keyboard.press("ArrowRight")
             assert page.get_by_role("tab", name="Items").get_attribute("aria-selected") == "true"
             assert page.get_by_role("heading", name="Inventory").is_visible()
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U1765")
+def test_play_copy_tab_scroll_cues(transactional_db, live_server, club, player):
+    from playwright.sync_api import sync_playwright
+
+    wiz = factories.wizard(club, Membership.objects.get(user=player, club=club))
+    copy = factories.make_play_copy(wiz)
+    session_id = _session_id(player)
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, club, session_id, copy, 375)
+        try:
+            strip = page.get_by_role("tablist")
+            tabs = strip.get_by_role("tab")
+            notes = tabs.last
+            inside = """tab => {
+                const frame = tab.parentElement.getBoundingClientRect();
+                const box = tab.getBoundingClientRect();
+                return box.left >= frame.left - 1 && box.right <= frame.right + 1;
+            }"""
+            assert strip.get_attribute("data-wm-more-end") is not None
+            assert strip.get_attribute("data-wm-more-start") is None
+            assert strip.evaluate("s => getComputedStyle(s).maskImage") != "none"
+            assert tabs.evaluate_all("""tabs => {
+                const edge = tabs[0].parentElement.getBoundingClientRect().right;
+                return tabs.some(tab => {
+                    const box = tab.getBoundingClientRect();
+                    const fraction = (edge - box.left) / box.width;
+                    return fraction >= 0.3 && fraction <= 0.7;
+                });
+            }""")
+
+            notes.click()
+            assert notes.evaluate(inside)
+            assert strip.get_attribute("data-wm-more-start") is not None
+            assert strip.get_attribute("data-wm-more-end") is None
+            assert strip.evaluate("s => getComputedStyle(s).maskImage") != "none"
+
+            page.goto(page.url.split("?")[0] + "?tab=notes")
+            assert notes.get_attribute("aria-selected") == "true"
+            assert notes.evaluate(inside)
+            for width in (320, 375, 414):
+                page.set_viewport_size({"width": width, "height": 812})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                assert tabs.evaluate_all("tabs => tabs.every(tab => tab.offsetHeight >= 44)")
         finally:
             browser.close()

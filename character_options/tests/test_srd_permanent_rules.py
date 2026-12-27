@@ -26,6 +26,7 @@ DAMAGE_TYPES = (
     "radiant|slashing|thunder"
 )
 RESISTANCE_TEXT = re.compile(rf"resistance to ({DAMAGE_TYPES}) damage", re.IGNORECASE)
+ANCESTRY_DAMAGE = re.compile(rf"^({DAMAGE_TYPES}) damage\.", re.IGNORECASE)
 SPEED_TEXT = re.compile(r"speed (?:increases|rises) by \d+ feet", re.IGNORECASE)
 
 # (edition, name) of rows whose text states a temporary or situational rule.
@@ -62,7 +63,9 @@ def test_a_permanent_resistance_or_speed_rule_has_an_effect():
         for edition, name, text, effects in _rows(module):
             if (edition, name) in EXEMPT:
                 continue
-            for damage in RESISTANCE_TEXT.findall(text):
+            damages = RESISTANCE_TEXT.findall(text)
+            damages.extend(ANCESTRY_DAMAGE.findall(text))
+            for damage in damages:
                 if not any(
                     e.get("target") == "resistance" and e.get("key") == damage.lower()
                     for e in effects
