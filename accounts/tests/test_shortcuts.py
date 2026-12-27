@@ -124,16 +124,13 @@ def test_shortcuts_club_admin(login, club, club_admin):
 
 
 def test_shortcuts_non_member_superuser(login, club, site_admin):
-    """A superuser who is not a club member: club_home hidden (gated by Dashboard),
-    but character/map/quests/shops/downtime (check=None) still show."""
+    """A superuser who is not a club member still sees Home (Dashboard allows a site
+    admin) and the check=None shortcuts."""
     request = _make_request(site_admin, club)
     result = shortcuts_for(request)
 
     by_id = {sc["id"]: sc for sc in result}
-    # club_home is gated by Dashboard (is_member check) -> hidden for non-member
-    assert "home" not in by_id, "non-member superuser should not see Home"
-    # check=None entries still show
-    for sc_id in ("character", "map", "quests", "shops", "downtime"):
+    for sc_id in ("home", "character", "map", "quests", "shops", "downtime"):
         assert sc_id in by_id, f"non-member superuser missing {sc_id}"
         assert by_id[sc_id]["url"] is not None, f"{sc_id} has no URL"
 

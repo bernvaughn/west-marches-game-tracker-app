@@ -41,6 +41,8 @@ def test_add_remove_and_save_departments(transactional_db, live_server, width):
         try:
             page.goto(f"{live_server.url}/c/{club.slug}/shops/manage/{shop_pk}/")
             page.wait_for_load_state("networkidle")
+            if width < 576:
+                page.locator("#shop-details .wm-phone-fold-toggle").click()
             selects = page.locator("select[name=departments]")
             add = page.locator(".wm-dept-add")
             assert selects.count() == 1
@@ -57,7 +59,7 @@ def test_add_remove_and_save_departments(transactional_db, live_server, width):
             selects.nth(1).select_option(str(tags[1].pk))
             selects.nth(2).select_option(str(tags[2].pk))
             page.locator(".wm-dept-move-up").nth(2).click()
-            page.locator(".wm-save-bar button[type=submit]").click()
+            page.locator("#shop-details .wm-save-bar button[type=submit]").click()
             page.wait_for_load_state("networkidle")
         finally:
             browser.close()
