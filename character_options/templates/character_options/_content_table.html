@@ -29,14 +29,14 @@
       {% endif %}
       <tr>
         <td>
-          {{ row.name }}
+          <a href="{{ edit_url }}" hx-get="{{ edit_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>{{ row.name }}</a>
           {% include "character_options/_edition_badge.html" %}
           {% if row.is_srd %}{% if row.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
           {% if not row.is_active %}{% include "components/badge.html" with status="neutral" text="Archived" %}{% endif %}
           {% if character_class %}<div class="wm-text-sm"><a href="{% url 'character_options:feature_list' club.slug 'subclasses' row.pk %}">Features ({{ row.feature_count }})</a>
             {% preview_option_url club row as preview_url %}
-            <span aria-hidden="true">&middot;</span>
-            <a href="{{ preview_url }}" aria-label="Preview {{ row.name }}">Preview</a></div>{% endif %}
+            <span class="d-none d-sm-inline"><span aria-hidden="true">&middot;</span>
+            <a href="{{ preview_url }}" aria-label="Preview {{ row.name }}">Preview</a></span></div>{% endif %}
           {% if not character_class and row.repeatable %}{% include "components/badge.html" with status="neutral" text="Repeatable" %}{% endif %}
           {% for t in row.effect_texts %}<div class="wm-text-sm">{{ t }}</div>{% endfor %}
         </td>
@@ -45,45 +45,7 @@
         <td class="wm-col-optional">{{ row.prerequisite|or_dash }}</td>
         {% endif %}
         <td class="actions wm-row-actions-cell">
-          <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ row }}">
-            <a href="{{ edit_url }}" hx-get="{{ edit_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal
-               class="btn btn-sm btn-outline-secondary" data-wm-tooltip title="Edit {{ row }}" aria-label="Edit {{ row }}">
-              {% include "components/icon.html" with name="pencil" %}
-            </a>
-            {% if row.is_active %}
-            <form method="post" action="{{ archive_url }}" class="d-inline-flex">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-sm btn-outline-secondary" data-wm-tooltip title="Archive {{ row }}" aria-label="Archive {{ row }}">
-                {% include "components/icon.html" with name="archive" %}
-              </button>
-            </form>
-            {% else %}
-            <form method="post" action="{{ restore_url }}" class="d-inline-flex">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-sm btn-outline-success" data-wm-tooltip title="Restore {{ row }}" aria-label="Restore {{ row }}">
-                {% include "components/icon.html" with name="archive" %}
-              </button>
-            </form>
-            {% endif %}
-            <a href="{{ delete_url }}" hx-get="{{ delete_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal
-               class="btn btn-sm btn-outline-danger" data-wm-tooltip title="Delete {{ row }}" aria-label="Delete {{ row }}">
-              {% include "components/icon.html" with name="trash" %}
-            </a>
-            <form method="post" action="{{ move_url }}" class="d-inline-flex">
-              {% csrf_token %}
-              <input type="hidden" name="direction" value="up">
-              <button type="submit" class="btn btn-sm btn-outline-primary" title="Move up" aria-label="Move {{ row }} up"{% if forloop.first %} disabled{% endif %}>
-                {% include "components/icon.html" with name="chevron-up" %}
-              </button>
-            </form>
-            <form method="post" action="{{ move_url }}" class="d-inline-flex">
-              {% csrf_token %}
-              <input type="hidden" name="direction" value="down">
-              <button type="submit" class="btn btn-sm btn-outline-primary" title="Move down" aria-label="Move {{ row }} down"{% if forloop.last %} disabled{% endif %}>
-                {% include "components/icon.html" with name="chevron-down" %}
-              </button>
-            </form>
-          </div>
+          {% include "character_options/_row_actions.html" with row=row edit_modal=True edit_url=edit_url archive_url=archive_url restore_url=restore_url delete_url=delete_url move_url=move_url preview_url=preview_url is_first=forloop.first is_last=forloop.last %}
         </td>
       </tr>
       {% empty %}

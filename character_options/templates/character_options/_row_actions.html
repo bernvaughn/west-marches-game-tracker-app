@@ -1,0 +1,56 @@
+{# Row actions for an option list. Needs row, edit_url, archive_url, restore_url, delete_url, move_url, is_first, is_last. Optional: edit_modal, preview_url. #}
+<div class="wm-row-actions btn-group btn-group-sm d-none d-sm-inline-flex" role="group" aria-label="Actions for {{ row }}">
+  <a href="{{ edit_url }}"{% if edit_modal %} hx-get="{{ edit_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal{% endif %}
+     class="btn btn-sm btn-outline-secondary" data-wm-tooltip title="Edit {{ row }}" aria-label="Edit {{ row }}">
+    {% include "components/icon.html" with name="pencil" %}
+  </a>
+  {% if row.is_active %}
+  <form method="post" action="{{ archive_url }}" class="d-inline-flex">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-outline-secondary" data-wm-tooltip title="Archive {{ row }}" aria-label="Archive {{ row }}">
+      {% include "components/icon.html" with name="archive" %}
+    </button>
+  </form>
+  {% else %}
+  <form method="post" action="{{ restore_url }}" class="d-inline-flex">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-outline-success" data-wm-tooltip title="Restore {{ row }}" aria-label="Restore {{ row }}">
+      {% include "components/icon.html" with name="archive" %}
+    </button>
+  </form>
+  {% endif %}
+  <a href="{{ delete_url }}" hx-get="{{ delete_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal
+     class="btn btn-sm btn-outline-danger" data-wm-tooltip title="Delete {{ row }}" aria-label="Delete {{ row }}">
+    {% include "components/icon.html" with name="trash" %}
+  </a>
+  <form method="post" action="{{ move_url }}" class="d-inline-flex">
+    {% csrf_token %}
+    <input type="hidden" name="direction" value="up">
+    <button type="submit" class="btn btn-sm btn-outline-primary" title="Move up" aria-label="Move {{ row }} up"{% if is_first %} disabled{% endif %}>
+      {% include "components/icon.html" with name="chevron-up" %}
+    </button>
+  </form>
+  <form method="post" action="{{ move_url }}" class="d-inline-flex">
+    {% csrf_token %}
+    <input type="hidden" name="direction" value="down">
+    <button type="submit" class="btn btn-sm btn-outline-primary" title="Move down" aria-label="Move {{ row }} down"{% if is_last %} disabled{% endif %}>
+      {% include "components/icon.html" with name="chevron-down" %}
+    </button>
+  </form>
+</div>
+<div class="dropdown wm-option-row-menu d-sm-none">
+  <button type="button" class="btn btn-sm btn-outline-secondary wm-row-menu-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for {{ row }}">{% include "components/icon.html" with name="three-dots-vertical" %}</button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><a class="dropdown-item" href="{{ edit_url }}"{% if edit_modal %} hx-get="{{ edit_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal{% endif %}>{% include "components/icon.html" with name="pencil" %} Edit</a></li>
+    {% if preview_url %}<li><a class="dropdown-item" href="{{ preview_url }}">{% include "components/icon.html" with name="eye" %} Preview</a></li>{% endif %}
+    <li><form method="post" action="{{ move_url }}">{% csrf_token %}<input type="hidden" name="direction" value="up"><button type="submit" class="dropdown-item"{% if is_first %} disabled{% endif %}>{% include "components/icon.html" with name="chevron-up" %} Move up</button></form></li>
+    <li><form method="post" action="{{ move_url }}">{% csrf_token %}<input type="hidden" name="direction" value="down"><button type="submit" class="dropdown-item"{% if is_last %} disabled{% endif %}>{% include "components/icon.html" with name="chevron-down" %} Move down</button></form></li>
+    {% if row.is_active %}
+    <li><form method="post" action="{{ archive_url }}">{% csrf_token %}<button type="submit" class="dropdown-item">{% include "components/icon.html" with name="archive" %} Archive</button></form></li>
+    {% else %}
+    <li><form method="post" action="{{ restore_url }}">{% csrf_token %}<button type="submit" class="dropdown-item">{% include "components/icon.html" with name="archive" %} Restore</button></form></li>
+    {% endif %}
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item text-danger" href="{{ delete_url }}" hx-get="{{ delete_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>{% include "components/icon.html" with name="trash" %} Delete</a></li>
+  </ul>
+</div>

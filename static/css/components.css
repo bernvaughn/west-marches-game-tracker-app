@@ -916,3 +916,7 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
 /* Uses pips: dots plus the recharge words. */
 .wm-uses-pips { display: inline-flex; align-items: center; gap: var(--wm-space-1); }
 .wm-uses-recharge { font-size: var(--wm-text-xs); color: var(--wm-text-muted); white-space: nowrap; }
+/* Option list rows: one Actions menu on a phone (the button row shows from 576 px). */
+.wm-option-row-menu .wm-row-menu-toggle { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); }
+.wm-option-row-menu form { margin: 0; }
+.wm-option-row-menu .dropdown-item { display: flex; align-items: center; gap: var(--wm-space-2); min-height: var(--wm-size-touch); }
