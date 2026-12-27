@@ -77,6 +77,17 @@ def test_bar_shows_five_items_in_order(login, club, player):
     assert reverse("characters:stats", args=[club.slug]) not in b
 
 
+def test_site_admin_without_membership_can_open_home_and_sessions(login, club, site_admin):
+    client = login(site_admin)
+    response = client.get(reverse("items:index", args=[club.slug]))
+    markup = bar(response.content.decode())
+    assert bar_labels(markup) == [label for label, _ in BAR_ITEMS] + ["More"]
+    for name in ("accounts:player_dashboard", "play_sessions:calendar"):
+        url = reverse(name, args=[club.slug])
+        assert f'href="{url}"' in markup
+        assert client.get(url, follow=True).status_code == 200
+
+
 def test_more_button_opens_side_menu(login, club, player):
     body = home(login, player, club)
     b = bar(body)
@@ -223,6 +234,51 @@ def test_no_bar_for_anonymous(club):
 def test_no_bar_on_club_less_site_home(login, player):
     body = login(player).get(reverse("home")).content.decode()
     assert "wm-bottom-bar" not in body
+
+
+@pytest.mark.browser
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("role", "count"),
+    [
+        ("site_admin", 5),
+        ("club_admin", 5),
+        ("game_master", 5),
+        ("player", 5),
+        ("player", 4),
+        ("player", 3),
+    ],
+)
+def test_bottom_bar_fills_phone_width(request, club, live_server, role, count):
+    session = session_cookie(request.getfixturevalue(role))
+    path = reverse("items:index", args=[club.slug])
+    with sync_playwright() as pw:
+        browser, page = open_page(pw, live_server, session, path, width=375, height=740)
+        try:
+            links = page.locator(".wm-bottom-bar-link")
+            assert links.all_inner_texts() == ["Home", "Character", "Town", "Sessions", "More"]
+            # Simulate missing navigation entries while keeping the More button last.
+            for _ in range(5 - count):
+                page.locator(".wm-bottom-bar-list > li").first.evaluate("item => item.remove()")
+            for width in (375, 320, 414):
+                page.set_viewport_size({"width": width, "height": 740})
+                assert page.evaluate("document.documentElement.scrollWidth") <= width
+                assert_even_spacing(links, width, count)
+
+            page.set_viewport_size({"width": 1280, "height": 800})
+            assert page.locator(".wm-bottom-bar").is_hidden()
+            assert page.evaluate("document.documentElement.scrollWidth") <= 1280
+        finally:
+            browser.close()
+
+
+def assert_even_spacing(links, width, count):
+    boxes = links.evaluate_all("links => links.map(link => link.getBoundingClientRect())")
+    assert len(boxes) == count
+    for index, box in enumerate(boxes):
+        assert box["width"] >= 44 and box["height"] >= 44
+        assert box["left"] == pytest.approx(index * width / count, abs=1)
+        assert box["right"] == pytest.approx((index + 1) * width / count, abs=1)
 
 
 @pytest.mark.browser

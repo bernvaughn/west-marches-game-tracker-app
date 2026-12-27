@@ -1,0 +1,13 @@
+summary = "Agents can check which features grant armor, shield and weapon training on a character or a preview. They can also check training for each piece of gear a character owns."
+audience = "admin"
+stories = ["A143"]
+agent_tools = ["get_character", "preview_character"]
+agent_fields = [
+    "get_character.build.armor_training",
+    "get_character.build.weapon_training",
+    "get_character.build.training_known",
+    "get_character.items.trained",
+    "preview_character.armor_training",
+    "preview_character.weapon_training",
+    "preview_character.training_known",
+]
