@@ -311,14 +311,16 @@ def inventory_context(request, character, shared):
         if shops_on and character.shop_open
         else set()
     )
+    build = load_build(character)
     inventory_groups.decorate(
         character,
         row_dicts,
         user=request.user,
         is_owner=shared["is_owner"],
-        attacks={row.item_id: row for row in attack_rows(character, build=load_build(character))},
+        attacks={row.item_id: row for row in attack_rows(character, build=build)},
         junk=junk,
         listed_ids=listed_ids,
+        build=build,
     )
     groups, junk_fold = inventory_groups.group_rows(row_dicts)
     player_entries = character.player_items.for_club(club).all()

@@ -7,46 +7,30 @@ can_pin, max_pins.  Plus error (shown inside the swapped section) and oob_link
 {% endcomment %}
 {% load accounts_tags %}
 
-{% include "components/section_open.html" with title=section_title icon="pushpin" id="home-pinned" %}
+{% include "components/section_open.html" with title=section_title icon="pin-angle" id="home-pinned" %}
 
 {% if error %}<p class="text-danger" role="alert">{{ error }}</p>{% endif %}
 
 {% if pins %}
 <ol class="list-unstyled">
   {% for pin in pins %}
-  <li>
-    <a class="wm-tool-link" href="{{ pin.url }}">
+  <li class="d-flex flex-wrap align-items-center gap-2 py-1">
+    <a class="wm-tool-link" href="{{ pin.url }}"{% if pin.url_name == moved %} autofocus{% endif %}>
       {% if pin.icon %}{% include "components/icon.html" with name=pin.icon %}{% endif %}
       {{ pin.label }}
     </a>
-    {% if not forloop.first %}
-    <form method="post" action="{% url 'accounts:home_pin_move' club.slug %}" hx-post="{% url 'accounts:home_pin_move' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
-      {% csrf_token %}
-      <input type="hidden" name="url_name" value="{{ pin.url_name }}">
-      <input type="hidden" name="direction" value="up">
-      <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Move {{ pin.label }} up">Move up</button>
-    </form>
+    {% if not forloop.first and not forloop.last %}
+    {% include "accounts/_home_pin_actions.html" with menu=True %}
+    {% else %}
+    {% include "accounts/_home_pin_actions.html" with menu=False %}
     {% endif %}
-    {% if not forloop.last %}
-    <form method="post" action="{% url 'accounts:home_pin_move' club.slug %}" hx-post="{% url 'accounts:home_pin_move' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
-      {% csrf_token %}
-      <input type="hidden" name="url_name" value="{{ pin.url_name }}">
-      <input type="hidden" name="direction" value="down">
-      <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Move {{ pin.label }} down">Move down</button>
-    </form>
-    {% endif %}
-    <form method="post" action="{% url 'accounts:home_unpin' club.slug %}" hx-post="{% url 'accounts:home_unpin' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
-      {% csrf_token %}
-      <input type="hidden" name="url_name" value="{{ pin.url_name }}">
-      <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Unpin {{ pin.label }}">Unpin</button>
-    </form>
   </li>
   {% endfor %}
 </ol>
 {% else %}
 <ul class="list-unstyled">
   {% for shortcut, link in suggested %}
-  <li>
+  <li class="d-flex flex-wrap align-items-center gap-2 py-1">
     <a class="wm-tool-link" href="{{ link.url }}">
       {% if link.icon %}{% include "components/icon.html" with name=link.icon %}{% endif %}
       {{ link.label }}

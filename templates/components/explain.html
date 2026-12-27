@@ -3,4 +3,4 @@ explain: a small "?" button that opens a one-sentence bubble beside a stat.
 Context: key, label, sentence, bubble_id. Use the tag, not an include.
 Example: {% load explain %}AC 15 {% explain "ac" %}
 static/js/explain.js opens and closes the bubble.
-{% endcomment %}<span class="wm-explain-wrap no-print"><button type="button" class="wm-explain no-print" aria-expanded="false" aria-controls="{{ bubble_id }}" aria-label="What is {{ label }}?" data-wm-explain><span aria-hidden="true">?</span></button><span class="wm-explain-bubble" id="{{ bubble_id }}" role="note" hidden>{{ sentence }}</span></span>
+{% endcomment %}<span class="wm-explain-wrap no-print"><button type="button" class="wm-explain no-print" aria-expanded="false" aria-controls="{{ bubble_id }}" aria-label="{% if question %}{{ question }}{% else %}What is {{ label }}?{% endif %}" data-wm-explain><span aria-hidden="true">?</span></button><span class="wm-explain-bubble" id="{{ bubble_id }}" role="note" hidden>{{ sentence }}</span></span>

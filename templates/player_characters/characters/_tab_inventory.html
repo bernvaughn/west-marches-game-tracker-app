@@ -37,7 +37,7 @@
         </div>
         <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Save</button></noscript>
       </form>
-      {% if is_owner %}<p class="wm-sheet-note">Other players find your stall in the <a href="{% url 'shops:index' club.slug %}">Town</a>.</p>{% endif %}
+      {% if is_owner %}<p class="wm-sheet-note">Other players find your stall in the <span class="text-nowrap"><a href="{% url 'shops:index' club.slug %}">Town</a>.</span></p>{% endif %}
       {% if shop_block_reason %}<p class="wm-sheet-note" id="shop-block-reason">{{ shop_block_reason }}{% if lock_reason and lock_url and not show_lock_notice %} <a href="{{ lock_url }}">Claim your starting equipment</a>{% endif %}</p>{% endif %}
       {% if character.shop_open and not shop_block_reason %}<p class="wm-sheet-note">For sale in your stall: <a href="{% url 'shops:player_shop' club.slug character.pk %}">{{ shop_listed }} item{{ shop_listed|pluralize }}</a></p>{% endif %}
     </div>
@@ -70,7 +70,7 @@
         </tr>
       </tbody>
       <tbody class="wm-inv-group wm-inv-junk-body" id="inventory-junk-body" data-inv-group-body="junk">
-        {% for r in junk_fold.rows %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endfor %}
+        {% for r in junk_fold.rows %}{% if r.compact %}{% include "player_characters/characters/_inventory_junk_row.html" %}{% else %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endif %}{% endfor %}
       </tbody>
       {% endif %}
     </table></div>

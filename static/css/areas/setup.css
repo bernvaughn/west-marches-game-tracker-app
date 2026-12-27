@@ -45,3 +45,28 @@
     min-height: 44px;
   }
 }
+
+.wm-effect-fold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  clear: both;
+  margin-bottom: 0.25rem;
+}
+
+.wm-effect-fold[hidden] {
+  display: none;
+}
+
+.wm-effect-sentence {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+  .wm-effect-fold .btn {
+    min-height: 44px;
+  }
+}

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="{% static 'vendor/bootswatch-5.3.3/journal/bootstrap.min.css' %}">
   {% bundled_css %}
   {# htmx 2.0.4, vendored #}
-  <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "attributesToSettle": ["class", "width", "height"]}'>
   <script src="{% static 'htmx.min.js' %}" defer></script>
   <script src="{% static 'vendor/bootstrap-5.3.3/js/bootstrap.bundle.min.js' %}" defer></script>
   {% bundled_js %}

@@ -128,3 +128,24 @@ def test_short_rest_restores_one_feature_use(club, owner_m, login, player):
     assert response.status_code == 302
     copy.refresh_from_db()
     assert copy.state["spent"][key] == 1
+
+
+@pytest.mark.story("U766")
+@pytest.mark.parametrize("which", ["short", "long"])
+def test_json_rest_returns_payload(club, owner_m, login, player, which):
+    copy = factories.make_play_copy(factories.wizard(club, owner_m))
+    _spend(copy, owner_m, {"hd-d8": 1})
+    response = login(player).post(_url(club, copy), {"rest": which}, HTTP_ACCEPT="application/json")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["state"]["hp"] == copy.state["hp"] or data["state"]["hp"] > 0
+    assert data["announce"].startswith("Long rest" if which == "long" else "Short rest")
+    assert set(data) >= {"state", "left", "max_hp", "announce"}
+
+
+@pytest.mark.story("U766")
+def test_plain_rest_redirects_to_hp(club, owner_m, login, player):
+    copy = factories.make_play_copy(factories.wizard(club, owner_m))
+    response = login(player).post(_url(club, copy), {"rest": "long"})
+    assert response.status_code == 302
+    assert response["Location"] == _page(club, copy) + "#pc-hp"

@@ -28,3 +28,18 @@ def explain(key):
             "bubble_id": f"wm-explain-{key}-{uuid.uuid4().hex[:8]}",
         },
     )
+
+
+@register.simple_tag
+def explain_note(label, sources):
+    """Render an explain control that says which sources give the proficiency in ``label``."""
+    return render_to_string(
+        "components/explain.html",
+        {
+            "key": "note",
+            "label": label,
+            "question": f"Where does the {label} save proficiency come from?",
+            "sentence": f"Proficient from {sources}.",
+            "bubble_id": f"wm-explain-note-{uuid.uuid4().hex[:8]}",
+        },
+    )

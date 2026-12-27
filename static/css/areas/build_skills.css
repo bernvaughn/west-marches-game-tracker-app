@@ -29,7 +29,10 @@
 .wm-skills-by-ability { display: none; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--wm-space-3); }
 .wm-skill-col { min-width: 0; }
 .wm-skill-row .wm-build-name, .wm-skill-col { min-width: 0; }
-.wm-passive-line { margin-top: var(--wm-space-2); }
+.wm-passive-line { margin: var(--wm-space-2) 0 0; border-top: 1px solid var(--wm-border); padding-top: var(--wm-space-2); }
+@media (max-width: 767.98px) {
+  .wm-save-cell .wm-build-src { display: none; }
+}
 @media (min-width: 768px) {
   .wm-save-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .wm-skills-phone { display: none; }

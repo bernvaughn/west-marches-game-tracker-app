@@ -510,6 +510,8 @@ def test_inventory_tab_points_to_town(club, login, player, owner_rope):
     assert 'id="sheet-stall"' in body
     assert "Other players find your stall in the" in body
     assert reverse("shops:index", args=[club.slug]) in body
+    assert "Town</a>.</span>" in body
+    assert '<span class="text-nowrap"><a href="' + reverse("shops:index", args=[club.slug]) in body
 
 
 @pytest.mark.story("U1459")

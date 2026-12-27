@@ -20,6 +20,10 @@ def is_member(r):
     return r.membership is not None
 
 
+def is_member_or_site_admin(r):
+    return is_member(r) or r.user.is_superuser
+
+
 def not_admin(r):
     return not is_admin(r)
 
@@ -73,7 +77,7 @@ class AccountsConfig(AppConfig):
             "home",
             "Dashboard",
             "accounts:player_dashboard",
-            is_member,
+            is_member_or_site_admin,
             5,
             icon="speedometer2",
             shortcut_order=0,

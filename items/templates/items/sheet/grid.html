@@ -1,7 +1,14 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Edit items as a grid{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Edit items as a grid" back_url=back_url back_label="Back to catalogue" %}
+<div class="alert alert-info d-sm-none" data-wm-grid-note>
+  <p>This grid works best on a wide screen. Turn your phone sideways or use a computer.</p>
+  <button type="button" class="btn btn-outline-secondary" data-wm-grid-continue hidden>Continue anyway</button>
+  <a class="btn btn-link" href="{{ back_url }}">Back to items</a>
+</div>
+<div class="wm-grid-body">
 <form method="get" class="wm-items-filter mb-3 no-print">
   <div><label for="id_q" class="form-label">Search items</label>
   <input type="search" name="q" id="id_q" maxlength="200" value="{{ q }}" class="form-control"></div>
@@ -133,4 +140,8 @@
   <p class="mt-3"><button type="submit" class="btn btn-primary">Save</button></p>
 </form>
 {% include "components/_pager.html" with page_obj=page_obj page_range=page_range noun="items" %}
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'js/grid_phone_note.js' %}" defer></script>
 {% endblock %}

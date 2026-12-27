@@ -1,0 +1,3 @@
+summary = "On a phone, open More actions for loot cards, spell scrolls, CSV files, the grid, or retired items. Select an item to see bulk tools above the bottom bar."
+audience = "admin"
+stories = ["U1766"]

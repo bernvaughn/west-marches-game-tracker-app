@@ -1,0 +1,3 @@
+summary = "The character sheet now opens with the name and tabs at the top. The Edit, Adjust, Print and other buttons are in a \"Manage this character\" block under the sheet."
+audience = "everyone"
+stories = ["U1764"]

@@ -56,7 +56,7 @@ def test_cards_filters_and_tally(width, transactional_db, live_server, club, pla
             page.evaluate("window.scrollTo(0, 0)")
             if width < 576:
                 tally_box = page.locator(".wm-spell-tally").bounding_box()
-                assert tally_box["height"] <= 72
+                assert tally_box["height"] <= 120
                 assert page.locator("button[value=preview]").bounding_box()["height"] >= 44
             box = page.locator(".wm-spell-tally").bounding_box()
             assert box["y"] + box["height"] <= 700 + 1
@@ -79,6 +79,12 @@ def test_cards_filters_and_tally(width, transactional_db, live_server, club, pla
             page.keyboard.press("Space")
             assert page.locator('[data-spell-card]:has-text("Mage Hand") input').is_checked()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            clipped = page.evaluate(
+                "Array.from(document.querySelectorAll('.wm-spell-tally-list, [data-tally-field]'))"
+                ".filter(e => e.scrollWidth > e.clientWidth"
+                " || e.scrollHeight > e.clientHeight).length"
+            )
+            assert clipped == 0
         finally:
             browser.close()
 

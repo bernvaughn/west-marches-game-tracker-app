@@ -10,7 +10,7 @@
 {% endif %}
 </div>
 {% if unweighted_count %}
-<p class="wm-sheet-note">{{ unweighted_count }} item{{ unweighted_count|pluralize }} have no weight listed</p>
+<p class="wm-sheet-note">{{ unweighted_count }} item{{ unweighted_count|pluralize }} {{ unweighted_count|pluralize:"has,have" }} no weight listed</p>
 {% endif %}
 {% if over_capacity %}
 <p class="wm-sheet-note">Over capacity</p>

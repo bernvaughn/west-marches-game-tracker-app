@@ -21,7 +21,6 @@
     function select(i, load) {
       var all = rows();
       all.forEach(function (r) {
-        r.classList.remove("active");
         r.removeAttribute("aria-current");
       });
       if (!all.length) {
@@ -32,7 +31,6 @@
       }
       index = Math.max(0, Math.min(i, all.length - 1));
       var row = all[index];
-      row.classList.add("active");
       row.setAttribute("aria-current", "true");
       row.scrollIntoView({ block: "nearest" });
       hint("");

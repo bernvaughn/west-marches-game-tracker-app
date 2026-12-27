@@ -166,15 +166,25 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   border: 1px solid var(--wm-border);
   border-radius: .5rem;
 }
-.wm-filter-group { display: flex; flex-direction: column; gap: .35rem; }
-.wm-filter-group > span {
+.wm-downtime-filters .wm-filter-group {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+}
+.wm-downtime-filters .wm-filter-group > span {
   display: block;
-  margin-bottom: .15rem;
+  min-width: 6.5rem;
+  margin-bottom: 0;
   font-size: var(--wm-text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .04em;
   color: var(--wm-text-muted);
+}
+@media (min-width: 576px) {
+  .wm-downtime-filters .wm-filter-group > span { min-width: 0; }
 }
 .wm-filter-chip {
   display: inline-flex;
@@ -190,7 +200,15 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   line-height: 1;
   user-select: none;
 }
-.wm-filter-chip input { display: none; }
+.wm-downtime-filters .wm-filter-chip { position: relative; }
+.wm-downtime-filters .wm-filter-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
 .wm-filter-chip--active,
 .wm-filter-chip:has(input:checked) {
   background: var(--wm-accent);

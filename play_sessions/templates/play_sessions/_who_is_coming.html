@@ -1,5 +1,6 @@
 {% load accounts_tags %}
 
+<div id="who-is-coming"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
 <h2>Who is coming</h2>
 
 {% if groups or unanswered %}
@@ -51,3 +52,4 @@
 {% else %}
   {% include "components/empty_state.html" with compact=True text="No active characters in this club. Players make one from the Characters page." icon="people" %}
 {% endif %}
+</div>

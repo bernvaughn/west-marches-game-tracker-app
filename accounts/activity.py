@@ -135,7 +135,7 @@ def statuses(club, memberships):
             result[m.pk] = INACTIVE
         elif not hide_new and _would_be_new(m.pk, m.created, played, now):
             result[m.pk] = NEW
-        elif cutoff is None:
+        elif cutoff is None or m.created > cutoff:
             result[m.pk] = ACTIVE
         else:
             seen = [t for t in (m.last_seen, latest.get(m.pk)) if t is not None]

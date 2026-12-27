@@ -152,7 +152,7 @@ def item_values(club) -> dict[int, int]:
 
     Uses item_holdings plus one query for the items (club-scoped).
     Stacked items use StackedPricingService.sale_price(item, qty, 100).
-    Non-stacked use value_cp * qty. Matches junk._base_value rule.
+    Non-stacked use value_cp * qty. Matches junk.units_value rule.
     """
     key = ("item_values", club.pk)
 

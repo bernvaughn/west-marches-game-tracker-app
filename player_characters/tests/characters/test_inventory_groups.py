@@ -116,7 +116,9 @@ def test_starring_a_pack_item_moves_it_to_favorites(club, login, player, charact
     assert groups(sheet(login, player, club, character))["favorites"] == [item.name]
 
 
-def test_fully_junk_item_folds_and_partly_junk_stays(club, login, player, character, item):
+def test_fully_junk_item_leaves_pack_and_partly_junk_stays_too(
+    club, login, player, character, item
+):
     other = make(club, "Torch", value_cp=100)
     give(character, item, 2)
     give(character, other, 3)
@@ -124,14 +126,14 @@ def test_fully_junk_item_folds_and_partly_junk_stays(club, login, player, charac
     set_junk(character, other, 1, player)
     resp = sheet(login, player, club, character)
     fold = resp.context["junk_fold"]
-    assert fold.count == 1
-    assert [r["item"] for r in fold.rows] == [item]
-    assert fold.value_cp == item.value_cp
+    assert fold.count == 3
+    assert [r["item"] for r in fold.rows] == [item, other]
+    assert fold.value_cp == item.value_cp * 2 + 100
     assert groups(resp)["pack"] == ["Torch"]
     html = resp.content.decode()
     assert 'aria-expanded="false" aria-controls="inventory-junk-body"' in html
     assert 'id="inventory-junk-body"' in html
-    assert "Junk: 1 item" in html
+    assert "Junk: 3 items" in html
 
 
 def test_tags_are_text(club, login, player, character, armor):

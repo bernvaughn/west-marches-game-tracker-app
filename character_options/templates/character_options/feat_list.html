@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Feats - {{ club.name }}{% endblock %}
 
@@ -26,3 +27,5 @@
   {% include "character_options/_content_table.html" %}
 </div>
 {% endblock %}
+
+{% block extra_scripts %}<script src="{% static 'js/effect_rows.js' %}" defer></script>{% endblock %}

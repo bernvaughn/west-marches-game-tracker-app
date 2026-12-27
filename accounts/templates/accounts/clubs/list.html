@@ -4,12 +4,17 @@
 {% url 'site_club_new' as new_url %}
 {% include "components/page_header.html" with title="Clubs" subtitle="Every club on this site." action_url=new_url action_label="New club" action_icon="plus-lg" %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Name</th><th>Owner</th><th>Plan</th><th class="num">Members</th></tr></thead>
+  <thead><tr><th class="d-sm-none">Club</th><th class="wm-col-optional">Name</th><th class="wm-col-optional">Owner</th><th class="wm-col-optional">Plan</th><th class="wm-col-optional num">Members</th></tr></thead>
   <tbody>
   {% for c in clubs %}
-    <tr><td><a class="wm-row-link" href="{% url 'club_home' c.slug %}">{{ c.name }}</a></td>{% if c.is_sandbox %}<td>Demo sandbox</td><td>Unlimited</td>{% elif c.owner %}<td>{{ c.owner.display_name|default:c.owner.email }} ({{ c.owner.email }})</td><td>{{ c.owner.get_plan_display }}</td>{% else %}<td>No owner</td><td></td>{% endif %}<td class="num">{{ c.member_count }} member{{ c.member_count|pluralize }}</td></tr>
+    <tr>
+    <td class="d-sm-none text-break"><a class="wm-row-link" href="{% url 'club_home' c.slug %}">{{ c.name }}</a>
+      <span class="d-block small text-body-secondary">{% if c.is_sandbox %}Demo sandbox{% elif c.owner %}{% if c.owner.display_name %}{{ c.owner.display_name }} ({{ c.owner.email }}){% else %}{{ c.owner.email }}{% endif %}{% else %}No owner{% endif %}</span>
+      <span class="d-block small text-body-secondary">Plan: {% if c.is_sandbox %}Unlimited{% elif c.owner %}{{ c.owner.get_plan_display }}{% else %}—{% endif %}</span>
+      <span class="d-block small text-body-secondary">{{ c.member_count }} member{{ c.member_count|pluralize }}</span></td>
+    <td class="wm-col-optional"><a class="wm-row-link" href="{% url 'club_home' c.slug %}">{{ c.name }}</a></td>{% if c.is_sandbox %}<td class="wm-col-optional">Demo sandbox</td><td class="wm-col-optional">Unlimited</td>{% elif c.owner %}<td class="wm-col-optional text-break">{% if c.owner.display_name %}{{ c.owner.display_name }} ({{ c.owner.email }}){% else %}{{ c.owner.email }}{% endif %}</td><td class="wm-col-optional">{{ c.owner.get_plan_display }}</td>{% else %}<td class="wm-col-optional">No owner</td><td class="wm-col-optional">—</td>{% endif %}<td class="wm-col-optional num">{{ c.member_count }} member{{ c.member_count|pluralize }}</td></tr>
   {% empty %}
-    {% include "components/data_table_empty.html" with cols=4 text="No clubs yet." %}
+    {% include "components/data_table_empty.html" with cols=5 text="No clubs yet." %}
   {% endfor %}
   </tbody>
 </table></div>

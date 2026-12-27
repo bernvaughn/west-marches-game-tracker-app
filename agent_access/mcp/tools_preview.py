@@ -4,6 +4,7 @@ import dataclasses
 from typing import Any
 
 from character_build import ability_methods, preview
+from character_build.training import Training
 from player_characters.classes import prefetch_classes
 from player_characters.models import Character
 
@@ -85,7 +86,7 @@ def preview_character(
     choices: list[dict[str, Any]] | None = None,
     from_character_id: int | None = None,
 ) -> dict[str, Any]:
-    """Preview a character sheet for a build. It saves nothing and writes no row.
+    """Preview a character sheet with armor and weapon training. It saves nothing and writes no row.
 
     Use it to check a class, subclass, species or feature at any level, such as 3, 5
     or 11, without making a character. It reads club options, active or archived,
@@ -112,7 +113,9 @@ def preview_character(
     Returns: `total_level`, `proficiency_bonus`, `class_levels`, `abilities`, `saves`,
     `skills`, `tools`, `features`, `pending_choices`, `pending_parts`, `sheet_numbers`,
     `ac`, `max_hp`, `hit_points`, `spellcasting`, `warnings` and `input` (the normalized
-    input). An invalid pick is dropped and `warnings` names the feature.
+    input). `armor_training` and `weapon_training` list grants as `{key, label, sources}`.
+    `training_known` is false when the sheet lacks data to judge training.
+    An invalid pick is dropped and `warnings` names the feature.
     """
     try:
         with preview.refuse_writes():
@@ -148,7 +151,11 @@ def preview_character(
             if choices is not None:
                 changes["choices"] = _choice_picks(choices)
             inp = dataclasses.replace(base, **changes)
-            sheet = preview.preview_sheet(ctx.club, inp, scope=preview.Scope.STAFF)
+            character, state, warnings = preview.preview_state(
+                ctx.club, inp, scope=preview.Scope.STAFF
+            )
+            sheet = preview.sheet_from_state(character, state, warnings)
+            grants = Training(character, state).as_dict()
     except preview.PreviewError as error:
         raise ToolError(str(error)) from error
-    return {**sheet.as_dict(), "input": dataclasses.asdict(inp)}
+    return {**sheet.as_dict(), **grants, "input": dataclasses.asdict(inp)}

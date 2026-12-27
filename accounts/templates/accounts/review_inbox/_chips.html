@@ -1,0 +1,6 @@
+<nav id="inbox-chips" class="mb-3"{% if oob %} hx-swap-oob="true"{% endif %} aria-label="Filter by source">
+  <a class="btn btn-sm {% if not source_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounts:review_inbox' club.slug %}">All ({{ total }})</a>
+  {% for source, count in source_counts %}
+  <a class="btn btn-sm {% if source_filter == source.key %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'accounts:review_inbox' club.slug %}?source={{ source.key }}">{{ source.label }} ({{ count }})</a>
+  {% endfor %}
+</nav>

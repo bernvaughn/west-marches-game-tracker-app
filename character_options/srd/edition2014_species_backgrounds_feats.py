@@ -72,7 +72,11 @@ _SMALL = _f("Size", "Your size is Small.")
 
 
 def _dragon(name, damage, breath):
-    return SrdOption(name, f"{damage} damage. Breath Weapon: {breath}.")
+    return SrdOption(
+        name,
+        f"{damage} damage. Breath Weapon: {breath}.",
+        effects=({"target": "resistance", "key": damage.lower(), "amount": "resistance"},),
+    )
 
 
 _LINE = "5 by 30 ft. line (Dex save)"

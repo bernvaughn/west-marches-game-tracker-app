@@ -191,6 +191,15 @@
   }
 }
 
+/* The action block sits under the sheet. */
+.wm-sheet-manage {
+  margin-top: var(--wm-space-4);
+}
+.wm-sheet-manage-title {
+  margin-bottom: var(--wm-space-2);
+  color: var(--wm-text-muted, inherit);
+}
+
 /* Toolbar on the sheet page: tighter gap on phones so actions fit in <= 3 rows. */
 .wm-sheet-toolbar {
   gap: var(--wm-space-2);
@@ -214,7 +223,7 @@
 .wm-sheet-shop .form-switch { margin: 0; }
 @media (max-width: 575.98px) {
   .wm-sheet-shop .form-switch { padding-left: 0; }
-  .wm-sheet-shop .wm-sheet-note a { display: inline-flex; align-items: center; min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); }
+  .wm-sheet-shop .wm-sheet-note a { display: inline; padding: calc((var(--wm-size-touch) - 1lh) / 2) 0; }
 }
 
 /* Slips picker (U84): 44 px tick targets. */
@@ -418,7 +427,7 @@
   .wm-sheet-inventory .wm-inv-table td:first-child { grid-column: 1; grid-row: 1 / span 2; }
   .wm-sheet-inventory .wm-inv-table td.wm-col-qty { grid-column: 2; grid-row: 1; text-align: end; }
   .wm-sheet-inventory .wm-inv-table td.wm-row-actions-cell {
-    grid-column: 2; grid-row: 2; display: flex; align-items: center; justify-content: flex-end;
+    grid-column: 2; grid-row: 2; display: flex; align-items: center; justify-content: flex-end; width: auto; /* undoes width: 1% from components.css */
   }
   .wm-sheet-inventory .wm-inv-table td.wm-col-value,
   .wm-sheet-inventory .wm-inv-table td.wm-col-weight { display: none; }
@@ -612,15 +621,13 @@
 @media (max-width: 575.98px) {
   .wm-spell-tally { flex-wrap: nowrap; }
   .wm-spell-tally-list {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    white-space: nowrap;
+    flex-wrap: wrap;
+    white-space: normal;
     min-width: 0;
     font-size: 0.875rem;
     line-height: 1.25;
   }
-  .wm-spell-tally-list li { flex: 0 0 auto; }
-  .wm-spell-tally-list strong { display: block; }
+  .wm-spell-tally-list li { flex: 0 1 auto; min-width: 0; }
   .wm-spell-tally > form { flex: 0 0 auto; }
 }
 
@@ -682,7 +689,9 @@
 .wm-spell-strip-label { font-family: var(--wm-font-heading); font-size: var(--wm-text-sm); margin: 0 0 var(--wm-space-1); }
 .wm-spell-numbers { display: flex; flex-wrap: wrap; gap: var(--wm-space-2); }
 .wm-spell-number, .wm-spell-slots { border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); padding: 0 var(--wm-space-2); min-width: 0; }
+.wm-spell-number { flex: 1 1 0; }
 .wm-spell-number[open], .wm-spell-slots[open] { flex: 1 1 100%; }
+.wm-spell-number-name, .wm-spell-number-value { white-space: nowrap; }
 .wm-spell-number > summary, .wm-spell-slots > summary, .wm-sheet-spell-summary {
   min-height: var(--wm-size-touch); display: flex; align-items: center; gap: var(--wm-space-2); cursor: pointer;
 }
@@ -697,8 +706,9 @@
 .wm-sheet-spell-summary { display: grid; gap: 1px; align-content: center; padding: var(--wm-space-1) 0; }
 .wm-sheet-spell-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-1) var(--wm-space-2); min-width: 0; }
 .wm-sheet-spell-name { font-weight: 600; }
-.wm-sheet-spell-meta { font-size: var(--wm-text-xs); color: var(--wm-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wm-sheet-spell-facts { flex-wrap: nowrap; overflow: hidden; }
+.wm-sheet-spell-meta { font-size: var(--wm-text-xs); color: var(--wm-text-muted); }
+.wm-sheet-spell-facts { flex-wrap: wrap; }
+.wm-sheet-spell-facts .wm-fact-chip { white-space: normal; max-width: 100%; }
 .wm-sheet-spell-body { padding: var(--wm-space-1) 0 var(--wm-space-2); border-top: 1px solid var(--wm-border); }
 @media (min-width: 768px) {
   .wm-sheet-spells-layout { grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); align-items: start; }

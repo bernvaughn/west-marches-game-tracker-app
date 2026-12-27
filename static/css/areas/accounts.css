@@ -678,6 +678,12 @@
   gap: var(--wm-space-2, 0.5rem);
 }
 
+.wm-inbox-row[aria-current="true"] {
+  background: var(--wm-surface-sunken);
+  box-shadow: inset 4px 0 0 var(--wm-accent);
+  color: var(--wm-text);
+}
+
 .wm-inbox-title {
   flex: 1 1 16rem;
   min-width: 0;

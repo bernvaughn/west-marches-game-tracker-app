@@ -43,3 +43,4 @@
 {% else %}
 {% include "components/empty_state.html" with text="Nothing is waiting for you. New requests show up here when players send them." icon="inboxes" %}
 {% endif %}
+{% if oob %}{% include "accounts/review_inbox/_chips.html" %}{% include "components/_approvals_dropdown.html" %}{% endif %}

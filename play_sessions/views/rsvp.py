@@ -14,6 +14,8 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from core.redirects import safe_next_url
 
+from .. import core
+from ..hooks_attendance import _who_is_coming_context
 from ..hooks_calendar import _next_session_ctx
 from ..hooks_rsvp import _rsvp_section_context
 from ..models import PlayerRSVP, PlaySession
@@ -97,6 +99,17 @@ def rsvp_set(request, club_slug, pk):
         else:
             context = _rsvp_section_context(request, session)
             html = render_to_string("play_sessions/_rsvp_section.html", context, request=request)
+            if not core.can_manage_sessions(request.user, session.club):
+                html += render_to_string(
+                    "play_sessions/_who_is_coming.html",
+                    {
+                        "session": session,
+                        "club": session.club,
+                        **_who_is_coming_context(request, session),
+                        "oob": True,
+                    },
+                    request=request,
+                )
         return set_hx_headers(HttpResponse(html), trigger=trigger)
 
     # Use a toast when the redirect has an anchor so the confirmation

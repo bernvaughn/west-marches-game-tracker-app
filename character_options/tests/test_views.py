@@ -896,7 +896,7 @@ def test_class_usage_counts_are_independent(
 
     response = login(club_admin).get(reverse("character_options:list", args=[club.slug, "classes"]))
     html = response.content.decode()
-    assert f'<td class="text-center">{chars}</td>' in html
+    assert f'<td class="text-center wm-col-optional">{chars}</td>' in html
     assert f'wm-col-optional">{entries}</td>' in html
 
 

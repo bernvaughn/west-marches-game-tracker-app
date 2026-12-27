@@ -6,7 +6,7 @@
       <tr>
         <th>Name</th>
         {% if kind == "classes" %}<th class="text-center">Hit die</th>{% endif %}
-        <th class="text-center">Characters</th>
+        <th class="text-center wm-col-optional">Characters</th>
         <th class="text-center wm-col-optional">Equipment entries</th>
         <th class="actions"><span class="visually-hidden">Actions</span></th>
       </tr>
@@ -15,7 +15,7 @@
       {% for option in options %}
       <tr>
         <td>
-          {{ option.name }}
+          <a href="{% url 'character_options:edit' club.slug kind option.pk %}" hx-get="{% url 'character_options:edit' club.slug kind option.pk %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>{{ option.name }}</a>
           {% include "character_options/_edition_badge.html" with row=option %}
           {% if option.is_srd %}{% if option.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
           {% if not option.is_active %}
@@ -28,93 +28,22 @@
             <a href="{% url 'character_options:subclass_list' club.slug option.pk %}">Subclasses ({{ option.subclass_count }})</a>
             {% endif %}
             {% preview_option_url club option as preview_url %}
-            <span aria-hidden="true">&middot;</span>
-            <a href="{{ preview_url }}" aria-label="Preview {{ option.name }}">Preview</a>
+            <span class="d-none d-sm-inline"><span aria-hidden="true">&middot;</span>
+            <a href="{{ preview_url }}" aria-label="Preview {{ option.name }}">Preview</a></span>
           </div>
         </td>
         {% if kind == "classes" %}
         <td class="text-center">{% if option.hit_die %}{{ option.get_hit_die_display }}{% else %}<span aria-hidden="true">—</span><span class="visually-hidden">Not set</span>{% endif %}</td>
         {% endif %}
-        <td class="text-center">{{ option.character_count }}</td>
+        <td class="text-center wm-col-optional">{{ option.character_count }}</td>
         <td class="text-center wm-col-optional">{{ option.entry_count }}</td>
         <td class="actions wm-row-actions-cell">
-          <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ option }}">
-            <a href="{% url 'character_options:edit' club.slug kind option.pk %}"
-               hx-get="{% url 'character_options:edit' club.slug kind option.pk %}"
-               hx-target="#app-modal .modal-content"
-               hx-swap="innerHTML"
-               data-app-modal
-               class="btn btn-sm btn-outline-secondary"
-               data-wm-tooltip
-               title="Edit {{ option }}"
-               aria-label="Edit {{ option }}">
-              {% include "components/icon.html" with name="pencil" %}
-            </a>
-
-            {% if option.is_active %}
-            <form method="post" action="{% url 'character_options:archive' club.slug kind option.pk %}"
-                  class="d-inline-flex">
-              {% csrf_token %}
-              <button type="submit"
-                      class="btn btn-sm btn-outline-secondary"
-                      data-wm-tooltip
-                      title="Archive {{ option }}"
-                      aria-label="Archive {{ option }}">
-                {% include "components/icon.html" with name="archive" %}
-              </button>
-            </form>
-            {% else %}
-            <form method="post" action="{% url 'character_options:restore' club.slug kind option.pk %}"
-                  class="d-inline-flex">
-              {% csrf_token %}
-              <button type="submit"
-                      class="btn btn-sm btn-outline-success"
-                      data-wm-tooltip
-                      title="Restore {{ option }}"
-                      aria-label="Restore {{ option }}">
-                {% include "components/icon.html" with name="archive" %}
-              </button>
-            </form>
-            {% endif %}
-
-            <a href="{% url 'character_options:delete' club.slug kind option.pk %}"
-               hx-get="{% url 'character_options:delete' club.slug kind option.pk %}"
-               hx-target="#app-modal .modal-content"
-               hx-swap="innerHTML"
-               data-app-modal
-               class="btn btn-sm btn-outline-danger"
-               data-wm-tooltip
-               title="Delete {{ option }}"
-               aria-label="Delete {{ option }}">
-              {% include "components/icon.html" with name="trash" %}
-            </a>
-
-            <form method="post" action="{% url 'character_options:move' club.slug kind option.pk %}"
-                  class="d-inline-flex">
-              {% csrf_token %}
-              <input type="hidden" name="direction" value="up">
-              <button type="submit"
-                      class="btn btn-sm btn-outline-primary"
-                      title="Move up"
-                      aria-label="Move {{ option }} up"
-                      {% if forloop.first %}disabled{% endif %}>
-                {% include "components/icon.html" with name="chevron-up" %}
-              </button>
-            </form>
-
-            <form method="post" action="{% url 'character_options:move' club.slug kind option.pk %}"
-                  class="d-inline-flex">
-              {% csrf_token %}
-              <input type="hidden" name="direction" value="down">
-              <button type="submit"
-                      class="btn btn-sm btn-outline-primary"
-                      title="Move down"
-                      aria-label="Move {{ option }} down"
-                      {% if forloop.last %}disabled{% endif %}>
-                {% include "components/icon.html" with name="chevron-down" %}
-              </button>
-            </form>
-          </div>
+          {% url 'character_options:edit' club.slug kind option.pk as edit_url %}
+          {% url 'character_options:archive' club.slug kind option.pk as archive_url %}
+          {% url 'character_options:restore' club.slug kind option.pk as restore_url %}
+          {% url 'character_options:delete' club.slug kind option.pk as delete_url %}
+          {% url 'character_options:move' club.slug kind option.pk as move_url %}
+          {% include "character_options/_row_actions.html" with row=option edit_modal=True edit_url=edit_url archive_url=archive_url restore_url=restore_url delete_url=delete_url move_url=move_url preview_url=preview_url is_first=forloop.first is_last=forloop.last %}
         </td>
       </tr>
       {% empty %}

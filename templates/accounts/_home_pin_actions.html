@@ -1,0 +1,46 @@
+{% comment %}
+_home_pin_actions: the actions of one pinned row (U572).
+
+Context: pin, forloop (from the caller), club, menu. A middle row has three
+actions, so it gets one worded Actions dropdown; other rows show buttons.
+{% endcomment %}
+{% if menu %}
+<div class="dropdown ms-auto">
+  <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for {{ pin.label }}">Actions</button>
+  <ul class="dropdown-menu dropdown-menu-end">
+{% else %}
+<div class="ms-auto d-flex gap-2" role="group" aria-label="Actions for {{ pin.label }}">
+{% endif %}
+{% if not forloop.first %}
+{% if menu %}<li>{% endif %}
+<form class="wm-inline-form" method="post" action="{% url 'accounts:home_pin_move' club.slug %}" hx-post="{% url 'accounts:home_pin_move' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
+  {% csrf_token %}
+  <input type="hidden" name="url_name" value="{{ pin.url_name }}">
+  <input type="hidden" name="direction" value="up">
+  <button type="submit" class="{% if menu %}dropdown-item{% else %}btn btn-sm btn-outline-secondary{% endif %}" aria-label="Move {{ pin.label }} up">Move up</button>
+</form>
+{% if menu %}</li>{% endif %}
+{% endif %}
+{% if not forloop.last %}
+{% if menu %}<li>{% endif %}
+<form class="wm-inline-form" method="post" action="{% url 'accounts:home_pin_move' club.slug %}" hx-post="{% url 'accounts:home_pin_move' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
+  {% csrf_token %}
+  <input type="hidden" name="url_name" value="{{ pin.url_name }}">
+  <input type="hidden" name="direction" value="down">
+  <button type="submit" class="{% if menu %}dropdown-item{% else %}btn btn-sm btn-outline-secondary{% endif %}" aria-label="Move {{ pin.label }} down">Move down</button>
+</form>
+{% if menu %}</li>{% endif %}
+{% endif %}
+{% if menu %}<li>{% endif %}
+<form class="wm-inline-form" method="post" action="{% url 'accounts:home_unpin' club.slug %}" hx-post="{% url 'accounts:home_unpin' club.slug %}" hx-target="#home-pinned" hx-swap="outerHTML">
+  {% csrf_token %}
+  <input type="hidden" name="url_name" value="{{ pin.url_name }}">
+  <button type="submit" class="{% if menu %}dropdown-item text-danger{% else %}btn btn-sm btn-outline-danger{% endif %}" aria-label="Unpin {{ pin.label }}">Unpin</button>
+</form>
+{% if menu %}</li>{% endif %}
+{% if menu %}
+  </ul>
+</div>
+{% else %}
+</div>
+{% endif %}

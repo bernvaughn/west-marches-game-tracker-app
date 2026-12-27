@@ -10,6 +10,7 @@ from character_ac.worn import works_out, worn_state
 from character_build import ability_methods, ability_scores, choices, hit_points, numbers
 from character_build import build as character_build
 from character_build import feature_numbers as build_numbers
+from character_build.training import Training
 from character_options import effects as effect_rules
 from character_options import rules
 from character_options.models import (
@@ -271,9 +272,11 @@ def _hit_points(character, state) -> dict[str, Any]:
     }
 
 
-def build_block(character) -> dict[str, Any]:
+def build_block(character, *, training=None) -> dict[str, Any]:
     """Return the `build` block of get_character. Loads the build once."""
-    state = character_build.load_build(character)
+    if training is None:
+        training = Training(character, character_build.load_build(character))
+    state = training.state
     # Load the worn state once. MCP has no request memo, so a second load is a second query set.
     ws = worn_state(character, build=state)
     worn_for_numbers = ws if works_out(character, ws) else None
@@ -367,6 +370,7 @@ def build_block(character) -> dict[str, Any]:
             {"key": row.key, "label": row.label, "sources": list(row.sources)}
             for row in character_build.resistance_rows(character, build=state)
         ],
+        **training.as_dict(),
         "features": features,
         "pending_choices": pending,
         "sheet_numbers": _sheet_numbers(sheet),
