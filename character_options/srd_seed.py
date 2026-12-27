@@ -23,8 +23,10 @@ holds the old seeded count (see `PREVIOUS_SRD_CHOICE`).
 
 It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
 when its list is empty, or when it holds the SRD list without its armor training (the list
-an earlier release seeded). A list a club set is never overwritten. Each fill is checked with
-`effect_errors` first; a bad list is a conflict and writes nothing.
+an earlier release seeded). Options have no edit flag, so we keep and report an option
+with a changed description or an effects list that is not an earlier SRD list. Each fill is
+checked with
+`effect_errors` first. A bad list is a conflict and writes nothing.
 
 It fills a blank `hit_die` on a class with an SRD name (see `srd.hit_dice`). A die a club set
 is never changed, and a class with another name is left blank.
@@ -428,14 +430,24 @@ def _fill_feature_effects(existing, srd, edition, report, label):
     if not rows:
         return
     _fill_effects(rows, srd.effects, "feature", report, label, srd.name, srd.choice_kind)
+    existing_options = FeatureOption.objects.filter(feature__in=rows)
     for option in srd.options:
         if not option.effects:
             continue
-        matches = [
-            o
-            for o in FeatureOption.objects.filter(feature__in=rows)
-            if o.name.lower() == option.name.lower()
-        ]
+        matches = []
+        expected = normalize(list(option.effects))
+        for row in existing_options:
+            if row.name.lower() != option.name.lower():
+                continue
+            if row.effects == expected:
+                continue
+            earlier = [e for e in expected if e["target"] != "armor_training"]
+            custom = row.effects and row.effects != earlier
+            if custom or row.description != option.description:
+                report.kept_edited.append(f"{label} / {srd.name} / {row.name}")
+                report.lines.append(f"  {label}: kept edited option {row.name}")
+                continue
+            matches.append(row)
         _fill_effects(matches, option.effects, "option", report, label, option.name)
 
 
