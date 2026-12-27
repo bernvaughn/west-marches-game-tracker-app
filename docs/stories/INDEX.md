@@ -1496,6 +1496,7 @@ Next round: 352
 | U1764 | The sheet comes first and the action buttons sit below it | [round-348-sheet-actions-below.md](round-348-sheet-actions-below.md) |
 | U1765 | The play copy tab strip shows that it scrolls | [round-349-play-copy-tab-strip.md](round-349-play-copy-tab-strip.md) |
 | U1766 | See the first item on a phone | [round-350-items-phone-top.md](round-350-items-phone-top.md) |
+| U1767 | Find and edit a shop line on a phone | [round-349-shop-editor.md](round-349-shop-editor.md) |
 | U1767 | Set up an enchantment on a phone | [round-351-enchantment-form-phone.md](round-351-enchantment-form-phone.md) |
 
 ## Files
@@ -1842,6 +1843,7 @@ Next round: 352
 - [round-347-phone-spells-abilities-layout.md](round-347-phone-spells-abilities-layout.md): Round 347: Spells and Abilities tabs fit a phone (2026-12-26)
 - [round-348-sheet-actions-below.md](round-348-sheet-actions-below.md): Round 348: Sheet action buttons sit below the sheet (2026-12-26)
 - [round-349-play-copy-tab-strip.md](round-349-play-copy-tab-strip.md): Round 349: Play copy tab strip (2026-12-27)
+- [round-349-shop-editor.md](round-349-shop-editor.md): Round 349: Shop editor sections (2026-12-27)
 - [round-350-items-phone-top.md](round-350-items-phone-top.md): Round 350: Items on a phone
 - [round-351-enchantment-form-phone.md](round-351-enchantment-form-phone.md): Round 351: Enchantment editor on a phone (2026-12-27)
 - [shops.md](shops.md): Shops: stories from your answers
