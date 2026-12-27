@@ -24,7 +24,8 @@ holds the old seeded count (see `PREVIOUS_SRD_CHOICE`).
 It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
 when its list is empty, or when it holds the SRD list without its armor training (the list
 an earlier release seeded). Options have no edit flag, so we keep and report an option
-with a changed description or a different nonempty effects list. Each fill is checked with
+with a changed description or an effects list that is not an earlier SRD list. Each fill is
+checked with
 `effect_errors` first. A bad list is a conflict and writes nothing.
 
 It fills a blank `hit_die` on a class with an SRD name (see `srd.hit_dice`). A die a club set
@@ -440,7 +441,9 @@ def _fill_feature_effects(existing, srd, edition, report, label):
                 continue
             if row.effects == expected:
                 continue
-            if row.effects or row.description != option.description:
+            earlier = [e for e in expected if e["target"] != "armor_training"]
+            custom = row.effects and row.effects != earlier
+            if custom or row.description != option.description:
                 report.kept_edited.append(f"{label} / {srd.name} / {row.name}")
                 report.lines.append(f"  {label}: kept edited option {row.name}")
                 continue
