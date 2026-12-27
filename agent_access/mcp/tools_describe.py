@@ -138,9 +138,8 @@ def _effects_rule() -> str:
     amounts = ", ".join(key for key, _label in effect_rules.AMOUNTS)
     conditions = ", ".join(key for key, _label in effect_rules.CONDITIONS)
     return (
-        "An effect says what a feat, feature or option does to a sheet number. "
-        f"An item holds at most {effect_rules.EFFECTS_MAX} effects, as a list in `effects`. "
-        "An effect is {id, target, key, amount, value, ability, cap, condition, with_save}. "
+        f"Feats, features and options take up to {effect_rules.EFFECTS_MAX} effects in `effects`. "
+        "Each is {id, target, key, amount, value, ability, cap, condition, with_save}. "
         f"target is one of: {targets}. "
         f"amount is one of: {amounts}. "
         f"value is a whole number from {effect_rules.VALUE_MIN} to {effect_rules.VALUE_MAX}, "
@@ -151,17 +150,17 @@ def _effects_rule() -> str:
         'Example: {"target":"speed","amount":"level_table","condition":"no_armor_no_shield"}. '
         f"cap is {effect_rules.CAP_MIN} to {effect_rules.CAP_MAX}, only on an ability. "
         f"condition is one of: {conditions}. "
-        "An id fills in when left out. proficient and expertise grant a proficiency: "
-        "proficient works on a skill, a save, weapon_training or armor_training, "
-        "expertise on a skill only. "
-        'Skill key "all" and amount proficient give all skills: '
-        '{"target":"skill","key":"all","amount":"proficient"}. '
+        "Omit id to generate it. proficient grants a skill, save, weapon_training or "
+        'armor_training. For all skills use {"target":"skill","key":"all","amount":"proficient"}. '
+        "expertise applies only to skills. "
+        '{"target":"skill","key":"all","amount":"half_proficiency"} (always, value 0) '
+        "adds half the Proficiency Bonus, rounded down, to skills without proficiency "
+        "and to initiative under 2014 rules. "
         "proficient_or_expertise (skill only, value 0, no while_on or key all) gives "
         "proficiency, or Expertise if already proficient. Example: "
         '{"target":"skill","key":"choice","choose":{"count":1,"from":["arcana","history"],'
         '"same_max":1},"amount":"proficient_or_expertise"}. '
-        "advantage gives advantage on initiative rolls. It works on initiative only, with value 0, "
-        "condition always and no number. "
+        "advantage is for initiative only (value 0, always). "
         'A player choice has key "choice" and a `choose` of {count, from, same_max}: '
         f"count is 1 to {effect_rules.CHOOSE_COUNT_MAX}, and `from` is empty for any. "
         "A feature with a choice_kind cannot hold one. "
@@ -181,16 +180,14 @@ def _effects_rule() -> str:
         "target spellcasting gives a casting ability as its key and takes only the amounts "
         "full_caster, half_caster, third_caster, pact_magic or no_slots. Example, Wizard: "
         '{"target":"spellcasting","key":"intelligence","amount":"full_caster"}. '
-        "The target resistance takes a damage type key, amount resistance, "
-        "value 0 and condition always, as in "
+        "Use a damage type key for resistance (value 0, always): "
         '{"target":"resistance","key":"fire","amount":"resistance"}. '
         "The target temp_hp is for a feature only, with condition always. Use amount "
         f"proficiency_times with value 1 to {effect_rules.PROFICIENCY_TIMES_MAX} for the "
         "proficiency bonus times the value, or fixed with value 1 to "
         f"{effect_rules.TEMP_HP_FIXED_MAX}. "
         'Example, Shifting: {"target":"temp_hp","amount":"proficiency_times","value":2}. '
-        "The target attack takes the key melee or ranged, amount fixed, condition always. "
-        "It adds to those attack rows. Example, Archery: "
+        "attack adds a fixed bonus to melee or ranged attacks (always). Archery: "
         '{"target":"attack","key":"ranged","amount":"fixed","value":2}. '
         "The target weapon_training takes a weapon key, amount proficient, condition "
         "always. When the starting class has one, only the listed weapons get the proficiency "

@@ -258,6 +258,28 @@ def hero(club, character, fighter):
     return character
 
 
+@pytest.mark.story("U1765")
+def test_agent_proposes_half_proficiency_and_reads_the_source(call, secret, conn, hero):
+    effect = {"target": "skill", "key": "all", "amount": "half_proficiency"}
+    hero.wisdom = 12
+    hero.save()
+    name = "Jack of All Trades"
+    change = _approved(conn, "feat_create", {"name": name, "effects": [effect]})
+    CharacterChoice.objects.create(
+        character=hero, feature=hero.slot_feature, slot=0, feat_id=change.applied["feat_id"]
+    )
+    err, res = call(secret, "get_character", character_id=hero.pk)
+    assert not err
+    rows = _data(res)["build"]["sheet_numbers"]
+    skills = [row for row in rows if row["target"] == "skill"]
+    assert len(skills) == 18
+    for row in skills:
+        assert any(
+            line["label"] == name and line["amount"] == 1 and line["counted"]
+            for line in row["lines"]
+        )
+
+
 def test_get_character_numbers_parts_and_pending(call, secret, club, hero):
     tough = factories.tough(club)
     CharacterChoice.objects.create(
