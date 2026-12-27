@@ -1,6 +1,6 @@
 """U1270-U1274: a downtime action can have a per-week limit per character."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from django.urls import reverse
@@ -145,6 +145,9 @@ def test_week_starts_monday_in_club_zone(club, limited, character, player, monke
     club.save()
     character.refresh_from_db()
     services.award(character, 5)
+    # The fixture's start_date follows the real clock; pin it before the clock is pinned.
+    limited.start_date = date(2027, 1, 1)
+    limited.save()
     # Auckland is UTC+13 in January. 2027-01-10 (Sunday) 10:30 UTC is Sunday 23:30 local.
     monkeypatch.setattr(
         "django.utils.timezone.now", lambda: datetime(2027, 1, 10, 10, 30, tzinfo=UTC)

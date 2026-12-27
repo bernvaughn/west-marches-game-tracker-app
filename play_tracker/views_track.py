@@ -356,5 +356,9 @@ def undo(request, club_slug, copy_pk):
         change = services.undo_last(copy, by=request.membership)
     except services.ReadOnlyCopy:
         return _fail(request, copy, "This play copy is read only.", 409)
-    text = "Nothing to undo." if change is None else _announce(copy, change.summary)
+    text = (
+        "Nothing to undo."
+        if change is None
+        else _announce(copy, f"Undone: {change.undoes.summary}")
+    )
     return _done(request, copy, text, "pc-hp")
