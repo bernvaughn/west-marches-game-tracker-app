@@ -551,7 +551,7 @@ def test_tag_row_wraps_under_the_name(transactional_db, live_server, width):
 
 @pytest.mark.story("U1760")
 @pytest.mark.browser
-def test_untrained_armor_dot_stays_with_its_badge_on_a_phone(transactional_db, live_server):
+def test_untrained_armor_row_has_no_stray_dot_on_a_phone(transactional_db, live_server):
     call_command("seed_demo", verbosity=0)
     character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
     mail = Item.objects.create(
@@ -575,19 +575,8 @@ def test_untrained_armor_dot_stays_with_its_badge_on_a_phone(transactional_db, l
             page.wait_for_load_state("networkidle")
             page.locator('[data-wm-tab-key="inventory"]').click()
             page.locator("#sheet-inventory").wait_for()
-            tops = page.evaluate(
-                """() => Array.from(document.querySelectorAll('.wm-ac-preview .text-nowrap'))
-                  .map(span => {
-                    const dot = document.createRange();
-                    dot.setStart(span.firstChild, 0);
-                    dot.setEnd(span.firstChild, 1);
-                    const badge = span.querySelector('.wm-badge').getBoundingClientRect();
-                    return [Math.round(dot.getBoundingClientRect().top),
-                            Math.round(badge.top)];
-                  })"""
-            )
+            text = page.locator(".wm-ac-preview", has_text="Not trained").first.inner_text()
         finally:
             browser.close()
-    assert tops
-    for dot_top, badge_top in tops:
-        assert abs(dot_top - badge_top) < 12
+    assert "Not trained" in text
+    assert "\u00b7" not in text, "a separator dot can start or end a line"
