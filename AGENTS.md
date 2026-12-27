@@ -45,8 +45,8 @@ Long tasks stall agents. Keep each task small.
 
 ## Tests
 
-- Tag every new test with `@pytest.mark.story("<story id>")`. Story ids are in `docs/stories/INDEX.md`.
-- Add a story to its round file in `docs/stories/`. Take ids from "Next free ids" in the index, then run `uv run python -m core.stories`. If `INDEX.md` conflicts in a merge, run the command again.
+- Tag every new test with `@pytest.mark.story("<story id>")`. Look up story ids in `docs/stories/` with `git grep` or `uv run python -m core.stories`.
+- Add a story to a round file in `docs/stories/`. Open the PR first; a draft is fine. The new id is `U<PR number>`, or `U<PR number>01`, `U<PR number>02` for more than one. Name a new round file `docs/stories/round-pr<PR number>-<slug>.md`. Never edit or commit `INDEX.md`. It is not tracked. If it conflicts in a merge, run `git rm docs/stories/INDEX.md` and continue.
 - Browser tests need Chromium and are off by default. When you change templates, JavaScript or CSS that a browser test covers, run them (`-m browser`, steps in `README.md`). If you cannot, say so in the hand-off comment.
 - CI disables migrations in tests, so a bad migration fails only on a real database.
 
@@ -84,7 +84,7 @@ List what you ran and the result, the CI result, what you could not run and why,
 ## Where things are
 
 - `README.md`: run and test commands.
-- `docs/stories/INDEX.md`: story ids.
+- `docs/stories/`: the story files. `uv run python -m core.stories` writes a local index.
 - `docs/DATA_MODEL.md`: models and seeding.
 - `docs/DEPLOY.md`: deployment.
 
