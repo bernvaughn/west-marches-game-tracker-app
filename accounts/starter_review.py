@@ -124,3 +124,12 @@ def delete(piece):
     except ProtectedError:
         return "This piece is in use, so it cannot be deleted. Edit it instead."
     return None
+
+
+def keep_all(club):
+    """Clear the Starter mark on every marked piece of the club. Return how many."""
+    total = 0
+    for model in {entry[0] for entry in KINDS.values()}:
+        scope = "tile__map__club" if model is Location else "club"
+        total += model.objects.filter(is_starter=True, **{scope: club}).update(is_starter=False)
+    return total

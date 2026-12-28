@@ -5,7 +5,7 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .. import starter_review
+from .. import htmx, starter_review
 from ..permissions import club_admin_required
 
 
@@ -25,13 +25,38 @@ def review(request, club_slug):
     )
 
 
+def _list_response(request, message):
+    response = render(
+        request,
+        "accounts/starter_review/_list.html",
+        {"club": request.club, "rows": starter_review.starter_rows(request.club)},
+    )
+    return htmx.set_hx_headers(
+        response, trigger={"toast": {"message": message, "type": "success"}}
+    )
+
+
+def _done(request, message):
+    if htmx.is_htmx(request):
+        return _list_response(request, message)
+    messages.success(request, message)
+    return redirect("accounts:starter_review", club_slug=request.club.slug)
+
+
 @club_admin_required
 @require_POST
 def keep(request, club_slug, kind, pk):
     piece = _piece_or_404(request, kind, pk)
     starter_review.keep(piece)
-    messages.success(request, "Kept. The Starter mark is gone.")
-    return redirect("accounts:starter_review", club_slug=request.club.slug)
+    return _done(request, "Kept. The Starter mark is gone.")
+
+
+@club_admin_required
+@require_POST
+def keep_all(request, club_slug):
+    count = starter_review.keep_all(request.club)
+    noun = "example" if count == 1 else "examples"
+    return _done(request, f"Kept {count} {noun}. The Starter marks are gone.")
 
 
 @club_admin_required

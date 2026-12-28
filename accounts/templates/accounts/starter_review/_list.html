@@ -1,0 +1,30 @@
+<div id="starter-list">
+{% if rows %}
+<form method="post" action="{% url 'accounts:starter_keep_all' club.slug %}" class="mb-3"
+      hx-post="{% url 'accounts:starter_keep_all' club.slug %}" hx-target="#starter-list" hx-swap="outerHTML"
+      hx-confirm="Keep all {{ rows|length }} example{{ rows|length|pluralize }}?">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-primary btn-sm">Keep everything</button>
+</form>
+<ul class="list-unstyled">
+  {% for row in rows %}
+  <li class="mb-3 pb-3 border-bottom">
+    <div class="small text-muted">{{ row.label }} {% include "components/starter_badge.html" %}</div>
+    <div class="fw-semibold mb-2">{{ row.name }}</div>
+    {% if row.note %}<p class="small mb-2">{{ row.note }}</p>{% endif %}
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{% url 'accounts:starter_keep' club.slug row.kind row.pk %}"
+            hx-post="{% url 'accounts:starter_keep' club.slug row.kind row.pk %}" hx-target="#starter-list" hx-swap="outerHTML">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Keep</button>
+      </form>
+      <a class="btn btn-outline-secondary btn-sm" href="{{ row.edit_url }}">Edit</a>
+      {% if row.can_delete %}<a class="btn btn-outline-danger btn-sm" href="{% url 'accounts:starter_delete' club.slug row.kind row.pk %}">Delete</a>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>You have looked over all of it. Nothing is left to review.</p>
+{% endif %}
+</div>

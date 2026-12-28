@@ -141,6 +141,7 @@ urlpatterns = [
     path("settings/", club_settings.club_settings, name="club_settings"),
     path("settings/plan/", plan_use.plan_use, name="club_plan_use"),
     path("starter/", starter_review.review, name="starter_review"),
+    path("starter/keep-all/", starter_review.keep_all, name="starter_keep_all"),
     path("starter/<str:kind>/<int:pk>/keep/", starter_review.keep, name="starter_keep"),
     path("starter/<str:kind>/<int:pk>/delete/", starter_review.delete, name="starter_delete"),
     path("settings/transfer/", club_transfer.club_transfer, name="club_transfer"),
