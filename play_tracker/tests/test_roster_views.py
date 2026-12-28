@@ -8,6 +8,7 @@ from accounts.models import Membership
 from play_sessions.models import PlaySession
 from play_tracker.models import PlayCopy, RosterRow
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -235,10 +236,10 @@ def test_each_gm_sees_and_clears_only_their_table(club, session, two_tables, log
         _tsave(b, club, session, tb, key=f"c{borin.pk}", field="notes", value="B note").status_code
         == 302
     )
-    page_a = a.get(_url("roster", club, session.pk)).content.decode()
+    page_a = strip_tokens(a.get(_url("roster", club, session.pk)).content.decode())
     assert "Aria" in page_a and "Borin" not in page_a
     assert "A note" in page_a and "B note" not in page_a
-    page_b = b.get(_url("roster", club, session.pk)).content.decode()
+    page_b = strip_tokens(b.get(_url("roster", club, session.pk)).content.decode())
     assert "Borin" in page_b and "Aria" not in page_b
     confirm = a.get(_url("roster_clear", club, session.pk)).content.decode()
     assert f"for {ta.label}?" in confirm.replace("&#x27;", "'")

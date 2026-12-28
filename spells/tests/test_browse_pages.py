@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.models import Membership
 from character_options.models import CharacterClass
 from spells.models import Spell
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U874")]
 
@@ -79,9 +80,9 @@ def test_filters_narrow_the_list(club, player, login):
     a.classes.add(wizard)
     Spell.objects.create(club=club, name="Beta", level=3)
     c = login(player)
-    body = c.get(list_url(club), {"level": "3"}).content.decode()
+    body = strip_tokens(c.get(list_url(club), {"level": "3"}).content.decode())
     assert "Beta" in body and "Alpha" not in body
-    body = c.get(list_url(club), {"class": str(wizard.pk)}).content.decode()
+    body = strip_tokens(c.get(list_url(club), {"class": str(wizard.pk)}).content.decode())
     assert "Alpha" in body and "Beta" not in body
 
 

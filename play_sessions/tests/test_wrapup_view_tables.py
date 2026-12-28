@@ -18,6 +18,7 @@ from play_sessions.models import (
 )
 from play_sessions.tables import default_table
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U993")]
 User = get_user_model()
@@ -121,7 +122,7 @@ def test_undo_takes_back_only_own_table(login, club, session, two, game_master, 
 def test_page_lists_only_the_tables_characters(login, club, session, two, game_master):
     ta, tb, a, b = two
     page = login(game_master).get(url(club, session, ta))
-    html = page.content.decode()
+    html = strip_tokens(page.content.decode())
     assert f'name="c{a.pk}-xp"' in html
     assert f'name="c{b.pk}-xp"' not in html
     assert "Bram" not in html
@@ -185,7 +186,7 @@ def test_other_gm_sees_a_named_table_read_only(login, club, session, two, gm_b):
     ta, tb, a, b = two
     client = login(gm_b)
     page = client.get(url(club, session, ta))
-    html = page.content.decode()
+    html = strip_tokens(page.content.decode())
     assert page.status_code == 200
     assert f"c{a.pk}-" not in html
     assert "Undo" not in html
