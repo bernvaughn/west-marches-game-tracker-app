@@ -8,6 +8,7 @@ from agent_access.services.changes import approve, reject
 from agent_access.tests.conftest import H
 from conftest import _member
 from player_items.models import PlayerNotice
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.story("U1135"), pytest.mark.django_db]
 
@@ -38,7 +39,7 @@ def detail_url(club, change):
 def test_proposer_reads_pending_read_only(change, club, game_master, login):
     response = login(game_master).get(detail_url(club, change))
     assert response.status_code == 200
-    html = response.content.decode()
+    html = strip_tokens(response.content.decode())
     assert "Waiting for a club admin" in html
     for name in ("change_approve", "change_reject", "change_edit", "change_undo"):
         assert reverse(f"agent_access:{name}", args=[club.slug, change.pk]) not in html

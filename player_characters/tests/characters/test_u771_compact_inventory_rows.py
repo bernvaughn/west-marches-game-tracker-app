@@ -7,6 +7,7 @@ from items.models import ItemTag
 from ledger.services import Line, record
 from player_characters.junk import set_junk
 from player_items.models import PlayerItem
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U771")]
 
@@ -47,7 +48,7 @@ def test_five_tags_show_five_pills_and_no_more(club, login, player, owned, item)
         item.tags.add(ItemTag.objects.create(club=club, name=f"tag-{name}"))
     body = sheet(login, player, club, owned)
     assert body.count('class="wm-trait wm-trait--') == 5
-    assert "more" not in body.split("wm-inv-tags", 1)[1].split("</tr>", 1)[0]
+    assert "more" not in strip_tokens(body).split("wm-inv-tags", 1)[1].split("</tr>", 1)[0]
 
 
 @pytest.mark.story("U869")

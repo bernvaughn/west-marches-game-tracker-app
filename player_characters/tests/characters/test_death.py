@@ -11,7 +11,7 @@ from accounts.models import Membership
 from player_characters.death_permissions import can_mark_dead, can_undo_death
 from player_characters.life import mark_dead
 from player_characters.models import CharacterStatusChange
-from tests.html_utils import visible_text
+from tests.html_utils import strip_tokens, visible_text
 
 pytestmark = [pytest.mark.story("U138", "U139"), pytest.mark.django_db]
 
@@ -498,7 +498,7 @@ def test_death_dialog_says_game_master_moves_coins_and_gear(login, player, chara
     """The dialog says a game master moves the coins and gear, and offers no selling."""
     c = login(player)
     r = c.get(death_url(character.club, character), HTTP_HX_REQUEST="true")
-    body = r.content.decode()
+    body = strip_tokens(r.content.decode())
     assert "until a game master moves them" in body
     assert "junk" not in body.lower()
 

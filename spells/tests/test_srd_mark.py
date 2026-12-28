@@ -7,6 +7,7 @@ from django.urls import reverse
 from accounts.models import Membership
 from spells.models import Spell
 from spells.tests import factories
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U880")]
 
@@ -37,7 +38,7 @@ def test_choose_spells_card_shows_mark_once(club, player, login):
     srd.classes.add(cls)
     mine.classes.add(cls)
     url = reverse("spells:choose", args=[club.slug, character.pk])
-    html = login(player).get(url).content.decode()
+    html = strip_tokens(login(player).get(url).content.decode())
     assert html.count(MARK) == 1
     assert html.index("Shield") < html.index(MARK) < html.index("Zing")
 

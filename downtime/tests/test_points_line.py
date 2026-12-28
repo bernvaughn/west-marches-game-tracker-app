@@ -12,6 +12,7 @@ from accounts.models import HintDismissal, Membership
 from downtime import saving, services
 from downtime.models import DowntimeAction, DowntimeEntry
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -181,7 +182,7 @@ def test_cost_sort_orders_by_cost_then_name(club, player, character, login):
     _make(club, "Cheap", 1)
     _make(club, "Mid A", 2)
     _make(club, "Dear", 5)
-    html = _play(login, player, club, "?sort=cost").content.decode()
+    html = strip_tokens(_play(login, player, club, "?sort=cost").content.decode())
     positions = [html.index(n) for n in ["Dear", "Mid A", "Mid B", "Cheap"]]
     assert positions == sorted(positions)
 
@@ -191,8 +192,8 @@ def test_cost_sort_orders_by_cost_then_name(club, player, character, login):
 def test_default_order_is_unchanged(club, player, character, login, query):
     _make(club, "Cheap", 1)
     _make(club, "Dear", 5)
-    default = _play(login, player, club).content.decode()
-    other = _play(login, player, club, query).content.decode()
+    default = strip_tokens(_play(login, player, club).content.decode())
+    other = strip_tokens(_play(login, player, club, query).content.decode())
     assert default.index("Cheap") < default.index("Dear")
     assert other.index("Cheap") < other.index("Dear")
 
@@ -203,8 +204,9 @@ def test_sort_keeps_the_filters_and_checks_the_chip(club, player, character, log
     _make(club, "Dear", 5)
     _make(club, "Mid", 3)
     html = _play(login, player, club, "?sort=cost&cost=3%2B&availability=now").content.decode()
-    assert "Cheap" not in html.split('id="downtime-jobs"')[1]
-    assert html.index("Dear") < html.index("Mid")
+    clean = strip_tokens(html)
+    assert "Cheap" not in clean.split('id="downtime-jobs"')[1]
+    assert clean.index("Dear") < clean.index("Mid")
     assert 'name="sort" value="cost" checked' in html
     assert 'name="sort" value="name" checked' not in html
     assert 'name="cost" value="3+" checked' in html
