@@ -60,7 +60,7 @@
   <input type="hidden" name="form" value="all">
 <div class="wm-narrow-block wm-settings-card--secondary">
 <div class="wm-card" id="features" data-wm-phone-fold>
-  <div class="wm-card-header"><h2 class="wm-card-title">Features</h2></div>
+  <div class="wm-card-header"><h2 class="wm-card-title"><span class="wm-phone-fold-label">Features <span class="wm-phone-fold-value">{{ fold_values.features }}</span></span></h2></div>
   <div class="wm-card-body">
   <div class="wm-feature-list">
     {% for field in features_form %}
@@ -89,7 +89,7 @@
 
 <div class="wm-narrow-block wm-settings-card--primary">
 <div class="wm-card" data-wm-phone-fold>
-  <div class="wm-card-header"><h2 class="wm-card-title">Time zone</h2></div>
+  <div class="wm-card-header"><h2 class="wm-card-title"><span class="wm-phone-fold-label">Time zone <span class="wm-phone-fold-value">{{ fold_values.timezone }}</span></span></h2></div>
   <div class="wm-card-body">
 {% include "components/alert.html" with level="warning" title="Changing the time zone shifts sessions on the clock" text="Changing the time zone keeps the moment of every session. Sessions can shift on the clock, for example 19:00 can become 16:00. Dates elsewhere in the app do not change." %}
   {{ form }}
@@ -98,7 +98,7 @@
 </div>
 <div class="wm-narrow-block wm-settings-card--secondary">
 <div class="wm-card" id="rules-edition" data-wm-phone-fold>
-  <div class="wm-card-header"><h2 class="wm-card-title">Rules edition</h2><p class="wm-card-subtitle">Which edition of the rules new characters use in this club.</p></div>
+  <div class="wm-card-header"><h2 class="wm-card-title"><span class="wm-phone-fold-label">Rules edition <span class="wm-phone-fold-value">{{ fold_values.rules_edition }}</span></span></h2><p class="wm-card-subtitle">Which edition of the rules new characters use in this club.</p></div>
   <div class="wm-card-body">
   <div class="mb-3">
     <label class="form-label" for="{{ rules_form.rules_edition.id_for_label }}">{{ rules_form.rules_edition.label }}</label>
@@ -120,7 +120,7 @@
 
 <div class="wm-narrow-block wm-settings-card--secondary">
 <div class="wm-card" id="starting-level" data-wm-phone-fold>
-  <div class="wm-card-header"><h2 class="wm-card-title">Starting level</h2><p class="wm-card-subtitle">The level new characters start at in this club.</p></div>
+  <div class="wm-card-header"><h2 class="wm-card-title"><span class="wm-phone-fold-label">Starting level <span class="wm-phone-fold-value">{{ fold_values.starting_level }}</span></span></h2><p class="wm-card-subtitle">The level new characters start at in this club.</p></div>
   <div class="wm-card-body">
   <div class="mb-3">
     <label class="form-label" for="{{ starting_level_form.starting_level.id_for_label }}">{{ starting_level_form.starting_level.label }}</label>
@@ -140,7 +140,7 @@
 
 <div class="wm-narrow-block wm-settings-card--secondary">
 <div class="wm-card" id="ability-scores" data-wm-phone-fold>
-  <div class="wm-card-header"><h2 class="wm-card-title">Ability scores</h2><p class="wm-card-subtitle">How players get their six ability scores in this club.</p></div>
+  <div class="wm-card-header"><h2 class="wm-card-title"><span class="wm-phone-fold-label">Ability scores <span class="wm-phone-fold-value">{{ fold_values.ability_scores }}</span></span></h2><p class="wm-card-subtitle">How players get their six ability scores in this club.</p></div>
   <div class="wm-card-body">
   <div class="form-check form-switch mb-2">
     {{ ability_form.roll_on }}
@@ -188,7 +188,7 @@
 
 <div class="wm-narrow-block wm-settings-card--secondary">
 <div class="wm-card" id="hit-points" data-wm-phone-fold>
-  <div class="wm-card-header"><h2 class="wm-card-title">Hit points</h2><p class="wm-card-subtitle">How players take hit points when they gain a level.</p></div>
+  <div class="wm-card-header"><h2 class="wm-card-title"><span class="wm-phone-fold-label">Hit points <span class="wm-phone-fold-value">{{ fold_values.hit_points }}</span></span></h2><p class="wm-card-subtitle">How players take hit points when they gain a level.</p></div>
   <div class="wm-card-body">
   <fieldset class="mb-3">
     <legend class="visually-hidden">Hit point rule</legend>
@@ -213,7 +213,7 @@
 
 <div class="wm-narrow-block wm-settings-card--secondary">
 <div class="wm-card" data-wm-phone-fold>
-  <div class="wm-card-header"><h2 class="wm-card-title">Weight tracking</h2></div>
+  <div class="wm-card-header"><h2 class="wm-card-title"><span class="wm-phone-fold-label">Weight tracking <span class="wm-phone-fold-value">{{ fold_values.weight }}</span></span></h2></div>
   <div class="wm-card-body">
   {{ weight_form }}
 <div class="d-sm-none mt-3"><button type="submit" class="btn btn-outline-primary w-100" data-wm-section-save>Save</button></div>
@@ -222,7 +222,7 @@
 {% if show_pets %}
 <div class="wm-narrow-block wm-settings-card--secondary">
 <div class="wm-card" id="pets" data-wm-phone-fold>
-  <div class="wm-card-header"><h2 class="wm-card-title">Pets</h2><p class="wm-card-subtitle">Pets sell for a share of their value when a player sells them.</p></div>
+  <div class="wm-card-header"><h2 class="wm-card-title"><span class="wm-phone-fold-label">Pets <span class="wm-phone-fold-value">{{ fold_values.pets }}</span></span></h2><p class="wm-card-subtitle">Pets sell for a share of their value when a player sells them.</p></div>
   <div class="wm-card-body">
   <div class="input-group mb-3 wm-input-group-number">
     <span class="input-group-text">{{ pets_form.pet_sale_percent.label }}</span>

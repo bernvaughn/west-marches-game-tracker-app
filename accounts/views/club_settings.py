@@ -7,10 +7,12 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from character_build import hit_points
+from character_build.ability_methods import METHOD_LABELS
 from character_build.ability_scores import rules_for
 from items.models import ClubWeightSettings
 
-from ..features import feature_enabled, set_feature
+from ..features import FEATURES, feature_enabled, feature_switch_on, set_feature
 from ..features_open_work import open_work_for
 from ..forms.club_settings import (
     AbilityRulesForm,
@@ -281,6 +283,33 @@ def _save_all(request, club, weight_settings):
     return redirect("accounts:club_settings", club_slug=club.slug)
 
 
+def _fold_values(club):
+    """One line per fold on the settings page, read from saved rows only."""
+    fresh = Club.objects.get(pk=club.pk)
+    on = sum(1 for f in FEATURES if feature_switch_on(fresh, f.key))
+    rules = rules_for(fresh)
+    methods = [
+        METHOD_LABELS[key]
+        for key in ("roll", "array", "point_buy", "free")
+        if getattr(rules, f"{key}_on")
+    ]
+    hp_labels = {str(value): label for value, label in HitPointRuleForm.CHOICES}
+    coin = ClubWeightSettings.objects.get_or_create(club=fresh)[0].count_coin_weight
+    level = f"Level {fresh.starting_level}"
+    if fresh.require_starting_level:
+        level += ", required"
+    return {
+        "features": f"{on} of {len(FEATURES)} on",
+        "timezone": fresh.timezone,
+        "rules_edition": fresh.get_rules_edition_display(),
+        "starting_level": level,
+        "ability_scores": ", ".join(methods) or "None on",
+        "hit_points": hp_labels.get(str(hit_points.rule_for(fresh)), ""),
+        "weight": "Coin weight on" if coin else "Coin weight off",
+        "pets": f"Sell for {fresh.pet_sale_percent}% of value",
+    }
+
+
 def _build_context(
     club,
     form,
@@ -324,6 +353,7 @@ def _build_context(
 
     context = {
         "club": club,
+        "fold_values": _fold_values(club),
         "hp_form": hp_form,
         "ability_form": ability_form,
         "starting_level_form": starting_level_form,

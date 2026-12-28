@@ -794,6 +794,12 @@ div.wm-check-list--chips > div > label:has(input:focus-visible) {
 }
 .wm-phone-fold-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); }
 .wm-phone-fold-toggle:focus-visible { outline: var(--wm-focus-outline); }
+.wm-phone-fold-label { min-width: 0; }
+.wm-phone-fold-value {
+  display: block; font-size: 0.875rem; font-weight: 400;
+  color: var(--wm-text-muted); overflow-wrap: anywhere;
+}
+@media (min-width: 576px), print { .wm-phone-fold-value { display: none; } }
 @media print { .wm-phone-more { display: none; } }
 
 /* ---- Page cross-fade (U970): bars hold still, the page fades for 150 ms ---- */
