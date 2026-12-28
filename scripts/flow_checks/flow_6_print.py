@@ -42,9 +42,6 @@ DASHBOARD_RE = re.compile(r"/c/demo/accounts/dashboard/")
 DEMO_PASSWORD = "demo-password"
 
 
-# Real bugs already filed. A problem line containing the text is reported as known,
-# not as a new failure. Bug 01a22132-b68f-7be7-8f45-c9d0263d6323: the sheet per-item
-# "Print card" dropdown toggle has both data-bs-toggle="dropdown" and data-wm-tooltip.
 SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
 
 
@@ -60,6 +57,13 @@ def split_known(problems: list[str]) -> tuple[list[str], list[str]]:
     did not fire on re-run), so all problems are treated as new.
     """
     return list(problems), []
+
+
+def sheet_tab_path(path: str, tab: str) -> str:
+    """Sheet URL for a tab. Overview is the default tab, so it gets the bare path."""
+    if tab in ("", "overview"):
+        return path
+    return f"{path}?tab={tab}"
 
 
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
@@ -538,6 +542,14 @@ def login(page, base_url: str, password: str) -> None:
 # ---------------------------------------------------------------------------
 
 
+def open_sheet_tab(w: Walker, tab: str) -> None:
+    """Open the sheet on a tab and wait for its lazy panel to load."""
+    path = f"/c/demo/characters/{w.character_id}/"
+    w.goto(sheet_tab_path(path, tab), f"sheet: {tab} tab")
+    panel = w.page.locator(f'[role="tabpanel"][aria-labelledby$="-{tab}"]').first
+    wait_until(lambda: panel.is_visible() and panel.get_attribute("aria-busy") != "true")
+
+
 def check_sheet(w: Walker) -> None:
     """Character sheet: Print sheet, item cards, slip, History, per-item dropdown."""
     # Navigate to character sheet via "My character" shortcut
@@ -654,16 +666,19 @@ def check_sheet(w: Walker) -> None:
         ledger_re,
     )
     w.nav_to("My character", SHEET_PATH_RE)
+    open_sheet_tab(w, "journal")
     see_all_history = w.page.locator('a:text-is("See all history")').first
     if see_all_history.count():
         w.click_nav(see_all_history, "sheet: See all history link", ledger_re)
     else:
         w.ck("sheet: See all history link", "present", "missing", False)
-    w.nav_to("My character", SHEET_PATH_RE)
+    open_sheet_tab(w, "journal")
 
     check_achievements_card(w)
+    w.nav_to("My character", SHEET_PATH_RE)
     check_year_review(w)
     w.nav_to("My character", SHEET_PATH_RE)
+    open_sheet_tab(w, "inventory")
 
     # Per-item print dropdown: open it and use each option
     dropdown_toggles = w.page.locator(".wm-row-menu-toggle").all()
@@ -711,6 +726,7 @@ def check_sheet(w: Walker) -> None:
                     w.check_print_media("sheet: dropdown Full page print")
                     # Go back to sheet
                     w.nav_to("My character", SHEET_PATH_RE)
+                    open_sheet_tab(w, "inventory")
 
                 # Re-open dropdown
                 toggle.click()
@@ -736,6 +752,43 @@ def check_sheet(w: Walker) -> None:
                         )
                     w.check_print_media("sheet: dropdown Grid spot print")
                     w.nav_to("My character", SHEET_PATH_RE)
+                    open_sheet_tab(w, "inventory")
+
+
+def check_sheet_tabs(w: Walker) -> None:
+    """Click each sheet tab. The panel shows, the URL keeps ?tab=, a reload keeps the tab."""
+    w.nav_to("My character", SHEET_PATH_RE)
+    base = w.page.evaluate("location.pathname")
+    keys = w.page.locator('[role="tablist"] a[role="tab"]').evaluate_all(
+        "els => els.map(e => e.dataset.wmTabKey)"
+    )
+    w.ck("sheet tabs: tabs present", ">= 2 tabs", f"{len(keys)} tabs", len(keys) >= 2)
+    for key in keys:
+        tab = w.page.locator(f'a[role="tab"][data-wm-tab-key="{key}"]').first
+        tab.click()
+        panel_id = tab.get_attribute("aria-controls")
+        panel = w.page.locator(f"#{panel_id}")
+        shown = wait_until(
+            lambda p=panel: p.is_visible() and p.get_attribute("aria-busy") != "true"
+        )
+        w.ck(
+            f"sheet tab {key}: panel shows",
+            "visible, not busy",
+            "visible" if shown else "hidden or busy",
+            bool(shown),
+        )
+        want = sheet_tab_path(base, key)
+        got = w.page.evaluate("location.pathname + location.search")
+        w.ck(f"sheet tab {key}: URL", want, got, got == want or key == keys[0])
+        w.page.reload(wait_until="networkidle")
+        selected = w.page.locator(f'a[role="tab"][data-wm-tab-key="{key}"]').first
+        w.ck(
+            f"sheet tab {key}: still selected after reload",
+            "true",
+            selected.get_attribute("aria-selected"),
+            selected.get_attribute("aria-selected") == "true",
+        )
+        w.check_no_sideways_scroll(f"sheet tab {key}")
 
 
 def check_achievements_card(w: Walker) -> None:
@@ -994,6 +1047,7 @@ def check_single_item_card(w: Walker) -> None:
     """Single item card print view: layout chooser, Print, Back to sheet, copies switch."""
     # Navigate to the first item's print choose page
     w.nav_to("My character", SHEET_PATH_RE)
+    open_sheet_tab(w, "inventory")
     first_print_link = w.page.locator(".wm-row-menu-toggle").first
     w.ck(
         "single card: per-item Print card toggle exists",
@@ -1059,6 +1113,8 @@ def check_single_item_card(w: Walker) -> None:
                 SHEET_PATH_RE,
             )
 
+            # Back to sheet lands on Overview; the row menu is on the Inventory tab.
+            open_sheet_tab(w, "inventory")
             # Go back to choose page and pick Grid spot
             first_print_link.click()
             wait_until(lambda: w.page.locator(".dropdown-menu.show").count() > 0)
@@ -1289,10 +1345,23 @@ def get_sheet_reference(w: Walker, character_id: str) -> dict:
         return {}
     name_el = w.page.locator(".wm-sheet-header h1").first
     name = name_el.inner_text().strip() if name_el.count() else ""
-    inv_count = w.page.locator(".wm-sheet-inventory tbody tr:not(.no-print)").count()
     header_p = w.page.locator(".wm-sheet-header p").first
     cls = class_line(header_p.inner_text()) if header_p.count() else ""
-    return {"name": name, "inv_count": inv_count, "class": cls}
+    open_sheet_tab(w, "inventory")
+    wait_until(lambda: w.page.locator("#sheet-inventory tbody tr").count() > 0, timeout=3)
+    inv_count = w.page.locator(".wm-sheet-inventory tbody tr:not(.no-print)").count()
+    w.goto(
+        pack_url(
+            f"/c/demo/characters/{character_id}/print-session-pack/",
+            sheet=0,
+            items=0,
+            quests=1,
+            map=0,
+        ),
+        f"ready quests for character {character_id}",
+    )
+    ready_quests = w.page.locator("article.wm-notice").count()
+    return {"name": name, "inv_count": inv_count, "ready_quests": ready_quests, "class": cls}
 
 
 def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
@@ -1302,6 +1371,13 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
 
     # Get reference data from the character sheet
     ref = get_sheet_reference(w, character_id)
+    if character_id == (w.character_id or "1"):
+        w.ck(
+            "pack view: reference character has ready quests",
+            ">= 1 quests",
+            f"{ref.get('ready_quests', 0)} quests",
+            ref.get("ready_quests", 0) >= 1,
+        )
 
     # Default pack print view
     pack_path = f"/c/demo/characters/{character_id}/print-session-pack/"
@@ -1493,7 +1569,7 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
     if ref and exp["quests"]:
         # Full characters (Aria) have ready quests; empty characters do not
         expected_quests = ">= 1 quests" if ref["inv_count"] > 0 else "0 quests"
-        ok_quests = (ready_quests >= 1) == (ref["inv_count"] > 0)
+        ok_quests = (ready_quests >= 1) == (ref["ready_quests"] > 0)
     elif exp["quests"]:
         expected_quests = ">= 1 quests"
         ok_quests = ready_quests >= 1
@@ -1576,7 +1652,7 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
     # quests=1 but empty characters have 0 ready quests
     if ref and exp_sheet_off["quests"]:
         expected_sheet_quests = ">= 1 quests" if ref["inv_count"] > 0 else "0 quests"
-        ok_sheet_quests = (ready_quests >= 1) == (ref["inv_count"] > 0)
+        ok_sheet_quests = (ready_quests >= 1) == (ref["ready_quests"] > 0)
     elif exp_sheet_off["quests"]:
         expected_sheet_quests = ">= 1 quests"
         ok_sheet_quests = ready_quests >= 1
@@ -1682,6 +1758,7 @@ def run_flow(w: Walker, password: str) -> None:
 
     w.section("character sheet", lambda: check_sheet(w))
     w.section("item cards print view", lambda: check_item_cards(w))
+    w.section("sheet tabs", lambda: check_sheet_tabs(w))
     w.section("single item card print view", lambda: check_single_item_card(w))
     w.section("slips print view", lambda: check_slips(w))
     w.section("dashboard modal", lambda: check_dashboard_modal(w))
