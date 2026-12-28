@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Welcome - {{ club.name }}{% endblock %}
+{% block content %}
+<div id="welcome-card" class="card wm-card-raised mb-4 no-print">
+  <div class="card-body py-4">
+    <h1 class="h3 mb-3">Welcome to {{ club.name }}</h1>
+    <ul class="mb-4 ps-3">
+      <li>Make a character to play in this club.</li>
+      {% if shops_on %}<li>Between sessions, spend your coins in the Town.</li>{% endif %}
+      {% if sessions_on %}<li>Tell the game master if you can come to the next session.</li>{% endif %}
+    </ul>
+    {% if next_session %}
+    <div id="welcome-next-session" class="mb-4">
+      <div class="fw-medium">{{ next_session.title }}</div>
+      <div class="text-muted mb-2">{{ next_session.when_text }}</div>
+      {% if next_session.can_rsvp %}
+      {% include "play_sessions/_coming_up_rsvp.html" with session=next_session club=club rsvp_next=rsvp_next %}
+      {% endif %}
+    </div>
+    {% endif %}
+    <a href="{% url 'characters:guided' club.slug %}" class="btn btn-primary">Make your character</a>
+  </div>
+</div>
+{% endblock %}
