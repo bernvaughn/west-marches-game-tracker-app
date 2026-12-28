@@ -9,7 +9,7 @@ from accounts.models import Club, Membership, User
 from items.models import Item
 from ledger.services import Line, coin_balance, item_quantities, record
 from player_characters.models import Character, JunkMark
-from shops.tests.test_shop_buy_button_browser import _session_id
+from tests.browser import context_page, session_cookie
 
 MAX_TAPS = 5
 
@@ -41,9 +41,7 @@ class _Taps:
 
 def _phone_page(pw, live_server, session_id):
     browser = pw.chromium.launch()
-    context = browser.new_context(viewport={"width": 390, "height": 844})
-    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-    return browser, context.new_page()
+    return browser, context_page(browser, live_server, session_id, width=390, height=844)
 
 
 def _list_item(live_server, session_id, club, item):
@@ -96,13 +94,13 @@ def _buy_from_town(live_server, session_id, club):
 def test_first_sale_from_dashboard_then_buy(live_server):
     club, seller_user, buyer_user, seller, buyer, item = _setup()
     seller_before = coin_balance(seller)
-    taps = _list_item(live_server, _session_id(seller_user), club, item)
+    taps = _list_item(live_server, session_cookie(seller_user), club, item)
     assert taps <= MAX_TAPS, taps
     seller.refresh_from_db()
     assert seller.shop_open
     assert JunkMark.objects.get(character=seller, item=item).quantity == 1
 
-    _buy_from_town(live_server, _session_id(buyer_user), club)
+    _buy_from_town(live_server, session_cookie(buyer_user), club)
     assert item_quantities(buyer).get(item.pk) == 1
     assert coin_balance(seller) - seller_before == 3000
     assert coin_balance(buyer) == 100000 - 3000

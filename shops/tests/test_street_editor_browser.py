@@ -13,18 +13,11 @@ import time
 
 import pytest
 from django.core.management import call_command
-from django.test import Client
 
 from accounts.models import User
+from tests.browser import context_page, session_cookie
 
 pytestmark = [pytest.mark.browser]
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _clear_places(club):
@@ -71,7 +64,7 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
     from shops.models import Shop
 
     user = User.objects.get(email="gm@example.com")
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     club = user.memberships.filter(is_club_admin=True).first().club
 
@@ -94,9 +87,7 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        page = context_page(browser, live_server, session_id, width=width)
         try:
             # Go to the street editor for the demo club.
             page.goto(f"{live_server.url}/c/demo/shops/manage/street-editor/")
@@ -239,7 +230,7 @@ def test_street_editor_apostrophe_name(transactional_db, live_server):
     from shops.models import Rotation, Shop
 
     user = User.objects.get(email="gm@example.com")
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     # Create a shop with an apostrophe/quote name in the demo club.
     club = user.memberships.filter(is_club_admin=True).first().club
@@ -254,9 +245,7 @@ def test_street_editor_apostrophe_name(transactional_db, live_server):
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        page = context_page(browser, live_server, session_id)
         try:
             page.goto(f"{live_server.url}/c/demo/shops/manage/street-editor/")
             page.wait_for_load_state("networkidle")
@@ -289,7 +278,7 @@ def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, wi
     from shops.models import Rotation, Shop
 
     user = User.objects.get(email="gm@example.com")
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     club = user.memberships.filter(is_club_admin=True).first().club
 
@@ -306,9 +295,7 @@ def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, wi
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        page = context_page(browser, live_server, session_id, width=width)
         try:
             page.goto(f"{live_server.url}/c/demo/shops/manage/street-editor/")
             page.wait_for_load_state("networkidle")
