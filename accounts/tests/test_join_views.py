@@ -558,3 +558,28 @@ def test_shortcut_letters_hidden_on_coarse_pointer_css():
     start = css.index("@media (hover: none) and (pointer: coarse)")
     block = css[start : css.index("}\n}", start)]
     assert ".wm-shortcut-key" in block
+
+
+@pytest.mark.story("U234101")
+def test_auto_link_heading_says_join(club, club_admin):
+    link = make_link(club, club_admin, auto_approve=True)
+    body = Client().get(join_url(link.token)).content.decode()
+    assert "Join this club." in body
+    assert "Ask to join this club." not in body
+
+
+@pytest.mark.story("U234101")
+def test_approval_link_heading_says_ask(club, club_admin):
+    link = make_link(club, club_admin, auto_approve=False)
+    body = Client().get(join_url(link.token)).content.decode()
+    assert "Ask to join this club." in body
+
+
+@pytest.mark.story("U234101")
+def test_signed_in_auto_link_button_says_join(club, club_admin, django_user_model):
+    link = make_link(club, club_admin, auto_approve=True)
+    user = django_user_model.objects.create_user(email="p@example.com", password="x")
+    client = Client()
+    client.force_login(user)
+    body = client.get(join_url(link.token)).content.decode()
+    assert ">Join this club</button>" in body

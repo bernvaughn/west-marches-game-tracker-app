@@ -7,6 +7,10 @@
   {% include "components/page_header.html" with title="Check your email" %}
   <p>We sent an email to {{ address }}. Open it to go on.</p>
   <div class="wm-form-actions"><a class="btn btn-primary w-100" href="{% url 'login' %}?next={{ join_url|urlencode }}">Sign in</a></div>
+  <form method="post" action="{% url 'join_resend' link.token %}" class="wm-form">
+    {% csrf_token %}
+    <div class="wm-form-actions"><button type="submit" class="btn btn-outline-primary w-100">Send the email again</button></div>
+  </form>
   <p class="wm-auth-links mt-4"><a href="{% url 'join' link.token %}">Back to the join page</a></p>
 </div>
 {% endblock %}

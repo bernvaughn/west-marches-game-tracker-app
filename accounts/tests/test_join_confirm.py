@@ -2,6 +2,7 @@
 
 import re
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.core.cache import cache
@@ -365,3 +366,64 @@ def test_browser_signed_in_as_another_account_is_not_swapped(link, player):
     client.force_login(player)
     client.post(confirm_path_from_mail())
     assert client.session["_auth_user_id"] == str(player.pk)
+
+
+def sign_up_signed_out(link, email="newbie@example.com"):
+    client = Client()
+    client.post(
+        reverse("join_new_account", args=[link.token]),
+        {
+            "email": email,
+            "display_name": "Newbie",
+            "password1": "Abcd1234!",
+            "password2": "Abcd1234!",
+        },
+    )
+    return client
+
+
+@pytest.mark.story("U234102")
+def test_check_email_page_has_send_again_button(link):
+    client = sign_up_signed_out(link)
+    body = client.get(reverse("join_check_email", args=[link.token])).content.decode()
+    assert "Send the email again" in body
+    assert reverse("join_resend", args=[link.token]) in body
+
+
+@pytest.mark.story("U234102")
+def test_send_again_signed_out_sends_new_email(link):
+    client = sign_up_signed_out(link)
+    response = client.post(reverse("join_resend", args=[link.token]), follow=True)
+    assert response.redirect_chain[-1][0] == reverse("join_check_email", args=[link.token])
+    assert "We sent a new email to newbie@example.com." in response.content.decode()
+    assert EmailMessage.objects.filter(kind="join_confirm").count() == 2
+
+
+@pytest.mark.story("U234102")
+def test_send_again_for_taken_address_looks_the_same(link, player):
+    client = Client()
+    client.post(
+        reverse("join_new_account", args=[link.token]),
+        {
+            "email": player.email,
+            "display_name": "Other",
+            "password1": "Abcd1234!",
+            "password2": "Abcd1234!",
+        },
+    )
+    count = User.objects.count()
+    response = client.post(reverse("join_resend", args=[link.token]), follow=True)
+    assert User.objects.count() == count
+    assert f"We sent a new email to {player.email}." in response.content.decode()
+
+
+@pytest.mark.story("U234102")
+def test_send_again_signed_out_is_limited(link):
+    client = sign_up_signed_out(link)
+    url = reverse("join_resend", args=[link.token])
+    with patch("accounts.ratelimit.time.time", return_value=1_000_000.0):
+        for _ in range(3):
+            assert client.post(url).status_code == 302
+        response = client.post(url)
+    assert response.status_code == 429
+    assert "Too many attempts" in response.content.decode()

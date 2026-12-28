@@ -12,7 +12,7 @@
   {% else %}
     <p class="wm-auth-brand wm-wordmark">{{ APP_NAME }}</p>
     <p class="wm-auth-tagline">{{ APP_TAGLINE }}</p>
-    {% with heading="Join "|add:join_club.name %}{% include "components/page_header.html" with title=heading subtitle="Ask to join this club." %}{% endwith %}
+    {% with heading="Join "|add:join_club.name sub=auto|yesno:"Join this club.,Ask to join this club." %}{% include "components/page_header.html" with title=heading subtitle=sub %}{% endwith %}
     <p>{{ APP_NAME }} keeps your club's characters, shops and quests in one place.</p>
     {% if member_count >= 3 %}<p>{{ member_count }} people play in this club.</p>{% endif %}
     {% if state == "signed_out" %}
@@ -48,7 +48,7 @@
     {% else %}
     <form method="post" action="{% url 'join' token=link.token %}" class="wm-form">
       {% csrf_token %}
-      <div class="wm-form-actions"><button type="submit" class="btn btn-primary w-100">Ask to join</button></div>
+      <div class="wm-form-actions"><button type="submit" class="btn btn-primary w-100">{% if auto %}Join this club{% else %}Ask to join{% endif %}</button></div>
     </form>
     <p class="text-muted small">{% if auto %}You join right away.{% else %}A club admin approves requests. You get an email.{% endif %}</p>
     {% endif %}

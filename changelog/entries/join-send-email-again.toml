@@ -1,0 +1,3 @@
+summary = "After you sign up from an invite link, you can send the confirm email again. A link that lets you join right away now says Join this club."
+audience = "everyone"
+stories = ["U234101", "U234102"]
