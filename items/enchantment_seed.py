@@ -158,19 +158,6 @@ class EnchantmentSeedResult:
     tags_created: list[str] = field(default_factory=list)
 
 
-def _needed_tag_names() -> set:
-    """All tag names referenced by the example table."""
-
-    names: set = set()
-    for ex in EXAMPLE_ENCHANTMENTS:
-        names.update(ex.tags_added)
-        names.update(ex.tags_removed)
-        names.update(ex.require_all)
-        names.update(ex.require_any)
-        names.update(ex.require_none)
-    return names
-
-
 def seed_club_enchantments(club) -> EnchantmentSeedResult:
     """Create missing example enchantments and any tags they need for ``club``.
 

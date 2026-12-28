@@ -265,14 +265,6 @@ def replace_needs(goal, needs) -> None:
     )
 
 
-def entries_from_keys(keys) -> list[dict]:
-    out = []
-    for key in sorted(keys):
-        kind, pk = key.split(":")
-        out.append({"kind": kind, REWARD_KEYS[kind][0]: int(pk)})
-    return out
-
-
 def sync_planned(goal, wanted, current, actor) -> None:
     """Make the planned set equal `wanted` (a set of keys). Raises ChangeInvalid on refusal."""
     from goals.rewards import RewardError, plan_rewards, unplan_reward

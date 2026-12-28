@@ -1,6 +1,5 @@
 """Expected value computation for downtime reward tables."""
 
-from items.values import format_item_value
 from ledger.coins import format_coins
 
 
@@ -59,26 +58,3 @@ def expected_value(entries):
     if ev_cp == 0:
         return ""
     return format_coins(ev_cp)
-
-
-def entry_value_text(entry):
-    """
-    Display text for an entry's value using format_item_value per item.
-
-    Returns a string like "15 gp, 5 gp per ft Rope" or empty string if no value.
-    """
-    parts = []
-    if entry.coins:
-        from ledger.coins import format_coins
-
-        parts.append(format_coins(entry.coins))
-
-    for entry_item in entry.items.all():
-        item = entry_item.item
-        if item and item.value_cp:
-            val_text = format_item_value(item)
-            if entry_item.quantity > 1:
-                val_text = f"{entry_item.quantity} x {val_text}"
-            parts.append(val_text)
-
-    return ", ".join(parts) if parts else ""
