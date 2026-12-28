@@ -10,6 +10,7 @@ from scripts.flow_checks.flow_6_print import (
     pack_flags,
     pack_url,
     print_origin,
+    sheet_tab_path,
     table_sheet_class_line,
     year_from_path,
 )
@@ -293,3 +294,11 @@ def test_coin_reader_ignores_full_unit_name():
 
     for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
         assert short_units(text) == "60 gp"
+
+
+@pytest.mark.story("U823")
+def test_sheet_tab_path():
+    assert sheet_tab_path("/c/demo/characters/1/", "overview") == "/c/demo/characters/1/"
+    assert sheet_tab_path("/c/demo/characters/1/", "inventory") == (
+        "/c/demo/characters/1/?tab=inventory"
+    )
