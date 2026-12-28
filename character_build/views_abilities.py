@@ -54,7 +54,13 @@ def _error_summary(form):
         if name in form.errors
     ]
     items += [(message, "#abilities-form") for message in form.non_field_errors()]
-    return items
+    seen = set()
+    unique = []
+    for message, anchor in items:
+        if message not in seen:
+            seen.add(message)
+            unique.append((message, anchor))
+    return unique
 
 
 def _stored(character):

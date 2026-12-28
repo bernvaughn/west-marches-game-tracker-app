@@ -110,7 +110,7 @@ class AssignForm(forms.Form):
         return cleaned
 
     def _check_over_use(self):
-        """Add a field error to each field that holds a number used too often."""
+        """Add one field error per number used too often, on the first field past the limit."""
         if self.method not in ("roll", "array"):
             return
         for number, count in self.used.items():
@@ -121,9 +121,13 @@ class AssignForm(forms.Form):
             message = f"You have only {'one' if total == 1 else word} {number}" + (
                 "." if total == 1 else "s."
             )
+            seen = 0
             for key in ability_methods.ability_keys():
                 if (self.data.get(key) or "").strip() == str(number):
-                    self.add_error(key, message)
+                    seen += 1
+                    if seen > total:
+                        self.add_error(key, message)
+                        break
 
     def scores(self):
         """Return ability key to int, for the fields that cleaned."""
