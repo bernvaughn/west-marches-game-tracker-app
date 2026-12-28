@@ -3,6 +3,7 @@
 import copy
 
 from core import dice
+from core.numbers import int_or
 
 MAX_DEATH = 3
 
@@ -25,18 +26,11 @@ def left(state, box):
     return box.count - int((state.get("spent") or {}).get(box.key, 0))
 
 
-def _int(value, default=0):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
-
-
 def clean(state, snapshot):
     """Return a copy of ``state`` with every number clamped to its range."""
     state = copy.deepcopy(state) if isinstance(state, dict) else {}
     max_hp = snapshot.get("max_hp")
-    hp = max(0, _int(state.get("hp")))
+    hp = max(0, int_or(state.get("hp"), 0))
     if max_hp is not None:
         hp = min(hp, max_hp)
     death = state.get("death") if isinstance(state.get("death"), dict) else {}
@@ -45,7 +39,7 @@ def clean(state, snapshot):
     spent = {}
     for key, value in spent_in.items():
         if key in counts:
-            spent[key] = min(max(0, _int(value)), counts[key])
+            spent[key] = min(max(0, int_or(value, 0)), counts[key])
     on_in = state.get("on") if isinstance(state.get("on"), list) else []
     known = {s["key"] for s in snapshot.get("states", [])}
     on = [k for k in dict.fromkeys(on_in) if isinstance(k, str) and k in known]
@@ -58,15 +52,15 @@ def clean(state, snapshot):
     }
     wait = {}
     for key, value in wait_in.items():
-        number = _int(value, 0)
+        number = int_or(value, 0)
         if key in waiting and spent.get(key) == waiting[key] and 1 <= number <= dice.HIGH:
             wait[key] = number
     return {
         "hp": hp,
-        "temp_hp": max(0, _int(state.get("temp_hp"))),
+        "temp_hp": max(0, int_or(state.get("temp_hp"), 0)),
         "death": {
-            "success": min(max(0, _int(death.get("success"))), MAX_DEATH),
-            "fail": min(max(0, _int(death.get("fail"))), MAX_DEATH),
+            "success": min(max(0, int_or(death.get("success"), 0)), MAX_DEATH),
+            "fail": min(max(0, int_or(death.get("fail"), 0)), MAX_DEATH),
         },
         "spent": spent,
         "on": on,

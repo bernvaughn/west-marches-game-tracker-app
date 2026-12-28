@@ -23,6 +23,7 @@ from accounts.permissions import (
 from accounts.plan_limits import LimitReached, require_room
 from accounts.scoping import club_get_object_or_404
 from character_options.editions import club_edition
+from core.numbers import int_or
 from core.redirects import safe_next_url
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
 from player_characters.item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
@@ -336,7 +337,7 @@ def _item_form_view(request, instance):
 def _handle_add_slot(request, instance, form):
     """Handle 'add slot': append a slot with one blank option row and re-render."""
     post = request.POST.copy()
-    index = _int(post.get("slots-TOTAL_FORMS"))
+    index = _non_negative_int(post.get("slots-TOTAL_FORMS"))
     post["slots-TOTAL_FORMS"] = str(index + 1)
     post.setdefault("slots-INITIAL_FORMS", "0")
     new = f"slots-{index}"
@@ -353,9 +354,9 @@ def _handle_add_slot(request, instance, form):
 def _handle_add_option(request, instance, form):
     """Handle 'add option': append an option row to one slot and re-render."""
     post = request.POST.copy()
-    slot_index = _int(post.get("add_option"))
+    slot_index = _non_negative_int(post.get("add_option"))
     prefix = f"slots-{slot_index}-opts"
-    index = _int(post.get(f"{prefix}-TOTAL_FORMS"))
+    index = _non_negative_int(post.get(f"{prefix}-TOTAL_FORMS"))
     post[f"{prefix}-TOTAL_FORMS"] = str(index + 1)
     if not post.get(f"{prefix}-INITIAL_FORMS"):
         post[f"{prefix}-INITIAL_FORMS"] = "0"
@@ -375,11 +376,8 @@ def _with_item(target, pk):
     return urlunsplit(("", "", parts.path, urlencode(query), parts.fragment))
 
 
-def _int(raw):
-    try:
-        return max(int(raw), 0)
-    except (TypeError, ValueError):
-        return 0
+def _non_negative_int(raw):
+    return max(int_or(raw, 0), 0)
 
 
 @method_decorator(club_admin_required, name="dispatch")
@@ -387,10 +385,10 @@ class ReferencesView(ClubScopedMixin, View):
     def get(self, request, club_slug):
         g = request.GET
         value_cp = (
-            _int(g.get("value_pp")) * CP_PER_PP
-            + _int(g.get("value_gp")) * CP_PER_GP
-            + _int(g.get("value_sp")) * CP_PER_SP
-            + _int(g.get("value_cp"))
+            _non_negative_int(g.get("value_pp")) * CP_PER_PP
+            + _non_negative_int(g.get("value_gp")) * CP_PER_GP
+            + _non_negative_int(g.get("value_sp")) * CP_PER_SP
+            + _non_negative_int(g.get("value_cp"))
         )
         band = g.get("rarity", "")
         if band not in Rarity.values:
@@ -400,7 +398,7 @@ class ReferencesView(ClubScopedMixin, View):
             band,
             value_cp,
             g.get("ref_q", ""),
-            exclude_pk=_int(g.get("exclude")) or None,
+            exclude_pk=_non_negative_int(g.get("exclude")) or None,
         )
         return render(request, "items/_references.html", {"items": items})
 

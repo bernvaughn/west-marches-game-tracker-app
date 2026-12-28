@@ -5,6 +5,7 @@ from django.views.decorators.http import require_http_methods
 
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404, club_queryset
+from core.numbers import int_or
 from player_characters.models import Character
 
 from .. import services
@@ -35,7 +36,12 @@ def visits(request, club_slug, map_id, q, r):
         action = request.POST.get("action")
         if action == "remove":
             visit = club_get_object_or_404(
-                request, TileVisit, pk=_int(request.POST.get("visit_id")), map=hex_map, q=q, r=r
+                request,
+                TileVisit,
+                pk=_int_or_404(request.POST.get("visit_id")),
+                map=hex_map,
+                q=q,
+                r=r,
             )
             visit.delete()
             messages.success(request, "Visit removed.")
@@ -67,11 +73,11 @@ def visits(request, club_slug, map_id, q, r):
     )
 
 
-def _int(value):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        raise Http404 from None
+def _int_or_404(value):
+    number = int_or(value)
+    if number is None:
+        raise Http404
+    return number
 
 
 @admin_or_gm_required

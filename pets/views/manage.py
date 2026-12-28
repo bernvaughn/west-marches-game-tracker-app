@@ -9,6 +9,7 @@ from django.urls import reverse
 from accounts import activity
 from accounts.permissions import admin_or_gm_required, can_see_email
 from accounts.scoping import club_get_object_or_404
+from core.numbers import int_or
 from pets.forms import PetFieldsForm
 from pets.models import Pet
 from pets.services.award import AwardError, award_pet
@@ -77,9 +78,8 @@ def _character_from_get(request, club):
     value = request.GET.get("character")
     if value is None:
         return None
-    try:
-        character_id = int(value)
-    except (TypeError, ValueError):
+    character_id = int_or(value)
+    if character_id is None:
         return None
     if Character.objects.for_club(club).filter(pk=character_id).exists():
         return character_id

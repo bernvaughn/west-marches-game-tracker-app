@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
+from core.numbers import int_or
 from items.models import Item
 from items.services import StackedPricingService
 from ledger.coins import format_coins
@@ -129,10 +130,7 @@ def buy(request, club_slug, character_id, item_id):
     if form.is_bound and form.is_valid():
         quantity = form.cleaned_data["quantity"]
     elif form.is_bound:
-        try:
-            quantity = max(int(form.data.get("quantity", 1)), 0)
-        except (TypeError, ValueError):
-            quantity = 0
+        quantity = max(int_or(form.data.get("quantity", 1), 0), 0)
     price = stall_price(item, quantity) if quantity >= 1 else 0
     total = price
     before = available_coins(buyer) if buyer else None

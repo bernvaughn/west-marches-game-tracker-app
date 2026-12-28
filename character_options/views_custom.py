@@ -8,6 +8,7 @@ from character_options import custom_values as cv
 from character_options.forms import OptionForm
 from character_options.kinds import KINDS, get_kind
 from character_options.views import option_admin_required
+from core.numbers import int_or
 from player_characters.models import Character
 
 _NOTHING = "Nothing left to link."
@@ -101,7 +102,7 @@ def custom_add(request, club):
 def custom_match(request, club):
     kind = _kind_or_404(request.POST.get("kind", ""))
     option = get_object_or_404(
-        kind.model.objects.for_club(club), pk=_int(request.POST.get("option"))
+        kind.model.objects.for_club(club), pk=int_or(request.POST.get("option"), 0)
     )
     linked, skipped = cv.match_and_link(
         club, kind.slug, request.POST.get("key", ""), option, request.user
@@ -115,7 +116,7 @@ def custom_match(request, club):
 def custom_keep(request, club):
     kind = _kind_or_404(request.POST.get("kind", ""))
     character = get_object_or_404(
-        Character.objects.for_club(club), pk=_int(request.POST.get("character"))
+        Character.objects.for_club(club), pk=int_or(request.POST.get("character"), 0)
     )
     pending = {c.pk for g in cv.pending_groups(club, kind.slug) for c in g["characters"]}
     if character.pk in pending:
@@ -131,15 +132,8 @@ def custom_keep(request, club):
 def custom_dismiss_prompt(request, club):
     kind = _kind_or_404(request.POST.get("kind", ""))
     option = get_object_or_404(
-        kind.model.objects.for_club(club), pk=_int(request.POST.get("option"))
+        kind.model.objects.for_club(club), pk=int_or(request.POST.get("option"), 0)
     )
     cv.dismiss_features_prompt(club, kind.slug, option)
     messages.success(request, "Prompt dismissed.")
     return redirect("character_options:custom_values", club_slug=club.slug)
-
-
-def _int(value):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return 0
