@@ -30,4 +30,12 @@ migrations. No migration file changed.
 | `items.0028_item_weapon_fields` | 2026-12-21 | ok | New columns default to blank or null and pass both checks. Test: `test_weapon_migration.py`. |
 | `spells.0003_featurespell_option` | 2026-12-21 | ok | Old rows have a null `option` and stay unique on (feature, spell). |
 
-The next audit starts from migrations added after commit `fca3e83d`.
+Week 3 (2026-12-28) covers three data migrations added after v1.9.0. All are ok and have existing tests.
+
+| Migration | Date | Result | Note |
+| --- | --- | --- | --- |
+| `character_options.0030_fill_default_summaries` | 2026-12-28 | ok | `character_options/tests/test_migration_0030_old_rows.py` |
+| `play_sessions.0016_move_sessions_onto_tables` | 2026-12-28 | ok | `play_sessions/tests/test_tables_data_migration.py` |
+| `player_characters.0030_character_starting_level` | 2026-12-28 | ok | `starting_equipment/tests/test_magic_starting_level.py` |
+
+The next audit starts from migrations added after commit `65a6c30`.
