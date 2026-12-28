@@ -371,6 +371,45 @@ class Recorder:
         }
 
 
+CP_PER = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000}
+SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
+
+
+def short_units(text: str | None) -> str:
+    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
+    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
+
+
+def parse_coins(parts: list[str]) -> int | None:
+    """Total copper from coin texts like ["60 gp", "5 sp"]; None if any part is unreadable."""
+    total = 0
+    for part in parts:
+        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
+        if not match:
+            return None
+        total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
+    return total if parts else None
+
+
+def first_int(text: str | None) -> int | None:
+    match = re.search(r"\d[\d,]*", text or "")
+    return int(match.group(0).replace(",", "")) if match else None
+
+
+def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
+    """Poll a Python callable until it returns something truthy, else return None."""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            value = condition()
+        except Exception:
+            value = None
+        if value:
+            return value
+        time.sleep(interval)
+    return None
+
+
 def main() -> int:
     """Smoke run: fresh DB, server, browser, each demo role opens /c/demo/."""
     problems: list[str] = []
@@ -432,42 +471,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
-
-CP_PER = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000}
-SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
-
-
-def short_units(text: str | None) -> str:
-    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
-    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
-
-
-def parse_coins(parts: list[str]) -> int | None:
-    """Total copper from coin texts like ["60 gp", "5 sp"]; None if any part is unreadable."""
-    total = 0
-    for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
-        if not match:
-            return None
-        total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
-    return total if parts else None
-
-
-def first_int(text: str | None) -> int | None:
-    match = re.search(r"\d[\d,]*", text or "")
-    return int(match.group(0).replace(",", "")) if match else None
-
-
-def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
-    """Poll a Python callable until it returns something truthy, else return None."""
-    end = time.time() + timeout
-    while time.time() < end:
-        try:
-            value = condition()
-        except Exception:
-            value = None
-        if value:
-            return value
-        time.sleep(interval)
-    return None
