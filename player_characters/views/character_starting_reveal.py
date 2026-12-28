@@ -3,7 +3,8 @@
 Shows the saved 'Starting equipment' ledger entry: the granted items one by
 one, then the starting coins. Read-only: no roll, no write, no service call
 that writes. After the reveal the player goes to the next set-up step or the
-character sheet. While set-up is open and the Town is on, the page also offers the Town.
+character sheet. While set-up is open and the Town is on, the page also offers the Town,
+and puts "Keep building" first while required set-up steps remain.
 """
 
 from django.shortcuts import render
@@ -63,6 +64,7 @@ def character_starting_reveal(request, club_slug, pk):
     show_town = False
     town_url = ""
     balance_cp = 0
+    steps_left = 0
     if character.setup_open and can_edit_character(request.user, character):
         step = setup.step_after(character, "gear")
         next_url = step.url if step else setup.hub_url(character)
@@ -72,6 +74,7 @@ def character_starting_reveal(request, club_slug, pk):
             town_url = reverse("shops:index", args=[club_slug])
             balance_cp = coin_balance(character)
             next_label = "Keep building"
+            steps_left = setup.progress(character).left
     else:
         next_url = sheet_url
         next_label = "Go to character sheet"
@@ -90,5 +93,6 @@ def character_starting_reveal(request, club_slug, pk):
             "show_town": show_town,
             "town_url": town_url,
             "balance_cp": balance_cp,
+            "steps_left": steps_left,
         },
     )

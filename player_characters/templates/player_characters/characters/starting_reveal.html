@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins static accounts_tags setup_tags %}
+{% load humanize coins static accounts_tags setup_tags %}
 {% block title %}Your starting gear{% endblock %}
 {% block content %}
 {% url 'characters:detail' club.slug character.pk as sheet_url %}
@@ -30,7 +30,10 @@
         </div>
         {% if coins_cp > 0 %}{% include "components/reward_card.html" with coins_cp=coins_cp %}{% endif %}
         <div class="wm-reveal-actions d-flex flex-wrap gap-2" data-wm-fanfare-controls>
-          {% if show_town %}
+          {% if show_town and steps_left %}
+          <a class="btn btn-primary" data-wm-skip href="{{ next_url }}">Keep building</a>
+          <a class="btn btn-outline-secondary" data-wm-town href="{{ town_url }}">Go to the Town</a>
+          {% elif show_town %}
           <a class="btn btn-primary" data-wm-town href="{{ town_url }}">Go to the Town</a>
           <a class="btn btn-outline-secondary" data-wm-skip href="{{ next_url }}">Keep building</a>
           {% else %}
@@ -38,6 +41,9 @@
           <a class="btn btn-primary" href="{{ next_url }}">{{ next_label }}</a>
           {% endif %}
         </div>
+        {% if show_town and steps_left %}
+        <p class="mb-0 mt-2" data-wm-steps-left>{{ steps_left|apnumber|capfirst }} step{{ steps_left|pluralize }} left. The Town will still be here.</p>
+        {% endif %}
       </div>
       <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
       {% if show_town %}
