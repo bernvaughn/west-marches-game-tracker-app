@@ -9,7 +9,7 @@ from character_build.forms_abilities import AssignForm
 from character_build.tests.ability_factories import KEYS, ability_rules, rolled
 from character_build.views_abilities import _error_summary
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("STORY_ID")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2335")]
 
 ROLL = (14, 7, 13, 9, 14, 13)
 
