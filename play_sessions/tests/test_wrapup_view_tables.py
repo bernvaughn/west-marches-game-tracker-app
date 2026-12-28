@@ -163,6 +163,14 @@ def test_guest_save_makes_pending_update_only(login, club, session, guest_setup)
     assert TableUpdate.objects.filter(table=table).count() == 1
 
 
+def test_guest_page_folds_each_character(login, club, session, guest_setup):
+    guest, table, char = guest_setup
+    html = login(guest).get(url(club, session, table)).content.decode()
+    assert "data-wrapup-fold" in html
+    assert "Add another item" in html
+    assert f'name="c{char.pk}-xp"' in html
+
+
 def test_guest_cannot_reward_own_character(login, club, session, guest_setup):
     guest, table, _ = guest_setup
     own = _seat(club, session, table, guest, "Gwen")

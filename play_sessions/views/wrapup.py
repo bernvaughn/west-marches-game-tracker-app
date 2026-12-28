@@ -47,7 +47,7 @@ def wrapup_summary(wrapup):
     def row(character):
         return rows.setdefault(
             character.pk,
-            {"character": character, "coins": 0, "items": [], "xp": 0, "points": 0},
+            {"character": character, "coins": 0, "items": {}, "xp": 0, "points": 0},
         )
 
     for entry in wrapup.ledger_entries.all():
@@ -56,11 +56,14 @@ def wrapup_summary(wrapup):
             if line.coins:
                 r["coins"] += line.coins
             if line.item_id:
-                r["items"].append((line.item, line.quantity))
+                item, qty = r["items"].get(line.item_id, (line.item, 0))
+                r["items"][line.item_id] = (item, qty + line.quantity)
     for entry in wrapup.point_entries.all():
         row(entry.character)["points"] += entry.delta
     for award in wrapup.xp_awards.all():
         row(award.character)["xp"] += award.amount
+    for r in rows.values():
+        r["items"] = list(r["items"].values())
     ordered = sorted(rows.values(), key=lambda r: r["character"].name.lower())
     return {"wrapup": wrapup, "by": wrapup.created_by, "when": wrapup.created, "rows": ordered}
 
@@ -83,6 +86,15 @@ def _mark_dead_flags(form, user, club):
     for row in form.rows:
         char = row.character
         row.can_mark_dead = not char.is_dead and (allowed_all or owns_character(user, char))
+
+
+def _request_flags(form, requests, ticked):
+    """Mark each row that has a reward request the GM will add. GET ticks them all."""
+    for req in requests:
+        if ticked is None or req.pk in ticked:
+            for row in form.rows:
+                if row.character.pk == req.character_id:
+                    row.has_request = True
 
 
 def _payload_from_data(data):
@@ -191,7 +203,7 @@ def wrapup(request, club_slug, pk):
         return render(request, "play_sessions/wrapup.html", context)
 
     parcel = parcel_from_query(request) if request.method == "GET" else None
-    kwargs = {"session": session, "club": club, "table": table}
+    kwargs = {"session": session, "club": club, "table": table, "blank_rows": 1}
     ticked = ()
     if request.method == "POST":
         form = WrapupForm(request.POST, **kwargs)
@@ -260,6 +272,9 @@ def wrapup(request, club_slug, pk):
         or 0
     )
     _mark_dead_flags(form, user, club)
+    requests = open_requests(session, table) if mode == "gm" else []
+    wrapup_ticked = set(ticked) if request.method == "POST" else None
+    _request_flags(form, requests, wrapup_ticked)
     context.update(
         form=form,
         here=here,
@@ -267,8 +282,8 @@ def wrapup(request, club_slug, pk):
         selected_parcel=parcel_from_query(request),
         award_points=award_points,
         give_text=form.give_text(),
-        wrapup_requests=open_requests(session, table) if mode == "gm" else [],
-        wrapup_ticked=set(ticked) if request.method == "POST" else None,
+        wrapup_requests=requests,
+        wrapup_ticked=wrapup_ticked,
     )
     return render(request, "play_sessions/wrapup.html", context)
 

@@ -116,6 +116,12 @@ def _positive_int(value):
         return None
 
 
+def _amount(bound):
+    """A typed whole number above zero, else 0."""
+    n = _positive_int(bound.value())
+    return n if n and n > 0 else 0
+
+
 class WrapupRow:
     """What the template needs for one character."""
 
@@ -129,10 +135,67 @@ class WrapupRow:
         self.formset = form.formsets[character.pk]
         self.is_played = bool(self.played.value())
         self.not_yes = False
+        self.has_request = False
         level = character.level or level_for_xp(character.xp or 0)
         self.two_level_xp = (
             XP_THRESHOLDS[level + 2] - (character.xp or 0) if level + 2 <= MAX_LEVEL else None
         )
+
+    def _item_count(self):
+        return sum(1 for sub in self.formset.forms if sub["item"].value())
+
+    @property
+    def coins_text(self):
+        """Typed coins as '2 gp 5 sp', or '' when blank."""
+        raw = self.coins.value()
+        if not isinstance(raw, (list, tuple)):
+            cp = _coins_cp(raw)
+            if not cp:
+                return ""
+            raw = [cp // 1000, cp % 1000 // 100, cp % 100 // 10, cp % 10]
+        parts = []
+        for part, unit in zip(raw, ("pp", "gp", "sp", "cp"), strict=False):
+            n = _positive_int(part)
+            if n:
+                parts.append(f"{n} {unit}")
+        return " ".join(parts)
+
+    @property
+    def has_value(self):
+        xp = _amount(self.xp)
+        points = _amount(self.points) if self.points else 0
+        return bool(self.coins_text or xp or points or self._item_count())
+
+    @property
+    def has_errors(self):
+        if not self.formset.is_bound:
+            return False
+        fields = [self.coins, self.xp] + ([self.points] if self.points else [])
+        return (
+            any(f.errors for f in fields)
+            or bool(self.formset.non_form_errors())
+            or any(sub.errors for sub in self.formset.forms)
+        )
+
+    @property
+    def starts_open(self):
+        return self.has_value or self.has_errors or self.has_request
+
+    @property
+    def extras_text(self):
+        parts = []
+        if self.coins_text:
+            parts.append(f"+{self.coins_text}")
+        xp = _amount(self.xp)
+        if xp:
+            parts.append(f"+{xp} XP")
+        points = _amount(self.points) if self.points else 0
+        if points:
+            parts.append(f"+{_plural(points, 'point')}")
+        count = self._item_count()
+        if count:
+            parts.append(_plural(count, "item"))
+        return ", ".join(parts) or "no extras"
 
 
 class WrapupForm(forms.Form):
@@ -140,7 +203,17 @@ class WrapupForm(forms.Form):
     coins_all = CoinsField(required=False, label="Coins for everyone who played")
     recap = forms.CharField(widget=forms.Textarea(attrs={"rows": 5}), required=False)
 
-    def __init__(self, data=None, *, session, club, parcel=None, table=None, include_ids=None):
+    def __init__(
+        self,
+        data=None,
+        *,
+        session,
+        club,
+        parcel=None,
+        table=None,
+        include_ids=None,
+        blank_rows=BLANK_ROWS,
+    ):
         self.table = table or default_table(session)
         recap = self.table.recap or (session.recap if self.table.is_default else "")
         super().__init__(data, initial={"recap": recap})
@@ -174,7 +247,7 @@ class WrapupForm(forms.Form):
         factory = formset_factory(
             ItemLineForm,
             formset=WrapupItemFormSet,
-            extra=BLANK_ROWS,
+            extra=blank_rows,
             max_num=MAX_ITEM_ROWS,
             validate_max=True,
         )
@@ -285,6 +358,7 @@ class WrapupForm(forms.Form):
         for row in self.rows:
             fresh = WrapupRow(row.character, row.player_name, self)
             fresh.not_yes = row.not_yes
+            fresh.has_request = row.has_request
             rebuilt.append(fresh)
         self.rows = sorted(rebuilt, key=lambda row: row.character.pk not in played)
 

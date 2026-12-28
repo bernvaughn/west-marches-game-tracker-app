@@ -53,7 +53,7 @@
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
 {% else %}
 {% if form.marked %}
-{% include "ledger/_parcel_picker.html" %}
+<div class="mb-4">{% include "ledger/_parcel_picker.html" %}</div>
 <p class="mb-2" data-who-played><strong>Who played (<span data-who-count>{{ form.played_count }}</span>)</strong></p>
 <div class="d-flex flex-wrap gap-2 mb-3">
   {% for row in form.rows %}<span data-who-chip="{{ row.character.pk }}" {% if not row.is_played %}hidden{% endif %}>{% include "components/character_chip.html" with name=row.character.name %}</span>{% endfor %}
@@ -91,34 +91,42 @@
 
   {% for row in form.rows %}
   {% if not row.is_played %}{{ row.formset.management_form }}{% else %}
-  <fieldset class="mb-4" data-wrapup-row="{{ row.character.pk }}" data-wrapup-name="{{ row.character.name }}" data-wrapup-two-levels="{{ row.two_level_xp|default_if_none:'' }}">
-    <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span></legend>
-    {% if row.character.is_dead %}<p class="text-body-secondary mb-2">Dead</p>{% elif row.can_mark_dead %}<p class="mb-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:death' club.slug row.character.pk %}?next={{ here|urlencode }}" hx-get="{% url 'characters:death' club.slug row.character.pk %}?next={{ here|urlencode }}" hx-target="#app-modal .modal-content" data-app-modal>Mark as dead</a></p>{% endif %}
-    <div class="row g-2">
-      <div class="col-12">
-        <div class="form-check wm-played-check">
-          {{ row.played }}
-          <label class="form-check-label" for="{{ row.played.id_for_label }}">Played</label>
+  <fieldset class="mb-3 position-relative" data-wrapup-row="{{ row.character.pk }}" data-wrapup-name="{{ row.character.name }}" data-wrapup-two-levels="{{ row.two_level_xp|default_if_none:'' }}">
+    <legend class="visually-hidden">{{ row.character.name }}</legend>
+    <div class="form-check wm-played-check wm-wrapup-played">
+      {{ row.played }}
+      <label class="form-check-label" for="{{ row.played.id_for_label }}">Played</label>
+    </div>
+    <details class="wm-wrapup-fold" data-wrapup-fold{% if row.starts_open %} open{% endif %}>
+      <summary><span class="h6">{{ row.character.name }}</span> <span class="text-muted">({{ row.player_name }})</span><br><small class="text-body-secondary" data-wrapup-extras>{{ row.extras_text }}</small></summary>
+      {% if row.character.is_dead %}<p class="text-body-secondary mb-2">Dead</p>{% elif row.can_mark_dead %}<p class="mb-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:death' club.slug row.character.pk %}?next={{ here|urlencode }}" hx-get="{% url 'characters:death' club.slug row.character.pk %}?next={{ here|urlencode }}" hx-target="#app-modal .modal-content" data-app-modal>Mark as dead</a></p>{% endif %}
+      <div class="row g-2">
+        <div class="col-12 col-md-6">
+          <label class="form-label">Coins</label>
+          {{ row.coins }}{{ row.coins.errors }}
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label" for="{{ row.xp.id_for_label }}">XP</label>
+          {{ row.xp }}{{ row.xp.errors }}
+        </div>
+        {% if row.points %}
+        <div class="col-6 col-md-3">
+          <label class="form-label" for="{{ row.points.id_for_label }}">Points</label>
+          {{ row.points }}{{ row.points.errors }}
+        </div>
+        {% endif %}
+        <div class="col-12">
+          {% include "player_characters/characters/_item_rows.html" with formset=row.formset %}
+          <template data-wrapup-item-template>
+            <div class="wm-form-row wm-form-row--wide-first">
+              <div><label class="form-label mb-1" for="{{ row.formset.empty_form.item.id_for_label }}">Item</label>{{ row.formset.empty_form.item }}</div>
+              <div><label class="form-label mb-1" for="{{ row.formset.empty_form.quantity.id_for_label }}">Quantity</label>{{ row.formset.empty_form.quantity }}</div>
+            </div>
+          </template>
+          <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-wrapup-add-item hidden>Add another item</button>
         </div>
       </div>
-      <div class="col-12 col-md-6">
-        <label class="form-label">Coins</label>
-        {{ row.coins }}{{ row.coins.errors }}
-      </div>
-      <div class="col-6 col-md-3">
-        <label class="form-label" for="{{ row.xp.id_for_label }}">XP</label>
-        {{ row.xp }}{{ row.xp.errors }}
-      </div>
-      {% if row.points %}
-      <div class="col-6 col-md-3">
-        <label class="form-label" for="{{ row.points.id_for_label }}">Points</label>
-        {{ row.points }}{{ row.points.errors }}
-      </div>
-      {% endif %}
-      <div class="col-12">
-        {% include "player_characters/characters/_item_rows.html" with formset=row.formset %}
-      </div>
-    </div>
+    </details>
   </fieldset>
   {% endif %}
   {% endfor %}

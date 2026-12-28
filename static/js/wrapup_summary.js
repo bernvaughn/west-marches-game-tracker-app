@@ -72,6 +72,27 @@
     return out;
   }
 
+  // Short text for a closed fold: "no extras" or "+2 gp, 1 item".
+  function extrasText(row) {
+    var parts = [];
+    var coins = [];
+    ["pp", "gp", "sp", "cp"].forEach(function (unit) {
+      var n = num(row.querySelector('[name$="-coins_' + unit + '"]'));
+      if (n > 0) coins.push(n + " " + unit);
+    });
+    if (coins.length) parts.push("+" + coins.join(" "));
+    var xp = num(row.querySelector('[name$="-xp"]'));
+    if (xp > 0) parts.push("+" + xp + " XP");
+    var pts = num(row.querySelector('[name$="-points"]'));
+    if (pts > 0) parts.push("+" + plural(pts, "point"));
+    var items = Array.prototype.filter.call(
+      row.querySelectorAll('[name$="-item"]'),
+      function (el) { return el.value !== ""; }
+    ).length;
+    if (items) parts.push(plural(items, "item"));
+    return parts.length ? parts.join(", ") : "no extras";
+  }
+
   function update() {
     var xpAll = num(form.querySelector('[name="xp_all"]'));
     var coinsAll = coinsCp(form.querySelectorAll('[name^="coins_all_"]'));
@@ -80,6 +101,8 @@
     var xp = [], points = [], loot = 0, played = 0;
     form.querySelectorAll("[data-wrapup-row]").forEach(function (row) {
       var box = row.querySelector('[name$="-played"]');
+      var extras = row.querySelector("[data-wrapup-extras]");
+      if (extras) extras.textContent = extrasText(row);
       var chip = document.querySelector('[data-who-chip="' + row.dataset.wrapupRow + '"]');
       var on = !!(box && box.checked);
       if (chip) chip.hidden = !on;
@@ -140,6 +163,36 @@
     }
   }
 
+  function addItem(button) {
+    var row = button.closest("[data-wrapup-row]");
+    var total = row.querySelector('[name$="-TOTAL_FORMS"]');
+    var max = row.querySelector('[name$="-MAX_NUM_FORMS"]');
+    var tpl = row.querySelector("[data-wrapup-item-template]");
+    var list = row.querySelector(".wm-form-row");
+    if (!tpl || !list || !total) return;
+    var n = parseInt(total.value, 10);
+    var holder = document.createElement("div");
+    holder.innerHTML = tpl.innerHTML.split("__prefix__").join(String(n));
+    var added = holder.querySelector(".wm-form-row");
+    list.parentNode.appendChild(added);
+    total.value = n + 1;
+    if (max && n + 1 >= parseInt(max.value, 10)) button.hidden = true;
+    if (typeof htmx !== "undefined") htmx.process(added);
+    added.dispatchEvent(new CustomEvent("htmx:afterSwap", { bubbles: true, detail: { target: added } }));
+    var search = added.querySelector('input[type="search"]');
+    if (search) search.focus();
+    update();
+  }
+
+  form.querySelectorAll("[data-wrapup-add-item]").forEach(function (button) {
+    var row = button.closest("[data-wrapup-row]");
+    var total = row.querySelector('[name$="-TOTAL_FORMS"]');
+    var max = row.querySelector('[name$="-MAX_NUM_FORMS"]');
+    button.hidden = !!(total && max && parseInt(total.value, 10) >= parseInt(max.value, 10));
+    button.addEventListener("click", function () { addItem(button); });
+  });
+
   form.addEventListener("input", update);
   form.addEventListener("change", update);
+  update();
 })();

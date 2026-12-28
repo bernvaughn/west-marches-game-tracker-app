@@ -131,6 +131,7 @@ def test_link_opens_dialog_and_returns_to_wrapup(club, game_master, session, cas
         page = context.new_page()
         try:
             page.goto(f"{live_server.url}/c/{club.slug}/sessions/{session.pk}/wrap-up/")
+            page.locator("[data-wrapup-fold] > summary").first.click()
             page.get_by_role("link", name="Mark as dead").first.click()
             dialog = page.locator("#app-modal .modal-dialog > .modal-content")
             expect(dialog).to_contain_text("Mark as dead")
