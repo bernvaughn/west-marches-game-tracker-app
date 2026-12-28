@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, reject_unknown
 from .downtime_action import (
     BUILDING_LABELS,
     CREATE_FIELDS,
@@ -37,9 +37,7 @@ def validate(club, raw: dict) -> dict:
     - `entries` is validated and always present in the cleaned dict (default [])
     - Refuses if an active action in the club already has this name (case-insensitive)
     """
-    unknown = set(raw.keys()) - set(CREATE_FIELDS) - {"entries", "adventure"}
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, {*CREATE_FIELDS, "entries", "adventure"})
 
     name = validate_name(raw.get("name"))
     building = validate_building(raw.get("building"), default=DEFAULT_BUILDING)

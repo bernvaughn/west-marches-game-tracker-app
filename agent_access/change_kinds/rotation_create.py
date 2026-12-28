@@ -1,7 +1,7 @@
 """The rotation_create change kind."""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, note_unknown
 from .downtime_action import _date_iso, _parse_date, validate_dates, validate_name
 from .rotation import FIELDS, rotation_fields, shop_names, validate_shops
 
@@ -26,9 +26,7 @@ def validate(club, raw: dict) -> dict:
     """
     errors = {}
 
-    unknown = set(raw.keys()) - set(FIELDS)
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
+    note_unknown(raw, FIELDS, errors)
 
     try:
         name = validate_name(raw.get("name"))

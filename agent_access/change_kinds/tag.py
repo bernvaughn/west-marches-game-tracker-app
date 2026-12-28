@@ -3,7 +3,7 @@
 from django.db.models import Q
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 
 KIND_CREATE = "tag_create"
 KIND_RETIRE = "tag_retire"
@@ -33,9 +33,7 @@ _ENCHANTMENT_TAG_FIELDS = (
 def _only_name(raw) -> str:
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
-    unknown = set(raw) - {"name"}
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, {"name"})
     name = raw.get("name")
     if not isinstance(name, str) or not name.strip():
         msg = "Name is required."

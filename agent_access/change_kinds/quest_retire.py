@@ -3,7 +3,7 @@
 from django.utils import timezone
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, note_unknown
 from .downtime_action import (
     _parse_date,
     validate_name,
@@ -32,9 +32,7 @@ def validate(club, raw: dict) -> dict:
     """
     errors = {}
 
-    unknown = set(raw.keys()) - set(FIELDS)
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
+    note_unknown(raw, FIELDS, errors)
 
     try:
         name = validate_name(raw.get("name"))
