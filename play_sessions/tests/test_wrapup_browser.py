@@ -137,6 +137,7 @@ def test_wrapup_shortcuts(club, game_master, player, other_player, live_server, 
             expect(page.locator("#wrapup-give")).to_contain_text("coins or items to 2 characters")
             odd = page.locator("[data-wrapup-odd]")
             expect(odd).to_be_hidden()
+            page.locator("[data-wrapup-fold] > summary").first.click()
             page.locator("input[name$='-xp']").first.fill("900")
             expect(odd).to_be_visible()
             expect(odd).to_contain_text("raises")
@@ -158,7 +159,7 @@ def test_wrapup_folds_on_a_phone(club, game_master, live_server):
         PlayerRSVP.objects.create(session=session, member=m, answer="yes")
         char = Character.objects.create(club=club, owner=m, name=f"Hero {i}")
         SessionAttendance.objects.create(session=session, character=char, played=True)
-    Item.objects.create(club=club, name="Rope")
+    rope = Item.objects.create(club=club, name="Rope")
 
     client = Client()
     client.force_login(game_master)
@@ -187,8 +188,14 @@ def test_wrapup_folds_on_a_phone(club, game_master, live_server):
             folds.first.locator("summary").click()
             row = page.locator("[data-wrapup-row]").first
             row.get_by_role("button", name="Add another item").click()
-            assert row.locator("select[name$='-item']").count() == 2
-            row.locator("select[name$='-item']").nth(1).select_option(label="Rope")
+            hidden = row.locator("input[type=hidden][name$='-item']")
+            assert hidden.count() == 2
+            assert row.locator("input[type=search]").nth(1).is_visible()
+            hidden.nth(1).evaluate(
+                "(el, v) => { el.value = v;"
+                " el.dispatchEvent(new Event('change', {bubbles: true})); }",
+                str(rope.pk),
+            )
             expect(row.locator("[data-wrapup-extras]")).to_have_text("1 item")
         finally:
             browser.close()

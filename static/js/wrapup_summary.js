@@ -163,33 +163,24 @@
     }
   }
 
-  function renumber(el, attr, from, to) {
-    var v = el.getAttribute(attr);
-    if (v) el.setAttribute(attr, v.replace("-" + from + "-", "-" + to + "-"));
-  }
-
   function addItem(button) {
     var row = button.closest("[data-wrapup-row]");
     var total = row.querySelector('[name$="-TOTAL_FORMS"]');
     var max = row.querySelector('[name$="-MAX_NUM_FORMS"]');
-    var rows = row.querySelectorAll(".wm-form-row");
-    var last = rows[rows.length - 1];
+    var tpl = row.querySelector("[data-wrapup-item-template]");
+    var list = row.querySelector(".wm-form-row");
+    if (!tpl || !list || !total) return;
     var n = parseInt(total.value, 10);
-    var copy = last.cloneNode(true);
-    copy.querySelectorAll("[name], [id], [for]").forEach(function (el) {
-      ["name", "id", "for"].forEach(function (attr) { renumber(el, attr, n - 1, n); });
-    });
-    copy.querySelectorAll("select").forEach(function (el) { el.value = ""; });
-    copy.querySelectorAll('input[name$="-quantity"]').forEach(function (el) { el.value = 1; });
-    copy.querySelectorAll(".invalid-feedback, .errorlist, .is-invalid").forEach(function (el) {
-      if (el.classList.contains("is-invalid")) el.classList.remove("is-invalid");
-      else el.remove();
-    });
-    last.parentNode.appendChild(copy);
+    var holder = document.createElement("div");
+    holder.innerHTML = tpl.innerHTML.split("__prefix__").join(String(n));
+    var added = holder.querySelector(".wm-form-row");
+    list.parentNode.appendChild(added);
     total.value = n + 1;
     if (max && n + 1 >= parseInt(max.value, 10)) button.hidden = true;
-    var select = copy.querySelector("select");
-    if (select) select.focus();
+    if (typeof htmx !== "undefined") htmx.process(added);
+    added.dispatchEvent(new CustomEvent("htmx:afterSwap", { bubbles: true, detail: { target: added } }));
+    var search = added.querySelector('input[type="search"]');
+    if (search) search.focus();
     update();
   }
 

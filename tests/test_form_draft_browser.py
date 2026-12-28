@@ -90,6 +90,7 @@ def test_nothing_private_is_stored(live_server, wrap):
         browser, page = open_page(pw, live_server, wrap["cookie"], wrap["path"])
         try:
             type_draft(page)
+            page.locator("[data-wrapup-fold] > summary").first.click()
             search = page.locator("input[type=search][name=q]").first
             search.fill("sword")
             token = page.locator("input[name=csrfmiddlewaretoken]").first.input_value()

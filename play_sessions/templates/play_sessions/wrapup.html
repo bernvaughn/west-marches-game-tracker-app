@@ -117,6 +117,12 @@
         {% endif %}
         <div class="col-12">
           {% include "player_characters/characters/_item_rows.html" with formset=row.formset %}
+          <template data-wrapup-item-template>
+            <div class="wm-form-row wm-form-row--wide-first">
+              <div><label class="form-label mb-1" for="{{ row.formset.empty_form.item.id_for_label }}">Item</label>{{ row.formset.empty_form.item }}</div>
+              <div><label class="form-label mb-1" for="{{ row.formset.empty_form.quantity.id_for_label }}">Quantity</label>{{ row.formset.empty_form.quantity }}</div>
+            </div>
+          </template>
           <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-wrapup-add-item hidden>Add another item</button>
         </div>
       </div>
