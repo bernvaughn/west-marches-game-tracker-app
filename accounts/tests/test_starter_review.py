@@ -7,6 +7,7 @@ from accounts.club_seeding import seed_new_club
 from accounts.first_steps import step_rows
 from accounts.models import Club, StarterPiece, User
 from accounts.starter_content import seed_starter_content
+from accounts.starter_review import starter_rows
 from config import plans
 from downtime.models import DowntimeAction
 from goals.models import ClubGoal
@@ -218,3 +219,76 @@ def test_old_club_shop_is_not_listed(login):
     Shop.objects.filter(club=club).update(is_starter=False)
     _, html = _shop_rows(club, login)
     assert "General Store" not in html
+
+
+def _marks(club):
+    from accounts.starter_review import has_starter_marks
+
+    return has_starter_marks(club)
+
+
+@pytest.mark.story("U2350")
+def test_keep_everything_clears_every_mark_and_finishes_the_step(login):
+    club = _new_club(plans.PLUS, "plus-club")
+    c = _admin(club, login)
+    resp = c.post(_url(club, "starter_keep_all"))
+    assert resp.status_code == 302
+    assert not _marks(club)
+    assert {r["key"]: r for r in step_rows(club)}["starter"]["done"] is True
+    html = c.get(_url(club, "starter_review")).content.decode()
+    assert "You have looked over all of it. Nothing is left to review." in html
+    assert "Keep everything" not in html
+
+
+@pytest.mark.story("U2350")
+def test_keep_everything_after_some_rows_were_kept(login):
+    club = _new_club(plans.PLUS, "plus-club")
+    c = _admin(club, login)
+    Location.objects.filter(tile__map__club=club).update(is_starter=False)
+    Rumour.objects.filter(club=club).update(is_starter=False)
+    left = len(starter_rows(club))
+    resp = c.post(_url(club, "starter_keep_all"), follow=True)
+    assert f"Kept {left} examples." in resp.content.decode()
+    assert not _marks(club)
+
+
+@pytest.mark.story("U2350")
+def test_keep_everything_leaves_another_club_alone(login):
+    club = _new_club(plans.FREE, "free-club")
+    other = _new_club(plans.FREE, "other-club")
+    _admin(club, login).post(_url(club, "starter_keep_all"))
+    assert not _marks(club)
+    assert _marks(other)
+
+
+@pytest.mark.story("U2350")
+def test_keep_everything_is_post_only_and_admin_only(login, player, club):
+    seed_starter_content(club)
+    assert login(player).post(_url(club, "starter_keep_all")).status_code in (302, 403, 404)
+    assert _marks(club)
+    owner_login = _admin(club, login)
+    assert owner_login.get(_url(club, "starter_keep_all")).status_code == 405
+
+
+@pytest.mark.story("U2350")
+def test_htmx_keep_and_keep_all_return_the_list(login):
+    club = _new_club(plans.FREE, "free-club")
+    c = _admin(club, login)
+    rumour = Rumour.objects.get(club=club)
+    resp = c.post(_url(club, "starter_keep", "rumour", rumour.pk), HTTP_HX_REQUEST="true")
+    assert resp.status_code == 200
+    assert 'id="starter-list"' in resp.content.decode()
+    assert "toast" in resp["HX-Trigger"]
+    resp = c.post(_url(club, "starter_keep_all"), HTTP_HX_REQUEST="true")
+    assert resp.status_code == 200
+    assert "Nothing is left to review" in resp.content.decode()
+    assert "toast" in resp["HX-Trigger"]
+    assert not _marks(club)
+
+
+@pytest.mark.story("U2350")
+def test_page_confirm_names_the_count(login):
+    club = _new_club(plans.FREE, "free-club")
+    n = len(starter_rows(club))
+    html = _admin(club, login).get(_url(club, "starter_review")).content.decode()
+    assert f'hx-confirm="Keep all {n} examples?"' in html

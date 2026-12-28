@@ -31,9 +31,7 @@ def _list_response(request, message):
         "accounts/starter_review/_list.html",
         {"club": request.club, "rows": starter_review.starter_rows(request.club)},
     )
-    return htmx.set_hx_headers(
-        response, trigger={"toast": {"message": message, "type": "success"}}
-    )
+    return htmx.set_hx_headers(response, trigger={"toast": {"message": message, "type": "success"}})
 
 
 def _done(request, message):
