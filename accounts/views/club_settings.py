@@ -283,11 +283,10 @@ def _save_all(request, club, weight_settings):
     return redirect("accounts:club_settings", club_slug=club.slug)
 
 
-def _fold_values(club):
+def _fold_values(club, rules):
     """One line per fold on the settings page, read from saved rows only."""
     fresh = Club.objects.get(pk=club.pk)
     on = sum(1 for f in FEATURES if feature_switch_on(fresh, f.key))
-    rules = rules_for(fresh)
     methods = [
         METHOD_LABELS[key]
         for key in ("roll", "array", "point_buy", "free")
@@ -345,15 +344,16 @@ def _build_context(
     if starting_level_form is None:
         starting_level_form = StartingLevelForm(instance=club)
 
+    saved_rules = rules_for(club)
     if ability_form is None:
-        ability_form = AbilityRulesForm(instance=rules_for(club))
+        ability_form = AbilityRulesForm(instance=saved_rules)
 
     if hp_form is None:
         hp_form = HitPointRuleForm(club)
 
     context = {
         "club": club,
-        "fold_values": _fold_values(club),
+        "fold_values": _fold_values(club, saved_rules),
         "hp_form": hp_form,
         "ability_form": ability_form,
         "starting_level_form": starting_level_form,
