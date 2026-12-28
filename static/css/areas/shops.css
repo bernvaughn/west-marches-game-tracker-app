@@ -939,10 +939,14 @@
 @media (max-width: 575.98px) {
   .wm-shops-panel--shop > .wm-shop-sign, .wm-shops-panel--shop > .wm-shop-awning { display: none; }
   .wm-page-header:has(~ .wm-shops-panel--shop) { margin-bottom: var(--wm-space-2); }
-  .wm-shops-panel--shop .wm-shop-banner { padding-top: var(--wm-space-2); column-gap: var(--wm-space-2); align-items: center; grid-template-columns: minmax(0, 1fr) auto; }
-  .wm-shops-panel--shop .wm-shop-keeper-figure { flex-direction: row-reverse; justify-content: flex-end; gap: var(--wm-space-2); min-width: 0; }
+  .wm-shops-panel--shop .wm-shop-banner { padding-top: var(--wm-space-2); column-gap: var(--wm-space-2); display: flex; flex-wrap: wrap; align-items: center; }
+  .wm-shops-panel--shop .wm-shop-actions { order: 1; margin-inline-start: auto; }
+  .wm-shops-panel--shop .wm-shop-greeting, .wm-shops-panel--shop .wm-shop-about { flex: 1 1 100%; }
+  .wm-shops-panel--shop .wm-shop-greeting { order: 2; }
+  .wm-shops-panel--shop .wm-shop-about { order: 3; }
+  .wm-shops-panel--shop .wm-shop-keeper-figure { flex-direction: row-reverse; justify-content: flex-end; gap: var(--wm-space-2); order: 0; flex: 1 1 0; min-width: min-content; }
   .wm-shops-panel--shop .wm-shop-silhouette { height: 44px; flex: none; }
-  .wm-shops-panel--shop .wm-shop-keeper-name { margin-bottom: 0; min-width: 0; flex: 0 1 auto; line-height: 1.15; padding-inline: var(--wm-space-2); }
+  .wm-shops-panel--shop .wm-shop-keeper-name { margin-bottom: 0; min-width: 0; flex: 0 1 auto; line-height: 1.15; padding-inline: var(--wm-space-2); overflow-wrap: break-word; max-width: none; }
   .wm-shops-panel--shop .wm-shop-iconbar { margin: 0; }
   .wm-shops-panel--shop .wm-shop-greeting { margin-top: var(--wm-space-1); }
   .wm-shops-panel--shop .wm-shop-greeting-bubble { padding: var(--wm-space-1) var(--wm-space-3); font-size: var(--wm-text-sm); }

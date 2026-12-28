@@ -277,7 +277,7 @@ def test_buy_modal_shows_units_gained(shop, always_open, arrows, rich_character,
     html = resp.content.decode()
     # Units gained = 3 * 10 = 30
     assert "30 Arrows" in html  # with_units filter output
-    assert ">Bundles of 10 arrow</label>" in html
+    assert ">How many bundles (10 each)</label>" in html
 
 
 @pytest.mark.story("U127")
