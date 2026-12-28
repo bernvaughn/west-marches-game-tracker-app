@@ -78,13 +78,13 @@
     var coins = [];
     ["pp", "gp", "sp", "cp"].forEach(function (unit) {
       var n = num(row.querySelector('[name$="-coins_' + unit + '"]'));
-      if (n) coins.push(n + " " + unit);
+      if (n > 0) coins.push(n + " " + unit);
     });
     if (coins.length) parts.push("+" + coins.join(" "));
     var xp = num(row.querySelector('[name$="-xp"]'));
-    if (xp) parts.push("+" + xp + " XP");
+    if (xp > 0) parts.push("+" + xp + " XP");
     var pts = num(row.querySelector('[name$="-points"]'));
-    if (pts) parts.push("+" + plural(pts, "point"));
+    if (pts > 0) parts.push("+" + plural(pts, "point"));
     var items = Array.prototype.filter.call(
       row.querySelectorAll('[name$="-item"]'),
       function (el) { return el.value !== ""; }

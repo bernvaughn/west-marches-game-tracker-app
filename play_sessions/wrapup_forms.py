@@ -116,6 +116,12 @@ def _positive_int(value):
         return None
 
 
+def _amount(bound):
+    """A typed whole number above zero, else 0."""
+    n = _positive_int(bound.value())
+    return n if n and n > 0 else 0
+
+
 class WrapupRow:
     """What the template needs for one character."""
 
@@ -156,8 +162,8 @@ class WrapupRow:
 
     @property
     def has_value(self):
-        xp = _positive_int(self.xp.value())
-        points = _positive_int(self.points.value()) if self.points else None
+        xp = _amount(self.xp)
+        points = _amount(self.points) if self.points else 0
         return bool(self.coins_text or xp or points or self._item_count())
 
     @property
@@ -180,10 +186,10 @@ class WrapupRow:
         parts = []
         if self.coins_text:
             parts.append(f"+{self.coins_text}")
-        xp = _positive_int(self.xp.value())
+        xp = _amount(self.xp)
         if xp:
             parts.append(f"+{xp} XP")
-        points = _positive_int(self.points.value()) if self.points else None
+        points = _amount(self.points) if self.points else 0
         if points:
             parts.append(f"+{_plural(points, 'point')}")
         count = self._item_count()

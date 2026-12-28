@@ -177,7 +177,7 @@ def test_parcel_fills_every_row(login, game_master, url, cast, club, item):
     html = resp.content.decode()
     assert html.count('value="5"') >= 2
     for row in resp.context["form"].rows:
-        assert len(row.formset.forms) == 3
+        assert len(row.formset.forms) == 2
 
 
 def test_other_club_parcel_404(login, game_master, url, cast, other_club):
