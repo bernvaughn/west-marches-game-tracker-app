@@ -4,7 +4,7 @@ from django.urls import reverse
 from items.models import Item
 from shops.models import Shop, ShopStock
 
-pytestmark = pytest.mark.story("STORY_ID")
+pytestmark = pytest.mark.story("U2352")
 
 
 def _pick(club, item):

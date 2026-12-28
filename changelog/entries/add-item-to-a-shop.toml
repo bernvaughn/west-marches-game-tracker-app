@@ -1,0 +1,3 @@
+summary = "A club admin can now tap Add to a shop on an item page to stock it in a shop. The page also lists the shops that already sell it."
+audience = "admin"
+stories = ["U2352"]
