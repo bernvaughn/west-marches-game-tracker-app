@@ -7,6 +7,7 @@ from scripts.flow_checks.flow_2_shop_buy import (
     parse_coins,
     parse_coins_text,
     parse_history_coin_delta,
+    parse_inv_qty,
     parse_junk_total_text,
     parse_qty,
     pick_buy_target,
@@ -117,3 +118,13 @@ def test_coin_reader_ignores_full_unit_name():
     for text in ("5 spsilver pieces", "5 sp\nsilver pieces", "5 sp"):
         assert parse_junk_total_text(f"Total for ticked rows: {text}") == 50
         assert parse_history_coin_delta(f"+{text}") == 50
+
+
+@pytest.mark.story("U1660")
+def test_parse_inv_qty_reads_the_owned_count():
+    assert parse_inv_qty("5 sheets") == 5
+    assert parse_inv_qty("\u00d72") == 2
+    assert parse_inv_qty("\u00d74 (3 available)") == 4
+    assert parse_inv_qty("3 of 10 sheets") == 10
+    assert parse_inv_qty("\u00d71 of \u00d73") == 3
+    assert parse_inv_qty(None) is None

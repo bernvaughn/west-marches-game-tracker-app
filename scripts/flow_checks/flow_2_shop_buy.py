@@ -5,8 +5,8 @@ item, then sell junk. Check that coins and inventory change correctly and that
 state survives a reload.
 
 Runs at 1280 and 390 wide. Each width gets its own fresh seeded demo database
-and server, because a buy/sell changes state. Firefox is used if it launches,
-else Chromium; the browser name is printed.
+and server, because a buy/sell changes state. Chromium runs the flow (Firefox
+is not installed on agent devices); the browser name is printed.
 
 Every control is used with a real click and logged through ``Recorder.check``
 with the visible result and the HTTP status read from the response.
@@ -35,7 +35,7 @@ equals total, Parchment qty falls by the sold units, junk note updates, and
 all persist after reload. Repeat at the shop page "Sell junk" link if junk
 remains.
 History page (/c/demo/ledger/character/<id>/): check one row per buy, sell and
-junk sale with the right coin delta, and that the "See all history" link on the
+junk sale with the right coin delta, and that the "History" button below the
 sheet reaches it.
 Dashboard quick action "Sell junk" (/c/demo/, only when has_junk): open it,
 cancel, and click once. Log it.
@@ -70,21 +70,27 @@ CP_PER = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000}
 SEED_EXTRAS = None
 
 SHEET_JS = """() => {
-  const rows = [...document.querySelectorAll('tr')]
+  const rows = [...document.querySelectorAll('tr[data-inv-group]')]
     .filter(tr => tr.querySelector('.wm-sheet-item-name'))
     .map(tr => {
       const name = tr.querySelector('.wm-sheet-item-name').cloneNode(true);
-      name.querySelectorAll('.wm-item-symbol, .wm-item-info, .wm-sheet-note')
+      name.querySelectorAll('.wm-item-symbol, .wm-item-info, .wm-sheet-note, .wm-fav-mark')
         .forEach(e => e.remove());
-      const inline = tr.querySelector('.wm-sheet-owned-inline');
-      const cells = [...tr.querySelectorAll('td.wm-col-optional')].map(td => td.textContent.trim());
-      return {name: name.textContent.trim(), inline: inline ? inline.textContent.trim() : null,
-              owned: cells.length ? cells[0] : null};
+      const qty = tr.querySelector('td.wm-col-qty');
+      return {name: name.textContent.trim(), qty: qty ? qty.textContent.trim() : null,
+              group: tr.dataset.invGroup};
     });
   const coins = [...document.querySelectorAll('.wm-sheet-coins-total .coin')]
     .map(e => e.textContent.trim());
   return {rows, coins};
 }"""
+
+
+def parse_inv_qty(text: str | None) -> int | None:
+    """Owned count from a Qty cell: "5 sheets", "×2 (1 available)", "3 of 10 sheets" -> 10."""
+    text = re.sub(r"\(.*?\)", "", text or "")
+    of = re.search(r"\bof\s*\D*?(\d[\d,]*)", text)
+    return first_int(of.group(1)) if of else first_int(text)
 
 
 SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
@@ -202,12 +208,15 @@ class Walker:
 
     def click_nav(self, locator, control: str, expect_path=None) -> bool:
         """Click a link or submit that navigates. Check status and (optionally) the path."""
+        path_before = self.page.evaluate("location.pathname")
         with self.page.expect_navigation(wait_until="networkidle") as info:
             locator.click()
         resp = info.value
         status = resp.status if resp else None
         path = self.page.evaluate("location.pathname")
         ok = status is not None and 200 <= status < 400
+        if resp is None and path_before == path:
+            ok = True  # a same-page link: the browser did not fetch anything
         if expect_path is not None:
             ok = ok and (
                 bool(expect_path.search(path))
@@ -245,26 +254,63 @@ class Walker:
         """Go to a top-level page with the header shortcut, else through the side menu."""
         link = self.page.locator(f'.wm-shortcuts a.wm-shortcut[aria-label="{label}"]')
         if link.count() and link.first.is_visible():
-            return self.click_nav(link.first, f'header nav link "{label}"', expect_path)
-        menu_label = menu_label or label
-        self.open_menu(f'hamburger opens menu for "{menu_label}"')
-        return self.click_nav(
-            self.page.locator(f'#site-menu a:text-is("{menu_label}")').first,
-            f'side menu link "{menu_label}"',
-            expect_path,
-        )
+            ok = self.click_nav(link.first, f'header nav link "{label}"', expect_path)
+        else:
+            menu_label = menu_label or label
+            self.open_menu(f'hamburger opens menu for "{menu_label}"')
+            ok = self.click_nav(
+                self.page.locator(f'#site-menu a:text-is("{menu_label}")').first,
+                f'side menu link "{menu_label}"',
+                expect_path,
+            )
+        if ok and expect_path is SHEET_PATH_RE:
+            self.open_inventory_tab()
+        return ok
 
     # -- reading ---------------------------------------------------------
 
+    def open_overview_tab(self) -> None:
+        """Show the first sheet tab. A reload on ?tab=inventory leaves it as an unloaded panel."""
+        page = self.page
+        if page.locator(".wm-sheet-coins-total .coin").count() == 0:
+            first = page.locator("[data-wm-tabs] [role=tab]").first
+            if first.count():
+                first.click()
+                wait_until(lambda: page.locator(".wm-sheet-coins-total .coin").count() > 0, 10)
+
+    def open_inventory_tab(self) -> bool:
+        """Show the sheet Inventory tab (its rows load on demand) and wait for its rows."""
+        page = self.page
+        panel = page.locator("#sheet-tab-inventory-panel")
+        if panel.count() == 0 or panel.first.is_hidden():
+            tab = page.locator("#sheet-tab-inventory")
+            if tab.count() == 0:
+                return False
+            tab.first.click()
+        return wait_until(
+            lambda: (
+                page.locator("#sheet-tab-inventory-panel:not([hidden]):not([aria-busy])").count()
+                > 0
+                and page.locator("#sheet-inventory").count() > 0
+            ),
+            10,
+        )
+
     def read_sheet(self) -> dict:
-        data = self.page.evaluate(SHEET_JS)
+        page = self.page
+        self.open_overview_tab()
+        self.open_inventory_tab()
+        data = page.evaluate(SHEET_JS)
         items: dict[str, int | None] = {}
         for row in data["rows"]:
-            qty = first_int(row["inline"] if row["inline"] else row["owned"])
-            if row["name"] in items and items[row["name"]] is not None and qty is not None:
-                items[row["name"]] += qty
+            qty = parse_inv_qty(row["qty"])
+            name = row["name"]
+            if row["group"] == "junk" and name in items:
+                continue  # a junk row repeats an item already counted in its own group
+            if name in items and items[name] is not None and qty is not None:
+                items[name] += qty
             else:
-                items[row["name"]] = qty
+                items[name] = qty
         for name, qty in items.items():
             if qty is not None:
                 self.seen_max[name] = max(self.seen_max.get(name, 0), qty)
@@ -997,10 +1043,16 @@ def check_after_buy(
     """Reload the shop page and sheet; prove coins dropped and inventory gained."""
     page = w.page
     # Your-inventory coins on the shop page should have dropped.
-    inv_cp = None
-    if page.locator(".wm-your-inventory-coins").count():
-        inv_cp = parse_coins_text(page.locator(".wm-your-inventory-coins").first.inner_text())
     exp_inv = base["cp"] - price_cp * bought
+
+    def inv_coins() -> int | None:
+        if page.locator(".wm-your-inventory-coins").count():
+            return parse_coins_text(page.locator(".wm-your-inventory-coins").first.inner_text())
+        return None
+
+    # The section refreshes itself on shopStockChanged; give htmx time to swap it.
+    wait_until(lambda: inv_coins() == exp_inv, 10)
+    inv_cp = inv_coins()
     w.ck(
         "Your inventory coins dropped after buy",
         f"{base['cp']} - {price_cp * bought} = {exp_inv} cp",
@@ -1198,11 +1250,14 @@ def check_sell_item(w: Walker, shop_path: str, after_sheet: dict) -> dict:
         )
 
         # Check inventory coins rose by Pays amount.
-        inv_cp_after = None
-        if page.locator(".wm-your-inventory-coins").count():
-            inv_cp_after = parse_coins_text(
-                page.locator(".wm-your-inventory-coins").first.inner_text()
-            )
+        def inv_coins_now() -> int | None:
+            if page.locator(".wm-your-inventory-coins").count():
+                return parse_coins_text(page.locator(".wm-your-inventory-coins").first.inner_text())
+            return None
+
+        if inv_cp_before is not None and pays_cp is not None:
+            wait_until(lambda: inv_coins_now() == inv_cp_before + pays_cp, 10)
+        inv_cp_after = inv_coins_now()
         if inv_cp_before is not None and inv_cp_after is not None and pays_cp is not None:
             w.ck(
                 "Your inventory coins rose after sell",
@@ -1348,6 +1403,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
         closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
         w.ck("mark junk modal Cancel", "modal closed", closed, closed)
         # Reopen.
+        open_row_menu(target_icon)
         target_icon.click()
         reopened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
         w.ck("mark junk modal reopens after Cancel", "modal opens", reopened, reopened)
@@ -1458,6 +1514,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
             has_junk_badge,
         )
 
+        w.open_overview_tab()
         junk_note = page.locator(".wm-sheet-coins .wm-sheet-note:has-text('Junk:')")
         w.ck(
             "Junk value note persists after reload",
@@ -1467,6 +1524,7 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
         )
 
     # Now test "Open my stall" switch.
+    w.open_inventory_tab()
     shop_toggle = page.locator("#shop-open")
     if shop_toggle.count():
         before = shop_toggle.is_checked()
@@ -1536,9 +1594,9 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
         note_cp_before = 0
 
     # Click "Sell junk" link on the sheet (in the wm-sheet-shop div).
-    sell_junk_link = page.locator('a:has-text("Sell junk")').first
+    sell_junk_link = page.locator("a.wm-inv-sell-all").first
     w.ck(
-        "'Sell junk' link on sheet present",
+        "'Sell all' (Sell junk) link on sheet present",
         "present",
         sell_junk_link.count(),
         sell_junk_link.count() > 0,
@@ -2096,9 +2154,9 @@ def check_history(
 
     # Check "See all history" link on sheet reaches history page.
     w.nav_to("Character", SHEET_PATH_RE, "My character")
-    see_all_history = page.locator('a:has-text("See all history")')
+    see_all_history = page.locator('a[href*="/ledger/character/"]:has-text("History")')
     w.ck(
-        "'See all history' link on sheet",
+        "'History' button on sheet",
         "present",
         see_all_history.count(),
         see_all_history.count() > 0,
@@ -2107,7 +2165,7 @@ def check_history(
         see_all_history.first.click()
         wait_until(lambda: HISTORY_PATH_RE.search(page.evaluate("location.pathname")), 5)
         on_history = HISTORY_PATH_RE.search(page.evaluate("location.pathname")) is not None
-        w.ck("'See all history' reaches history page", "on history page", on_history, on_history)
+        w.ck("'History' button reaches history page", "on history page", on_history, on_history)
 
 
 def check_dashboard_sell_junk(w: Walker) -> None:
@@ -2244,7 +2302,7 @@ def check_unaffordable_buy(w: Walker, rows: list[dict], after: dict, shop_path: 
         return
     qty_input = page.locator('#app-modal input[name="quantity"]')
     qty_input.fill("999999")
-    page.wait_for_timeout(400)
+    wait_until(lambda: page.locator("#buy-summary .wm-buy-short").count() > 0, 5)
     after_text = (
         page.evaluate(
             """() => {
@@ -2380,6 +2438,28 @@ def check_stock_filters(w: Walker, row_sel: str, view: str) -> None:
         w.ck(f"{view}: 'I can afford' box", "shown for a character", "0 found", False)
 
 
+def switch_view(w: Walker, target: str) -> None:
+    """Click the view switch; it swaps the stock in place and pushes ?view=<target>."""
+    page = w.page
+    label = "Show table switch" if target == "table" else "Show shelves switch"
+    row_sel = "tr[data-stock-row]" if target == "table" else "li[data-stock-row]"
+    page.locator("a.wm-shelf-view-switch").first.click()
+    swapped = wait_until(
+        lambda: (
+            page.locator(f'#shop-view-switch[data-wm-view="{target}"]').count() == 1
+            and page.locator(row_sel).count() > 0
+        ),
+        8,
+    )
+    url = page.evaluate("location.search")
+    w.ck(
+        label,
+        f"{target} rows swapped in place and ?view={target} in the URL",
+        f"swapped={swapped} search={url}",
+        swapped and f"view={target}" in url,
+    )
+
+
 def check_shelves_view(w: Walker, shop_path: str) -> None:
     """Default shelves view, both view switches, shelf Buy and info, and the filters."""
     page = w.page
@@ -2421,7 +2501,7 @@ def check_shelves_view(w: Walker, shop_path: str) -> None:
 
     check_stock_filters(w, row_sel, "shelves")
 
-    w.click_nav(page.locator("a.wm-shelf-view-switch"), "Show table switch", re.compile("/shops/"))
+    switch_view(w, "table")
     status = page.locator(".wm-shop-status").first.inner_text().strip()
     w.ck("view is table after switch", "Showing table", status, status == "Showing table")
     page.reload(wait_until="networkidle")
@@ -2429,9 +2509,7 @@ def check_shelves_view(w: Walker, shop_path: str) -> None:
     w.ck("table view survives reload", "Showing table", status, status == "Showing table")
     check_stock_filters(w, "tr[data-stock-row]", "table")
 
-    w.click_nav(
-        page.locator("a.wm-shelf-view-switch"), "Show shelves switch", re.compile("/shops/")
-    )
+    switch_view(w, "shelves")
     page.reload(wait_until="networkidle")
     status = page.locator(".wm-shop-status").first.inner_text().strip()
     w.ck("shelves view survives reload", "Showing shelves", status, status == "Showing shelves")
@@ -2583,6 +2661,214 @@ def run_flow(w: Walker) -> None:
     )
 
     w.section("header and menu Shops link", lambda: check_header_and_menu_shops(w))
+    w.section("inventory groups", lambda: check_inventory_groups(w))
+    w.section("stall controls", lambda: check_stall(w))
+    w.section("phone shop editor", lambda: check_shop_editor(w))
+
+
+def modal_open(page) -> bool:
+    return wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
+
+
+def modal_closed(page) -> bool:
+    return wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
+
+
+def check_inventory_groups(w: Walker) -> None:
+    """Inventory tab: group heads, Junk fold, Favorite from the row menu, main actions."""
+    page = w.page
+    if not w.nav_to("Character", SHEET_PATH_RE, "My character"):
+        return
+    heads = [
+        h.strip().split(" (")[0]
+        for h in page.locator("#sheet-inventory tr.wm-inv-group-head th").all_text_contents()
+    ]
+    known = {"Worn", "Favorites", "Pack"}
+    shown = [h for h in heads if h in known or h.startswith("Junk")]
+    w.ck("inventory group heads", "Worn, Favorites, Pack or Junk heads", heads, bool(shown))
+
+    toggle = page.locator("button[data-wm-inv-fold]")
+    if toggle.count():
+        toggle.first.click()
+        opened = wait_until(
+            lambda: (
+                toggle.first.get_attribute("aria-expanded") == "true"
+                and page.locator("#inventory-junk-body").first.is_visible()
+            ),
+            5,
+        )
+        w.ck("Junk fold opens", "aria-expanded true, rows shown", opened, opened)
+        toggle.first.click()
+        closed = wait_until(lambda: toggle.first.get_attribute("aria-expanded") == "false", 5)
+        w.ck("Junk fold closes", "aria-expanded false", closed, closed)
+    else:
+        w.ck("Junk fold toggle", "present when junk exists", "0 found", True)
+
+    fav = page.locator('tbody[data-inv-group-body="pack"] tr[data-inv-group] .wm-row-menu-favorite')
+    if fav.count():
+        row = fav.first.locator("xpath=ancestor::tr[1]")
+        row_id = row.get_attribute("id")
+        open_row_menu(fav.first)
+        with page.expect_navigation(wait_until="networkidle"):
+            fav.first.click()
+        in_fav = wait_until(
+            lambda: (
+                page.locator(f'tbody[data-inv-group-body="favorites"] tr#{row_id}').count() == 1
+            ),
+            8,
+        )
+        w.ck("Favorite moves the row to Favorites", "row in Favorites group", in_fav, in_fav)
+        page.reload(wait_until="networkidle")
+        w.open_inventory_tab()
+        stays = page.locator(f'tbody[data-inv-group-body="favorites"] tr#{row_id}').count() == 1
+        w.ck("Favorite stays after reload", "row in Favorites group", stays, stays)
+        back = page.locator(f"tr#{row_id} .wm-row-menu-favorite")
+        if back.count():
+            open_row_menu(back.first)
+            with page.expect_navigation(wait_until="networkidle"):
+                back.first.click()
+            w.open_inventory_tab()
+            gone = page.locator(f'tbody[data-inv-group-body="favorites"] tr#{row_id}').count() == 0
+            w.ck("Remove favorite moves the row back", "row left Favorites", gone, gone)
+    else:
+        w.ck("Favorite in row menu", "present for a pack row", "0 found", True)
+
+    main = page.locator("a.wm-inv-main-action")
+    if main.count():
+        main.first.click()
+        opened = modal_open(page)
+        w.ck("Wear/Use main action opens modal", "modal opens", opened, opened)
+        if opened:
+            cancel = page.locator("#app-modal .modal-content button[data-bs-dismiss=modal]")
+            if cancel.count():
+                cancel.first.click()
+            else:
+                page.keyboard.press("Escape")
+            closed = modal_closed(page)
+            w.ck("Wear/Use modal closes", "modal closed", closed, closed)
+    else:
+        w.ck("Wear/Use main action", "shown when a row offers it", "0 found", True)
+
+
+def check_stall(w: Walker) -> None:
+    """Stall controls: sell to other players modal, stall switch link, stall page Buy."""
+    page = w.page
+    if not w.nav_to("Character", SHEET_PATH_RE, "My character"):
+        return
+    switch = page.locator("#shop-open")
+    if switch.count() and not switch.first.is_checked() and switch.first.is_enabled():
+        with page.expect_response(lambda r: "/shop" in r.url and r.request.method == "POST"):
+            switch.first.check()
+    link = page.locator(".wm-row-menu a:has-text('Sell to other players')")
+    if link.count():
+        open_row_menu(link.first)
+        link.first.click()
+        opened = modal_open(page)
+        w.ck("'Sell to other players' opens modal", "modal opens", opened, opened)
+        if opened:
+            page.locator("#app-modal .modal-content button[data-bs-dismiss=modal]").first.click()
+            closed = modal_closed(page)
+            w.ck("'Sell to other players' Cancel", "modal closed", closed, closed)
+            open_row_menu(link.first)
+            link.first.click()
+            reopened = modal_open(page)
+            w.ck("'Sell to other players' reopens", "modal opens", reopened, reopened)
+            if reopened:
+                submit = page.locator("#app-modal .modal-content button[type=submit]").first
+                with page.expect_response(lambda r: "/stall" in r.url or "shop" in r.url) as info:
+                    submit.click()
+                status = info.value.status
+                w.ck("'Put up for sale' submit", "2xx/3xx", status, 200 <= status < 400)
+                modal_closed(page)
+    else:
+        w.ck("'Sell to other players' in row menu", "offered when allowed", "0 found", True)
+
+    page.reload(wait_until="networkidle")
+    w.open_inventory_tab()
+    stall = page.locator("#sheet-stall a[href*='/shops/stall/']")
+    if stall.count():
+        w.click_nav(stall.first, "stall link on sheet", re.compile(r"/shops/stall/\d+/$"))
+        # Alice owns this stall, so her own cards show a price and units but no Buy button.
+        cards = page.locator("li.wm-stall-card")
+        priced = page.locator("li.wm-stall-card .wm-stall-card-price").count()
+        w.ck(
+            "stall page lists cards with a price",
+            "cards with prices",
+            f"{cards.count()}/{priced}",
+            cards.count() > 0 and priced == cards.count(),
+        )
+        own_buy = page.locator(".wm-stall-card-buy").count()
+        w.ck("own stall shows no Buy control", 0, own_buy, own_buy == 0)
+    else:
+        w.ck("stall link on sheet", "present when the stall has items", "0 found", True)
+
+
+def check_shop_editor(w: Walker) -> None:
+    """Phone shop editor (#2319), as the gm: folds, row search, line menu, edit and Cancel."""
+    page = w.page
+    w.ctx.clear_cookies()
+    lib.login(page, w.base_url, "gm")
+    if not w.goto("/c/demo/shops/manage/", "shop editor list"):
+        return
+    edit = page.locator("a[href^='/c/demo/shops/manage/'][href$='/']").filter(
+        has_text=re.compile("Edit|General Store")
+    )
+    if edit.count() == 0:
+        w.ck("shop editor link", "present", "0 found", False)
+        return
+    w.click_nav(edit.first, "open General Store editor", re.compile(r"/shops/manage/\d+/$"))
+    edit_path = page.evaluate("location.pathname")
+    phone = w.width < 576
+
+    for fold_id in ("stock", "buy-list", "enchantments", "shopkeeper-lines", "shop-details"):
+        section = page.locator(f"section#{fold_id}")
+        if section.count() == 0:
+            continue
+        if phone:
+            tg = section.locator("[data-wm-phone-fold-toggle]").first
+            tg.click()
+            opened = wait_until(lambda tg=tg: tg.get_attribute("aria-expanded") == "true", 5)
+            w.ck(f"editor fold {fold_id} opens", "aria-expanded true", opened, opened)
+
+    box = page.locator("input[aria-label='Search stock']")
+    if box.count():
+        if phone:
+            page.locator("section#stock [data-wm-phone-fold-toggle]").first.click()
+            wait_until(lambda: box.first.is_visible(), 5)
+        box.first.fill("zzzz-no-such-item")
+        none = wait_until(
+            lambda: page.locator("#stock-rows tr[data-wm-filter-text]:visible").count() == 0, 5
+        )
+        w.ck("stock search filters rows", "no rows match", none, none)
+        box.first.fill("")
+        back = wait_until(
+            lambda: page.locator("#stock-rows tr[data-wm-filter-text]:visible").count() > 0, 5
+        )
+        w.ck("stock search clears", "rows return", back, back)
+
+    toggle = page.locator("#stock-rows .wm-row-menu-toggle")
+    if toggle.count() and not phone:
+        actions = page.locator("#stock-rows a:has-text('Edit'):visible")
+        w.ck(
+            "desktop stock actions show", "Edit links visible", actions.count(), actions.count() > 0
+        )
+    elif toggle.count():
+        if phone:
+            sec = page.locator("section#stock [data-wm-phone-fold-toggle]").first
+            if sec.get_attribute("aria-expanded") != "true":
+                sec.click()
+        toggle.first.click()
+        edit_link = page.locator("#stock-rows .dropdown-menu.show a:has-text('Edit')").first
+        shown = wait_until(lambda: edit_link.is_visible(), 5)
+        w.ck("stock line menu opens", "Edit shown", shown, shown)
+        if shown:
+            w.click_nav(edit_link, "stock line Edit", re.compile(r"/stock/\d+/"))
+            cancel = page.locator("a:has-text('Cancel')").first
+            w.click_nav(cancel, "stock edit Cancel", re.compile(r"/shops/manage/\d+/"))
+            same = page.evaluate("location.pathname") == edit_path
+            w.ck("Cancel returns to the editor", edit_path, page.evaluate("location.href"), same)
+    else:
+        w.ck("stock line menu", "present", "0 found", False)
 
 
 def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
