@@ -21,7 +21,7 @@ from ledger.services import Line, record
 from play_sessions.models import PlayerRSVP, PlaySession
 from player_characters.junk import set_junk
 from player_characters.models import Character
-from player_characters.player_shop import listed_quantity
+from player_characters.player_shop import listed_rows
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 from quests.services import turn_in as quest_turn_in
 from rewards.models import OutsideRewardsDismissal
@@ -425,8 +425,8 @@ def test_junk_row_done_when_open_stall_lists_all_junk(club, player, character, i
     assert row is not None
     assert row["done"] is True
     assert row["label"] == "3 items for sale in your stall"
-    # Parity: label count equals listed_quantity
-    assert listed_quantity(character) == 3
+    # Parity: label count equals the listed quantity
+    assert sum(r.quantity for r in listed_rows(character)) == 3
 
 
 @pytest.mark.django_db
@@ -469,8 +469,8 @@ def test_junk_row_to_do_when_partial_listing_due_to_held_items(club, player, cha
         assert row["done"] is False
         # Only 1 type of junk, partially listed -> Sell 1 junk item
         assert row["label"] == "Sell 1 junk item"
-        # listed_quantity should be 2 (only 2 units can be listed)
-        assert listed_quantity(character) == 2
+        # The listed quantity should be 2 (only 2 units can be listed)
+        assert sum(r.quantity for r in listed_rows(character)) == 2
 
 
 @pytest.mark.django_db

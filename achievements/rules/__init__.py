@@ -1,6 +1,7 @@
 """Rule registry. A module in this package registers its rules at import time."""
 
 import importlib
+import operator
 import pkgutil
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -86,3 +87,36 @@ def club_today(club):
     from play_sessions.core import to_club_local
 
     return to_club_local(club, timezone.now()).date()
+
+
+def count_rule(rows, count, to_date, *, order_by=()):
+    """Return ``(earned_on, progress)`` for "has at least ``count`` rows".
+
+    ``rows(character)`` returns a queryset. ``order_by`` sorts it for the earned date;
+    an empty tuple keeps the queryset's own order. ``to_date(character, row)`` turns the
+    Nth row into the earned date.
+    """
+
+    def earned_on(character):
+        query = rows(character)
+        if order_by:
+            query = query.order_by(*order_by)
+        found = list(query[count - 1 : count])
+        return to_date(character, found[0]) if found else None
+
+    def progress(character):
+        return rows(character).count(), count
+
+    return earned_on, progress
+
+
+def local_date(attr):
+    """A ``to_date`` that reads a dotted datetime attribute as a club-local date."""
+    getter = operator.attrgetter(attr)
+
+    def to_date(character, row):
+        from play_sessions.core import to_club_local
+
+        return to_club_local(character.club, getter(row)).date()
+
+    return to_date

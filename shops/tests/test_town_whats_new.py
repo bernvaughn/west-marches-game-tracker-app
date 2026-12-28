@@ -11,6 +11,7 @@ from accounts.models import Membership
 from downtime.models import DowntimeAction
 from quests.models import Quest
 from shops.models import Rotation, Shop
+from tests.browser import context_page, session_cookie
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U1007")]
 
@@ -153,24 +154,17 @@ def test_badge_count_does_not_grow_with_lots(club, visited):
 
 @pytest.mark.browser
 def test_badged_lots_fit_their_street_row(club, player, live_server):
-    from django.test import Client
     from playwright.sync_api import sync_playwright
 
     make_shop(club, "A Long Named Shop For Badges", -30, 2)
     Quest.objects.create(club=club, name="A Long Named Quest", end_date=TODAY() + timedelta(days=1))
     DowntimeAction.objects.create(club=club, name="A Long Named Work", end_date=TODAY())
-    client = Client()
-    client.force_login(player)
-    session = client.cookies["sessionid"].value
+    session = session_cookie(player)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
             for width in (390, 1280):
-                context = browser.new_context(viewport={"width": width, "height": 800})
-                context.add_cookies(
-                    [{"name": "sessionid", "value": session, "url": live_server.url}]
-                )
-                page = context.new_page()
+                page = context_page(browser, live_server, session, width=width)
                 page.goto(live_server.url + town(club))
                 page.wait_for_load_state("networkidle")
                 assert page.evaluate(
@@ -186,7 +180,7 @@ def test_badged_lots_fit_their_street_row(club, player, live_server):
                     assert box["x"] >= row["x"] - 1
                     assert box["x"] + box["width"] <= row["x"] + row["width"] + 1
                     assert badge["x"] + badge["width"] <= box["x"] + box["width"] + 1
-                context.close()
+                page.context.close()
         finally:
             browser.close()
 

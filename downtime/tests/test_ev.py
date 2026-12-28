@@ -196,69 +196,6 @@ def test_expected_value_zero_returns_empty_string(action):
     assert expected_value([e1]) == ""
 
 
-# ---- entry_value_text ----
-
-
-def test_entry_value_text_only_coins(entry):
-    """Entry value text shows coins."""
-    entry.coins = 1500
-    entry.save()
-    from downtime.ev import entry_value_text
-
-    assert entry_value_text(entry) == "15 gp"
-
-
-def test_entry_value_text_only_items(entry, item):
-    """Entry value text shows item values."""
-    entry.coins = 0
-    entry.save()
-    item.value_cp = 1000
-    item.is_stacked = False
-    item.save()
-    DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=2)
-    from downtime.ev import entry_value_text
-
-    assert entry_value_text(entry) == "2 x 10 gp"
-
-
-def test_entry_value_text_stacked_item(entry, item):
-    """Entry value text shows stacked item value per unit."""
-    entry.coins = 0
-    entry.save()
-    item.value_cp = 5000  # 50 gp for 50 units
-    item.value_units = 50
-    item.is_stacked = True
-    item.unit_name = "ft"
-    item.save()
-    DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=10)
-    from downtime.ev import entry_value_text
-
-    # 5000 // 50 = 100 cp = 1 gp per ft
-    assert entry_value_text(entry) == "10 x 1 gp per ft"
-
-
-def test_entry_value_text_coins_and_items(entry, item):
-    """Entry value text combines coins and items."""
-    entry.coins = 1000
-    entry.save()
-    item.value_cp = 500
-    item.is_stacked = False
-    item.save()
-    DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=1)
-    from downtime.ev import entry_value_text
-
-    assert entry_value_text(entry) == "10 gp, 5 gp"
-
-
-def test_entry_value_text_none(entry):
-    """Entry with no value returns empty string."""
-    entry.coins = 0
-    entry.save()
-    from downtime.ev import entry_value_text
-
-    assert entry_value_text(entry) == ""
-
-
 # ---- template filter expected_value_total ----
 
 

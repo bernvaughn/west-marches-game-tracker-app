@@ -14,7 +14,6 @@ from datetime import date
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.test import Client
 from django.urls import reverse
 from playwright.sync_api import expect
 
@@ -25,13 +24,7 @@ from ledger.services import Line, record
 from player_characters.models import Character
 from shops.models import Rotation, Shop, ShopStock
 from shops.tests.conftest import make_departments
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
+from tests.browser import context_page, session_cookie
 
 
 def _make_user(club, email):
@@ -86,18 +79,14 @@ def test_forty_items_fit_on_phone(live_server, login, club, aisle_url):
     """At 390 px: two columns at most, no sideways scroll, 44 px tap targets."""
     user = _make_user(club, "buyer@example.com")
     shop = _seed_shop(club, user)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             try:
                 page.goto(live_server.url + aisle_url(shop))
                 page.wait_for_load_state("networkidle")
@@ -127,7 +116,7 @@ def test_forty_items_fit_on_phone(live_server, login, club, aisle_url):
                         assert box["width"] >= 44, f"control {i} too narrow: {box}"
                         assert box["height"] >= 44, f"control {i} too short: {box}"
             finally:
-                context.close()
+                page.context.close()
         finally:
             browser.close()
 
@@ -139,18 +128,14 @@ def test_tab_enter_escape_returns_focus(live_server, login, club, aisle_url):
     """Tab reaches an item, Enter opens the buy modal, Escape returns focus."""
     user = _make_user(club, "buyer@example.com")
     shop = _seed_shop(club, user)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             try:
                 page.goto(live_server.url + aisle_url(shop))
                 page.wait_for_load_state("networkidle")
@@ -190,7 +175,7 @@ def test_tab_enter_escape_returns_focus(live_server, login, club, aisle_url):
                 expect(modal).to_be_hidden()
                 expect(first_item).to_be_focused()
             finally:
-                context.close()
+                page.context.close()
         finally:
             browser.close()
 
@@ -202,18 +187,14 @@ def test_space_activates_shelf_control(live_server, login, club, aisle_url):
     """Space opens the buy modal and Escape returns focus to the item."""
     user = _make_user(club, "buyer@example.com")
     shop = _seed_shop(club, user)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             try:
                 page.goto(live_server.url + aisle_url(shop))
                 page.wait_for_load_state("networkidle")
@@ -229,7 +210,7 @@ def test_space_activates_shelf_control(live_server, login, club, aisle_url):
                 expect(modal).to_be_hidden()
                 expect(first_item).to_be_focused()
             finally:
-                context.close()
+                page.context.close()
         finally:
             browser.close()
 
@@ -241,18 +222,14 @@ def test_space_activates_view_switch(live_server, login, club, aisle_url):
     """Space on the Show table link switches views without sideways scroll."""
     user = _make_user(club, "buyer@example.com")
     shop = _seed_shop(club, user)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             try:
                 page.goto(live_server.url + aisle_url(shop))
                 page.wait_for_load_state("networkidle")
@@ -268,6 +245,6 @@ def test_space_activates_view_switch(live_server, login, club, aisle_url):
                 # The page still fits: no sideways scroll after the swap.
                 assert page.evaluate("document.documentElement.scrollWidth") <= 390
             finally:
-                context.close()
+                page.context.close()
         finally:
             browser.close()

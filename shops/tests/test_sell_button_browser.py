@@ -7,7 +7,6 @@ opens and the full sell flow works.
 """
 
 import pytest
-from django.test import Client
 
 from accounts.models import Club, Membership, User
 from items.models import Item
@@ -15,15 +14,9 @@ from ledger.services import Line, record
 from player_characters.models import Character
 from shops.models import Rotation, Shop, ShopStock
 from shops.seeding import seed_default_general_store
+from tests.browser import context_page, session_cookie
 
 CLUB_SLUG = "demo"
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _make_shop_with_loot():
@@ -59,18 +52,14 @@ def _make_shop_with_loot():
 def test_sell_button_opens_modal(live_server):
     """Clicking the Sell icon opens the modal (does not get swallowed by hx-select)."""
     club, user, shop, character, item = _make_shop_with_loot()
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 1280, "height": 800})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id)
             page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
             page.wait_for_load_state("networkidle")
 
@@ -109,18 +98,14 @@ def test_sell_button_opens_modal(live_server):
 def test_sell_flow_confirms_and_refreshes_inventory(live_server):
     """Full sell flow: open modal, sell, inventory refreshes."""
     club, user, shop, character, item = _make_shop_with_loot()
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 1280, "height": 800})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id)
             page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
             page.wait_for_load_state("networkidle")
 
@@ -177,18 +162,14 @@ def test_sell_flow_confirms_and_refreshes_inventory(live_server):
 def test_sell_shows_success_toast_and_no_stale_alert(live_server):
     """Selling an item shows a success toast right away, and no stale alert after reload."""
     club, user, shop, character, item = _make_shop_with_loot()
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 1280, "height": 800})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id)
             page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
             page.wait_for_load_state("networkidle")
 

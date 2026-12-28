@@ -3,7 +3,8 @@
 import pytest
 
 from ledger.services import Line, record
-from shops.tests.test_sell_button_browser import _make_shop_with_loot, _session_id
+from shops.tests.test_sell_button_browser import _make_shop_with_loot
+from tests.browser import context_page, session_cookie
 
 
 @pytest.mark.browser
@@ -12,18 +13,14 @@ from shops.tests.test_sell_button_browser import _make_shop_with_loot, _session_
 def test_buy_keeps_scroll_and_shows_toast(live_server):
     club, user, shop, character, item = _make_shop_with_loot()
     record(character, "award", [Line(coins=100000)])
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 800})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=390)
             page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
             page.wait_for_load_state("networkidle")
 

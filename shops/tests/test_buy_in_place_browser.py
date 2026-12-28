@@ -4,7 +4,8 @@ import pytest
 
 from ledger.services import Line, coin_balance, record
 from shops.models import ShopStock
-from shops.tests.test_sell_button_browser import _make_shop_with_loot, _session_id
+from shops.tests.test_sell_button_browser import _make_shop_with_loot
+from tests.browser import new_page, session_cookie
 
 pytestmark = [pytest.mark.browser, pytest.mark.django_db, pytest.mark.story("U962")]
 VIEWPORTS = [{"width": 1280, "height": 800}, {"width": 390, "height": 844}]
@@ -19,10 +20,9 @@ def _buy(page, stock_id):
 
 
 def _open(pw, live_server, viewport, session_id, path):
-    browser = pw.chromium.launch()
-    context = browser.new_context(viewport=viewport)
-    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-    page = context.new_page()
+    browser, page = new_page(
+        pw, live_server, session_id, width=viewport["width"], height=viewport["height"]
+    )
     page.goto(f"{live_server.url}{path}")
     page.wait_for_load_state("networkidle")
     return browser, page
@@ -39,7 +39,7 @@ def test_buy_one_of_several_keeps_page_and_focus(viewport, live_server):
     price = sell_price(stock)
     record(character, "award", [Line(coins=price - coin_balance(character) % price + price)])
 
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 
@@ -72,7 +72,7 @@ def test_buy_last_unit_focuses_stock_heading(viewport, live_server):
     ShopStock.objects.filter(pk=other.pk).update(quantity=1)
     record(character, "award", [Line(coins=100000)])
 
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     from playwright.sync_api import sync_playwright
 

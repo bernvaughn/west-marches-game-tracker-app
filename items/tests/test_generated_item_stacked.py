@@ -4,7 +4,7 @@ import pytest
 
 from items.models import Item
 from items.tests.factories import make_enchantment, make_generated_item
-from items.weights import format_item_weight, item_weight_total, weight_per_unit_key
+from items.weights import format_item_weight, item_weight_total
 
 pytestmark = [pytest.mark.django_db]
 
@@ -52,8 +52,6 @@ def test_generated_stacked_item_weight_per_unit():
     # Weight fields copied from base
     assert gen.weight_hundredth_lb == 50
     assert gen.weight_units == 20
-    # weight_per_unit_key should be the same as base
-    assert weight_per_unit_key(gen) == weight_per_unit_key(base)
 
 
 def test_generated_stacked_item_weight_display():

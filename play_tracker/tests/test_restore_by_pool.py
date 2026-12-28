@@ -17,6 +17,10 @@ COST = {"kind": "resource", "resource": "sorcery_points", "amount": 5}
 JSON = {"HTTP_ACCEPT": "application/json"}
 
 
+def _payers(boxes, use, state):
+    return [b for b in actions.candidates(boxes, use) if actions.can_pay(use, b, state)]
+
+
 def test_payers_require_matching_pool_and_enough_left():
     use = Box(
         "feature-use",
@@ -50,7 +54,7 @@ def test_payers_require_matching_pool_and_enough_left():
         "feature-wrong", "feature_use", "Focus", 6, "long", "features", resource="focus_points"
     )
     state = {"spent": {enough.key: 1}}
-    assert actions.payers([use, enough, short, wrong], use, state) == [enough]
+    assert _payers([use, enough, short, wrong], use, state) == [enough]
 
 
 @pytest.fixture

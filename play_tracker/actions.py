@@ -100,11 +100,6 @@ def candidates(boxes, use):
     return [b for b in boxes if _candidate(use, b)]
 
 
-def payers(boxes, use, state):
-    """The boxes that may pay for ``use`` and have enough left."""
-    return [b for b in candidates(boxes, use) if can_pay(use, b, state)]
-
-
 def trade(state, use_key, cost_key, amount):
     """Spend ``amount`` of the cost box and give back one use. The view checks the rules."""
     new = _new(state)

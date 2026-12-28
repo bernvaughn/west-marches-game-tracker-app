@@ -10,6 +10,7 @@ from items.tests.factories import make_item_tag
 from ledger.services import Line, record
 from shops.models import Rotation, Shop, ShopStock
 from shops.tests.conftest import make_departments
+from tests.browser import context_page, session_cookie
 
 
 @pytest.mark.browser
@@ -21,17 +22,13 @@ def test_shop_defaults_to_shelves_at_390px(
 ):
     from playwright.sync_api import expect, sync_playwright
 
-    client = login(rich_character.owner.user)
+    session_id = session_cookie(rich_character.owner.user)
     url = live_server.url + reverse("shops:detail", args=[club.slug, shop.id])
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             page.goto(url)
             shelf_item = page.locator("#stock .wm-shelf-item")
             table = page.locator("#stock .wm-shop-stock")
@@ -102,7 +99,6 @@ def test_shelves_search_and_afford_filter(live_server, login, club):
     """Search and 'I can afford' work on shelves: hide items, hide empty departments,
     survive stock swap."""
     from django.contrib.auth import get_user_model
-    from django.test import Client
     from playwright.sync_api import expect, sync_playwright
 
     from accounts.models import Membership
@@ -117,20 +113,13 @@ def test_shelves_search_and_afford_filter(live_server, login, club):
 
     shop = _seed_shelves_shop(club, user)
 
-    def session_id(user):
-        client = Client()
-        client.force_login(user)
-        return client.cookies["sessionid"].value
-
-    sid = session_id(user)
+    sid = session_cookie(user)
     url = live_server.url + reverse("shops:detail", args=[club.slug, shop.id]) + "?view=shelves"
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies([{"name": "sessionid", "value": sid, "url": live_server.url}])
-            page = context.new_page()
+            page = context_page(browser, live_server, sid, width=390, height=844)
             try:
                 page.goto(url)
                 page.wait_for_load_state("networkidle")
@@ -213,7 +202,7 @@ def test_shelves_search_and_afford_filter(live_server, login, club):
                 expect(items).to_have_count(0)
 
             finally:
-                context.close()
+                page.context.close()
         finally:
             browser.close()
 
@@ -246,18 +235,14 @@ def test_general_store_shelves_fit_names_at_four_widths(live_server, login, club
 
     seed_default_general_store(club)
     shop = Shop.objects.get(club=club, name__iexact="General Store")
-    client = login(player)
+    session_id = session_cookie(player)
     url = live_server.url + reverse("shops:detail", args=[club.slug, shop.id]) + "?view=shelves"
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
             for width, columns in ((390, 2), (768, 3), (1280, 5), (1600, 5)):
-                context = browser.new_context(viewport={"width": width, "height": 900})
-                context.add_cookies(
-                    [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": url}]
-                )
-                page = context.new_page()
+                page = context_page(browser, live_server, session_id, width=width, height=900)
                 page.goto(url)
                 page.locator(".wm-shelf-item-name").first.wait_for()
                 count = page.evaluate(
@@ -267,6 +252,6 @@ def test_general_store_shelves_fit_names_at_four_widths(live_server, login, club
                 assert count == columns, f"{width}px"
                 assert page.evaluate(_WORD_BREAK_JS) == [], f"{width}px"
                 assert page.evaluate("document.documentElement.scrollWidth") <= width
-                context.close()
+                page.context.close()
         finally:
             browser.close()
