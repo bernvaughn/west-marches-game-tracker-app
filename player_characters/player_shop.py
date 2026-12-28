@@ -78,10 +78,6 @@ def for_sale_count(character):
     return len(listed_rows(character))
 
 
-def listed_quantity(character):
-    return sum(r.quantity for r in listed_rows(character))
-
-
 def buy_from(buyer, seller, item, quantity, actor=None):
     """Buy `quantity` of `item` from the seller's stall at base value. All or nothing.
 

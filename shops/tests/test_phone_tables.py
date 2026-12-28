@@ -11,6 +11,7 @@ from ledger.services import Line, record
 from player_characters.junk import set_junk
 from player_characters.models import Character
 from shops.models import Rotation, Shop
+from tests.browser import context_page, session_cookie
 
 pytestmark = pytest.mark.story("U638")
 
@@ -55,15 +56,11 @@ def test_points_award_class_column_optional(club, game_master):
 @pytest.mark.django_db
 def test_sell_junk_page_fits_390(live_server, club):
     user, shop = _seed(club)
-    client = Client()
-    client.force_login(user)
-    sid = client.cookies["sessionid"].value
+    sid = session_cookie(user)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 800})
-            context.add_cookies([{"name": "sessionid", "value": sid, "url": live_server.url}])
-            page = context.new_page()
+            page = context_page(browser, live_server, sid, width=390)
             page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/sell-junk/")
             page.wait_for_load_state("networkidle")
             fits = page.evaluate(

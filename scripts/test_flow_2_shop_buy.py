@@ -3,8 +3,6 @@
 import pytest
 
 from scripts.flow_checks.flow_2_shop_buy import (
-    first_int,
-    parse_coins,
     parse_coins_text,
     parse_history_coin_delta,
     parse_inv_qty,
@@ -14,31 +12,12 @@ from scripts.flow_checks.flow_2_shop_buy import (
 )
 
 
-def test_parse_coins_sums_units_to_copper():
-    assert parse_coins(["60 gp"]) == 6000
-    assert parse_coins(["1 pp", "2 gp", "5 sp", "3 cp"]) == 1000 + 200 + 50 + 3
-    assert parse_coins(["1,250 gp"]) == 125000
-
-
-def test_parse_coins_rejects_unreadable_text():
-    assert parse_coins([]) is None
-    assert parse_coins(["lots"]) is None
-
-
 def test_parse_coins_text_handles_single_string():
     assert parse_coins_text("50 gp") == 5000
     assert parse_coins_text("49 gp 9 sp") == 4900 + 90
     assert parse_coins_text("1 pp 2 gp 5 sp 3 cp") == 1000 + 200 + 50 + 3
     assert parse_coins_text("") is None
     assert parse_coins_text("no coins here") is None
-
-
-def test_first_int_reads_quantity_not_substrings():
-    assert first_int("× 3") == 3
-    assert first_int("25 sheet") == 25
-    assert first_int("× 10") == 10
-    assert first_int(None) is None
-    assert first_int("none") is None
 
 
 def test_parse_qty_treats_unlimited_as_none():
@@ -108,13 +87,10 @@ def test_parse_history_coin_delta():
 @pytest.mark.story("U986")
 def test_coin_reader_ignores_full_unit_name():
     from scripts.flow_checks.flow_2_shop_buy import (
-        parse_coins,
         parse_history_coin_delta,
         parse_junk_total_text,
     )
 
-    for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
-        assert parse_coins([text]) == 6000
     for text in ("5 spsilver pieces", "5 sp\nsilver pieces", "5 sp"):
         assert parse_junk_total_text(f"Total for ticked rows: {text}") == 50
         assert parse_history_coin_delta(f"+{text}") == 50

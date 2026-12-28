@@ -100,12 +100,3 @@ def test_include_with_portrait_draws_silhouette():
     assert "wm-portrait--initial" not in html
     assert 'aria-hidden="true"' in html
     assert "style=" not in html
-
-
-@pytest.mark.story("U607")
-def test_ordered_for_puts_matches_first():
-    result = portraits.ordered_for("Dwarf")
-    assert len(result) == len(portraits.SILHOUETTES)
-    first = [s.key for s in result[:5]]
-    assert first == [f"dwarf_{number}" for number in range(1, 6)]
-    assert [s.key for s in portraits.ordered_for([])] == [s.key for s in portraits.SILHOUETTES]

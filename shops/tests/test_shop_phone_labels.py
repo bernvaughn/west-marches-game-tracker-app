@@ -7,8 +7,9 @@ import pytest
 from django.urls import reverse
 
 from shops.models import Rotation, Shop
-from shops.tests.test_shelf_accessibility_browser import _make_user, _seed_shop, _session_id
+from shops.tests.test_shelf_accessibility_browser import _make_user, _seed_shop
 from shops.tests.test_shop_phone_header import _open
+from tests.browser import session_cookie
 
 
 @pytest.fixture
@@ -69,7 +70,7 @@ def test_sell_jump_by_click_and_keyboard(live_server, login, club, seeded, width
 
     user, shop = seeded
     url = reverse("shops:detail", args=[club.slug, shop.id])
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser, page = _open(pw, live_server, session_id, url, width)
         try:
@@ -92,7 +93,7 @@ def test_phone_labels_visible_and_header_short(live_server, login, club, seeded)
 
     user, shop = seeded
     url = reverse("shops:detail", args=[club.slug, shop.id])
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser, page = _open(pw, live_server, session_id, url, 390)
         try:

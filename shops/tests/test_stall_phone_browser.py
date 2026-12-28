@@ -6,7 +6,7 @@ from accounts.models import Club, Membership, User
 from items.models import Item
 from ledger.services import Line, record
 from player_characters.models import Character, JunkMark
-from shops.tests.test_shop_buy_button_browser import _session_id
+from tests.browser import context_page, session_cookie
 
 LONG_NAME = "Silvered chandelier of the moon court"
 
@@ -65,17 +65,13 @@ def test_stall_page_fits_phone(live_server, scheme, width):
     from playwright.sync_api import sync_playwright
 
     club, user, seller = _seed()
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(
-                color_scheme=scheme, viewport={"width": width, "height": 844}
+            page = context_page(
+                browser, live_server, session_id, width=width, height=844, color_scheme=scheme
             )
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
             page.goto(f"{live_server.url}/c/{club.slug}/shops/stall/{seller.pk}/")
             page.wait_for_load_state("networkidle")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -86,6 +82,6 @@ def test_stall_page_fits_phone(live_server, scheme, width):
                 box = buys.nth(i).bounding_box()
                 assert box["x"] >= 0 and box["x"] + box["width"] <= width, box
             assert page.evaluate(_SMALL) == []
-            context.close()
+            page.context.close()
         finally:
             browser.close()

@@ -8,7 +8,8 @@ dialog is centred. Run with ``-m browser``.
 import pytest
 
 from ledger.services import Line, record
-from shops.tests.test_shop_buy_button_browser import _make_shop, _session_id
+from shops.tests.test_shop_buy_button_browser import _make_shop
+from tests.browser import context_page, session_cookie
 
 
 @pytest.mark.browser
@@ -22,18 +23,19 @@ def test_buy_sheet_layout(live_server, scheme):
 
     club, user, shop = _make_shop()
     record(club.characters.get(), "award", [Line(coins=100000)])
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
             for width, height in ((390, 844), (1280, 800)):
-                context = browser.new_context(
-                    color_scheme=scheme, viewport={"width": width, "height": height}
+                page = context_page(
+                    browser,
+                    live_server,
+                    session_id,
+                    width=width,
+                    height=height,
+                    color_scheme=scheme,
                 )
-                context.add_cookies(
-                    [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-                )
-                page = context.new_page()
                 try:
                     page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/?view=table")
                     page.wait_for_load_state("networkidle")
@@ -63,6 +65,6 @@ def test_buy_sheet_layout(live_server, scheme):
                         "document.documentElement.scrollWidth <= window.innerWidth"
                     )
                 finally:
-                    context.close()
+                    page.context.close()
         finally:
             browser.close()

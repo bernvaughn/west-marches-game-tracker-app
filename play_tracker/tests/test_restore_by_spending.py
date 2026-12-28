@@ -15,6 +15,10 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U794")]
 JSON = {"HTTP_ACCEPT": "application/json"}
 
 
+def _payers(boxes, use, state):
+    return [b for b in actions.candidates(boxes, use) if actions.can_pay(use, b, state)]
+
+
 def _use(cost):
     return Box(
         "feature-1", "feature_use", "Illusory Self", 1, "long", "features", restore_with=cost
@@ -40,13 +44,13 @@ def test_payers_keep_slots_at_level_with_one_left():
     use = _use({"kind": "spell_slot", "min_level": 3})
     boxes = [_slot(2), _slot(3), _slot(4), _pact(3), _pact(2)]
     state = {"spent": {"slot-4": 2}}
-    assert [b.key for b in actions.payers(boxes[:4], use, state)] == ["slot-3", "pact"]
-    assert actions.payers([_slot(2), _pact(2)], use, state) == []
+    assert [b.key for b in _payers(boxes[:4], use, state)] == ["slot-3", "pact"]
+    assert _payers([_slot(2), _pact(2)], use, state) == []
 
 
 def test_pact_cost_takes_only_the_pact_box():
     use = _use({"kind": "pact_slot"})
-    assert [b.key for b in actions.payers([_slot(5), _pact(1)], use, {"spent": {}})] == ["pact"]
+    assert [b.key for b in _payers([_slot(5), _pact(1)], use, {"spent": {}})] == ["pact"]
 
 
 @pytest.fixture

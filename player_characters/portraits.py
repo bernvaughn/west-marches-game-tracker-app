@@ -256,11 +256,3 @@ def in_set(set_key):
     """Return the silhouettes in a set in number order."""
     species = _SPECIES_BY_SET.get(set_key)
     return sorted((s for s in SILHOUETTES if s.species == species), key=lambda s: s.number)
-
-
-def ordered_for(species_names):
-    """Put matching species first and keep registry order within each group."""
-    if isinstance(species_names, str):
-        species_names = [species_names]
-    names = {name.strip().casefold() for name in species_names or () if name}
-    return sorted(SILHOUETTES, key=lambda s: s.species.casefold() not in names)

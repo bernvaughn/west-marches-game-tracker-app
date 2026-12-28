@@ -30,6 +30,10 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 import scripts.flow_check_lib as lib  # noqa: E402
+from scripts.flow_check_lib import (  # noqa: E402
+    short_units,
+    wait_until,
+)
 
 FLOW = "flow_6_print"
 SHEET_PATH_RE = re.compile(r"/c/demo/characters/\d+/$")
@@ -40,14 +44,6 @@ PACK_PRINT_RE = re.compile(r"/c/demo/characters/\d+/print-session-pack/")
 DASHBOARD_RE = re.compile(r"/c/demo/accounts/dashboard/")
 
 DEMO_PASSWORD = "demo-password"
-
-
-SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
-
-
-def short_units(text: str | None) -> str:
-    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
-    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
 
 
 def split_known(problems: list[str]) -> tuple[list[str], list[str]]:
@@ -64,20 +60,6 @@ def sheet_tab_path(path: str, tab: str) -> str:
     if tab in ("", "overview"):
         return path
     return f"{path}?tab={tab}"
-
-
-def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
-    """Poll a Python callable until it returns something truthy, else return None."""
-    end = time.time() + timeout
-    while time.time() < end:
-        try:
-            value = condition()
-        except Exception:
-            value = None
-        if value:
-            return value
-        time.sleep(interval)
-    return None
 
 
 def print_origin(stack: str | None) -> str | None:

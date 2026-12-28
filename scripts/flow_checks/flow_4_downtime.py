@@ -36,6 +36,12 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 import scripts.flow_check_lib as lib  # noqa: E402
+from scripts.flow_check_lib import (  # noqa: E402
+    first_int,
+    parse_coins,
+    short_units,
+    wait_until,
+)
 
 FLOW = "flow_4_downtime"
 PLAY_PATH = "/c/demo/downtime/"
@@ -48,7 +54,6 @@ COST_1_ITEMS = "Scavenge the market"
 COST_2_MIXED = "Odd jobs"
 UPCOMING = "Future dig"
 
-CP_PER = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000}
 
 # Extra rows added to the fresh demo database so every filter chip and the
 # disabled state exist. None of these touches Aria's downtime points.
@@ -131,25 +136,6 @@ SHEET_DT_JS = """() => {
 }"""
 
 
-SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
-
-
-def short_units(text: str | None) -> str:
-    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
-    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
-
-
-def parse_coins(parts: list[str]) -> int | None:
-    """Total copper from coin texts like ["60 gp", "5 sp"]; None if unreadable."""
-    total = 0
-    for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
-        if not match:
-            return None
-        total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
-    return total if parts else None
-
-
 REPLAY_HREF_RE = re.compile(r"/c/demo/downtime/result/(\d+)/replay/?$")
 
 
@@ -162,11 +148,6 @@ def parse_result_pk(href: str | None) -> str | None:
     return match.group(1) if match else None
 
 
-def first_int(text: str | None) -> int | None:
-    match = re.search(r"\d[\d,]*", text or "")
-    return int(match.group(0).replace(",", "")) if match else None
-
-
 def dt_points(text: str | None) -> int | None:
     """Extract the downtime point count from a balance line."""
     match = re.search(r"(\d+)\s*downtime point", text or "")
@@ -174,20 +155,6 @@ def dt_points(text: str | None) -> int | None:
         return int(match.group(1))
     match = re.match(r"\s*(\d+)", text or "")
     return int(match.group(1)) if match else None
-
-
-def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
-    """Poll a Python callable until it returns something truthy, else return None."""
-    end = time.time() + timeout
-    while time.time() < end:
-        try:
-            value = condition()
-        except Exception:
-            value = None
-        if value:
-            return value
-        time.sleep(interval)
-    return None
 
 
 class Walker:
