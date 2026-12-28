@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 from accounts.demo import DEMO_LOGINS  # noqa: E402
 from scripts import flow_check_lib  # noqa: E402
+from scripts.flow_check_lib import first_int, parse_coins, short_units, wait_until  # noqa: E402
 
 REAL_DB = ROOT / "db.sqlite3"
 
@@ -208,3 +209,46 @@ def test_source_guard_no_wait_for_function_or_pkill():
     source = Path(flow_check_lib.__file__).read_text()
     assert "wait_for_function" not in source
     assert "pkill" not in source
+
+
+def test_parse_coins_sums_units_to_copper():
+    assert parse_coins(["60 gp"]) == 6000
+    assert parse_coins(["1 pp", "2 gp", "5 sp", "3 cp"]) == 1000 + 200 + 50 + 3
+    assert parse_coins(["1,250 gp"]) == 125000
+
+
+def test_parse_coins_rejects_unreadable_text():
+    assert parse_coins([]) is None
+    assert parse_coins(["lots"]) is None
+
+
+def test_first_int_reads_quantity_not_substrings():
+    assert first_int("× 3") == 3
+    assert first_int("25 sheet") == 25
+    assert first_int("× 10") == 10
+    assert first_int(None) is None
+    assert first_int("none") is None
+
+
+def test_wait_until_returns_value_or_none():
+    assert wait_until(lambda: "ok", timeout=1) == "ok"
+    assert wait_until(lambda: False, timeout=0.2, interval=0.05) is None
+
+
+def test_wait_until_swallows_errors_while_polling():
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise RuntimeError("not yet")
+        return True
+
+    assert wait_until(flaky, timeout=2, interval=0.01) is True
+
+
+@pytest.mark.story("U986")
+def test_coin_reader_ignores_full_unit_name():
+    for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
+        assert parse_coins([text]) == 6000
+    assert short_units("2000 cpcopper pieces") == "2000 cp"
