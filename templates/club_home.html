@@ -5,8 +5,9 @@
 {% load timezone_notice_tags %}{% timezone_notice %}
 {% load starting_level_notice_tags %}{% starting_level_notice %}
 {% include "partials/plan_badge.html" with show_owner=True %}
+{% load first_steps_tags %}{% first_steps_card "top" %}
 {% if session_desk %}{% include "accounts/_session_desk.html" %}{% endif %}
-{% load first_steps_tags %}{% first_steps_card %}
+{% first_steps_card "below" %}
 {% include "accounts/_home_pins.html" %}
 {% if recent %}
 {% include "components/section_open.html" with title="Recent" icon="clock-history" id="home-recent" %}

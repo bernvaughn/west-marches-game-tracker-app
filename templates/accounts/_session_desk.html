@@ -1,5 +1,5 @@
 {% comment %}Session desk: GM/admin action center on club home.
-   Context: session_desk (dict with keys: waiting, after, after_tools, wrapup,
+   Context: session_desk (dict with keys: waiting, show_after, after, after_tools, wrapup,
    wrapup_title, before, dashboard_url, coming_up, club, membership,
    can_manage_sessions, sessions_on)
    Pair with: accounts/session_desk.py::build_session_desk
@@ -36,6 +36,7 @@
   {% include "play_sessions/_session_day_card.html" with day=session_desk.session_day %}
   {% endif %}
 
+  {% if session_desk.show_after %}
   <section class="wm-session-desk__after">
     <h3>After the session</h3>
     {% if session_desk.wrapup %}
@@ -82,6 +83,7 @@
     </ul>
     {% endif %}
   </section>
+  {% endif %}
 
   {% if session_desk.before %}
   <section class="wm-session-desk__before">

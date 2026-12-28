@@ -339,6 +339,12 @@ def test_session_desk_award_loot_plain_when_no_wrapup_session(client):
     club = Club.objects.create(name="No Wrap Club", slug="no-wrap-club", timezone="UTC")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
     gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    PlaySession.objects.create(
+        club=club,
+        title="Long Ago",
+        starts_at=FIXED_NOW - timedelta(days=30),
+        ends_at=FIXED_NOW - timedelta(days=30) + timedelta(hours=4),
+    )
     client.force_login(gm.user)
     with patch("django.utils.timezone.now", return_value=FIXED_NOW):
         url = _club_home_url(club.slug)
