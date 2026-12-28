@@ -136,6 +136,8 @@ def build_session_desk(request):
     Returns None if the user is not a GM or club admin.
     Otherwise returns a dict with:
     - "waiting": list of Approval items (same as pending_approvals)
+    - "show_after": True when the sessions feature is off or the club has a started,
+      non-cancelled session; the After the session block shows only then
     - "after": list of (label, url) tuples for post-session actions
     - "after_tools": Map and Character slips tuples shown with the wrap-up checklist
     - "wrapup": wrap-up status dict or None (shared with the session page)
@@ -182,6 +184,7 @@ def build_session_desk(request):
 
     wrapup_title = wrapup_session_obj.title if wrapup_session_obj else None
 
+    from play_sessions.models import PlaySession
     from play_sessions.upcoming import upcoming_sessions
 
     sessions_on = feature_enabled(club, "sessions")
@@ -189,7 +192,11 @@ def build_session_desk(request):
         coming_up = []
         wrapup = None
         before = None
+        show_after = True
     else:
+        show_after = (
+            PlaySession.objects.for_club(club).filter(cancelled=False, starts_at__lte=now).exists()
+        )
         coming_up = upcoming_sessions(club, timezone.now(), membership, 3)["sessions"]
         before = next_session_block(club, now)
         # When shops are off, clear leaving_shops but keep the rest of before block
@@ -205,6 +212,7 @@ def build_session_desk(request):
 
     return {
         "waiting": waiting,
+        "show_after": show_after,
         "after": after,
         "after_tools": after_tools,
         "wrapup": wrapup,

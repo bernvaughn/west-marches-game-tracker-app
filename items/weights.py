@@ -94,16 +94,6 @@ def item_weight_total(item, units: int) -> int | None:
     return round_hundredths(exact)
 
 
-def weight_per_unit_key(item) -> Fraction | None:
-    """Exact per-unit weight as a Fraction of hundredths of a pound, for sorting.
-
-    Returns None if the item has no weight listed.
-    """
-    if item.weight_hundredth_lb is None:
-        return None
-    return Fraction(item.weight_hundredth_lb, item.weight_units or 1)
-
-
 def format_weight(hundredths: int | Fraction | None, precision: int = 1) -> str:
     """Format weight in hundredths of a pound as a string.
 

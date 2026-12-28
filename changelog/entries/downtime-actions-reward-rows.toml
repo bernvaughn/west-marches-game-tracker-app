@@ -1,0 +1,3 @@
+summary = "The Downtime actions list now has a Reward rows column. A mini adventure shows its outcome count and opens the adventure builder, and a live action with no rewards is marked as hidden from players."
+audience = "admin"
+stories = ["U2355"]

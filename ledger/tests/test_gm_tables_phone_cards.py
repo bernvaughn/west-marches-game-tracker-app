@@ -35,7 +35,7 @@ def test_downtime_actions_stack_on_a_phone(club, club_admin, login):
             "Start",
             "End",
             "Status",
-            "Entries",
+            "Reward rows",
         ]
         assert not cells[0].get("data-label")
         assert cells[-1].select_one("a[href]")

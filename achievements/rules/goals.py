@@ -4,9 +4,8 @@ from django.db.models import Exists, OuterRef
 
 from goals.models import GoalGift
 from ledger.models import LedgerEntry
-from play_sessions.core import to_club_local
 
-from . import Rule, register
+from . import Rule, count_rule, local_date, register
 
 
 def _gifts(character):
@@ -16,24 +15,10 @@ def _gifts(character):
     )
 
 
-def _earned_on(count):
-    def earned_on(character):
-        rows = list(_gifts(character).order_by("created", "id")[count - 1 : count])
-        if not rows:
-            return None
-        return to_club_local(character.club, rows[0].created).date()
-
-    return earned_on
-
-
-def _progress(count):
-    def progress(character):
-        return _gifts(character).count(), count
-
-    return progress
-
-
 for _count, _title in ((1, "Pitched in"), (5, "Pillar of the town")):
+    _earned, _progress = count_rule(
+        _gifts, _count, local_date("created"), order_by=("created", "id")
+    )
     register(
         Rule(
             key=f"goals_{_count}",
@@ -43,8 +28,8 @@ for _count, _title in ((1, "Pitched in"), (5, "Pillar of the town")):
             ),
             group="goals",
             order=_count,
-            earned_on=_earned_on(_count),
-            progress=_progress(_count),
+            earned_on=_earned,
+            progress=_progress,
             triggers=(("goals.GoalGift", "character"),),
         )
     )

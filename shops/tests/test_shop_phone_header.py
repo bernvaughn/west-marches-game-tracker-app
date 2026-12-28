@@ -6,7 +6,8 @@ from collections import Counter
 import pytest
 from django.urls import reverse
 
-from shops.tests.test_shelf_accessibility_browser import _make_user, _seed_shop, _session_id
+from shops.tests.test_shelf_accessibility_browser import _make_user, _seed_shop
+from tests.browser import context_page, session_cookie
 
 
 @pytest.fixture
@@ -52,9 +53,7 @@ def test_no_chip_row_without_departments(client, club):
 
 def _open(pw, live_server, session_id, url, width):
     browser = pw.chromium.launch()
-    context = browser.new_context(viewport={"width": width, "height": 844})
-    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-    page = context.new_page()
+    page = context_page(browser, live_server, session_id, width=width, height=844)
     page.goto(live_server.url + url)
     page.wait_for_load_state("networkidle")
     return browser, page
@@ -68,7 +67,7 @@ def test_phone_layout_and_chip_jump(live_server, login, club, seeded):
 
     user, shop = seeded
     url = reverse("shops:detail", args=[club.slug, shop.id])
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser, page = _open(pw, live_server, session_id, url, 390)
         try:
@@ -108,7 +107,7 @@ def test_desktop_hides_chips(live_server, login, club, seeded):
 
     user, shop = seeded
     url = reverse("shops:detail", args=[club.slug, shop.id])
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser, page = _open(pw, live_server, session_id, url, 1280)
         try:
@@ -141,7 +140,7 @@ def test_keeper_name_wraps_between_words_only(live_server, club, seeded, width):
     rotation = Rotation.objects.create(club=club, name="Open", open_date=date(2000, 1, 1))
     rotation.shops.add(shop, other)
     url = reverse("shops:detail", args=[club.slug, shop.id])
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser, page = _open(pw, live_server, session_id, url, width)
         try:

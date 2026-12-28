@@ -8,7 +8,6 @@ Covers /c/<club>/shops/<id>/ at 1280 and 390 px.
 import re
 
 import pytest
-from django.test import Client
 from playwright.sync_api import expect, sync_playwright
 
 from accounts.models import Club, Membership, User
@@ -17,13 +16,7 @@ from ledger.services import Line, available_coins, record
 from player_characters.junk import set_junk
 from player_characters.models import Character
 from shops.models import Rotation, Shop
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
+from tests.browser import context_page, session_cookie
 
 
 def _seed(club: Club):
@@ -50,7 +43,7 @@ def _seed(club: Club):
 def test_sell_junk_nothing_ticked_shows_error(live_server, club, width):
     """Submit the shop Sell junk modal with no row ticked: visible error."""
     user, shop, character, item = _seed(club)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     before_coins = available_coins(character)
 
     console_errors = []
@@ -59,11 +52,7 @@ def test_sell_junk_nothing_ticked_shows_error(live_server, club, width):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": width, "height": 800})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=width)
             page.on(
                 "console",
                 lambda m: console_errors.append(m.text) if m.type == "error" else None,
@@ -109,9 +98,7 @@ def test_sell_junk_nothing_ticked_shows_error(live_server, club, width):
 
 def _open(pw, live_server, session_id, width):
     browser = pw.chromium.launch()
-    context = browser.new_context(viewport={"width": width, "height": 800})
-    context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-    return browser, context.new_page()
+    return browser, context_page(browser, live_server, session_id, width=width)
 
 
 @pytest.mark.story("U963")
@@ -120,7 +107,7 @@ def _open(pw, live_server, session_id, width):
 @pytest.mark.parametrize("width", [1280, 390])
 def test_sell_junk_on_shop_page_keeps_place(live_server, club, width):
     user, shop, character, item = _seed(club)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser, page = _open(pw, live_server, session_id, width)
         try:
@@ -150,7 +137,7 @@ def test_sell_junk_on_shop_page_keeps_place(live_server, club, width):
 @pytest.mark.parametrize("width", [1280, 390])
 def test_sell_junk_on_sheet_keeps_place(live_server, club, width):
     user, shop, character, item = _seed(club)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     sheet = f"{live_server.url}/c/{club.slug}/characters/{character.pk}/?tab=inventory"
     with sync_playwright() as pw:
         browser, page = _open(pw, live_server, session_id, width)

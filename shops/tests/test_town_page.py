@@ -15,6 +15,7 @@ from player_characters.models import Character, JunkMark
 from quests.models import Quest, QuestCompletion
 from shops.buildings import Building
 from shops.models import Rotation, Shop
+from tests.browser import context_page, session_cookie
 
 pytestmark = pytest.mark.django_db
 
@@ -105,16 +106,12 @@ def test_town_wraps_and_tabs_in_street_order(live_server, login, player, club):
     for i in range(5):
         Quest.objects.create(club=club, name=f"Quest {i} with a long name", street_position=i + 1)
     town = reverse("shops:index", args=[club.slug])
-    session_id = login(player).cookies["sessionid"].value
+    session_id = session_cookie(player)
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             page.goto(f"{live_server.url}{town}")
             street = page.locator(".wm-street")
             links = street.locator("a.wm-street-link").all()
@@ -310,19 +307,15 @@ def test_town_kind_filter_disabled_feature_shows_no_chip(
 def test_town_kind_sign_accessible_name_and_images_off(live_server, login, player, club):
     Quest.objects.create(club=club, name="Wolf hunt")
     town = reverse("shops:index", args=[club.slug])
-    session_id = login(player).cookies["sessionid"].value
+    session_id = session_cookie(player)
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             # Images off: the sign must still read as text.
-            context.route("**/*.svg", lambda route: route.abort())
-            page = context.new_page()
+            page.route("**/*.svg", lambda route: route.abort())
             page.goto(f"{live_server.url}{town}")
 
             assert page.get_by_role("link", name="Quest: Wolf hunt").is_visible()
@@ -358,16 +351,12 @@ def test_town_kind_sign_contrast_all_kinds(live_server, login, player, club):
     JunkMark.objects.create(character=character, item=item, quantity=1)
 
     town = reverse("shops:index", args=[club.slug])
-    session_id = login(player).cookies["sessionid"].value
+    session_id = session_cookie(player)
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             page.goto(f"{live_server.url}{town}")
 
             signs = {
@@ -435,16 +424,12 @@ def test_town_kind_chips_toggle_and_wrap(live_server, login, player, club, chara
 
     Quest.objects.create(club=club, name="Wolf hunt")
     town = reverse("shops:index", args=[club.slug])
-    session_id = login(player).cookies["sessionid"].value
+    session_id = session_cookie(player)
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 320, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=320, height=844)
             page.goto(f"{live_server.url}{town}")
 
             chips = page.locator(".wm-kind-chip")
@@ -521,7 +506,7 @@ def test_town_sign_words_stay_whole_at_390(live_server, login, player, club):
 
     Quest.objects.create(club=club, name="Maps for the Cartographer", street_position=1)
     town = reverse("shops:index", args=[club.slug])
-    session_id = login(player).cookies["sessionid"].value
+    session_id = session_cookie(player)
     script = """() => {
       const out = {split: [], over: [], sideways:
         document.documentElement.scrollWidth !== document.documentElement.clientWidth};
@@ -542,11 +527,7 @@ def test_town_sign_words_stay_whole_at_390(live_server, login, player, club):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": 390, "height": 844})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             page.goto(f"{live_server.url}{town}")
             result = page.evaluate(script)
         finally:
@@ -597,13 +578,11 @@ def test_town_filter_and_labels_in_browser(live_server, login, player, club, cha
     Quest.objects.create(club=club, name="Maps for the Cartographer", street_position=1)
     Quest.objects.create(club=club, name="Explore the old watchtower", street_position=2)
     town = reverse("shops:index", args=[club.slug])
-    session_id = login(player).cookies["sessionid"].value
+    session_id = session_cookie(player)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            phone = browser.new_context(viewport={"width": 390, "height": 844})
-            phone.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-            page = phone.new_page()
+            page = context_page(browser, live_server, session_id, width=390, height=844)
             page.goto(f"{live_server.url}{town}")
             toggle = page.locator(".wm-town-filter-toggle")
             assert not page.locator("#wm-town-filters").is_visible()
@@ -620,9 +599,7 @@ def test_town_filter_and_labels_in_browser(live_server, login, player, club, cha
                 if page.locator(".wm-street-lot--filler").count()
                 else True
             )
-            wide = browser.new_context(viewport={"width": 1280, "height": 900})
-            wide.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-            page = wide.new_page()
+            page = context_page(browser, live_server, session_id, height=900)
             page.goto(f"{live_server.url}{town}")
             assert not page.locator(".wm-town-filter-toggle").is_visible()
             assert page.locator(".wm-kind-chip").first.is_visible()

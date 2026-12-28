@@ -4,12 +4,12 @@ import re
 
 import pytest
 from django.core.management import call_command
-from django.test import Client
 from django.urls import reverse
 
 from accounts.models import User
 from shops.models import Shop
 from tests.axe import assert_no_axe_violations
+from tests.browser import context_page, session_cookie
 
 pytestmark = pytest.mark.story("U886")
 
@@ -34,19 +34,20 @@ def test_info_links_are_big_enough(viewport, scheme, transactional_db, live_serv
     call_command("seed_demo", verbosity=0)
     shop = Shop.objects.get(club__slug="demo", name="General Store")
     path = reverse("shops:detail", args=["demo", shop.pk]) + "?view=table"
-    client = Client()
-    client.force_login(User.objects.get(email="alice@example.com"))
-    session_id = client.cookies["sessionid"].value
+    session_id = session_cookie(User.objects.get(email="alice@example.com"))
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport=viewport, color_scheme=scheme)
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            page = context_page(
+                browser,
+                live_server,
+                session_id,
+                width=viewport["width"],
+                height=viewport["height"],
+                color_scheme=scheme,
             )
-            page = context.new_page()
             page.goto(live_server.url + path)
             page.wait_for_load_state("networkidle")
             assert page.locator(".wm-shop-stock a.wm-item-info").count() > 0

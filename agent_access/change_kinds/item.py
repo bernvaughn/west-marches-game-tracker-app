@@ -2,7 +2,7 @@
 
 Not a registered change kind itself. Holds the field list, item lookup,
 text/rarity/magic/weight/stack rules, loot-table validation, item_fields(item)
-and item_slots(item) snapshots, apply_fields, replace_slots.
+and item_slots(item) snapshots, replace_slots.
 """
 
 from decimal import Decimal, InvalidOperation
@@ -1038,34 +1038,6 @@ def validate_leaves_behind_fields(club, raw, item=None, current=None):
         "leaves_behind_item_id": target.pk if target is not None else None,
         "leaves_behind_qty": qty,
     }
-
-
-def apply_fields(item, cleaned):
-    """Apply cleaned proposal fields to an Item instance (no save)."""
-    item.name = cleaned["name"]
-    item.symbol = cleaned.get("symbol", "")
-    item.description = cleaned.get("description", "")
-    item.details = cleaned.get("details", "")
-    item.gm_details = cleaned.get("gm_details", "")
-    item.rarity = cleaned.get("rarity", "")
-    item.magic_type = cleaned.get("magic_type", "")
-    item.value_cp = cleaned.get("value_cp", 0)
-    item.weight_hundredth_lb = cleaned.get("weight_hundredth_lb")
-    item.weight_units = cleaned.get("weight_units", 1)
-    item.is_container = cleaned.get("is_container", False)
-    item.is_stacked = cleaned.get("is_stacked", False)
-    item.no_starting_equipment = cleaned.get("no_starting_equipment", False)
-    item.unit_name = cleaned.get("unit_name", "")
-    item.value_units = cleaned.get("value_units", 1)
-    item.coins_min_cp = cleaned.get("coins_min_cp")
-    item.coins_max_cp = cleaned.get("coins_max_cp")
-    item.coins_round_cp = cleaned.get("coins_round_cp")
-    if "leaves_behind_item_id" in cleaned:
-        item.leaves_behind_id = cleaned["leaves_behind_item_id"]
-    if "leaves_behind_qty" in cleaned:
-        item.leaves_behind_qty = cleaned["leaves_behind_qty"] or 1
-    for key, default in ARMOR_DEFAULTS.items():
-        setattr(item, key, cleaned.get(key, default))
 
 
 def comparable_fields(recorded: dict, current: dict) -> dict:

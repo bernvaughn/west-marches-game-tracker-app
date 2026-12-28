@@ -1,6 +1,6 @@
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db.models import Exists, OuterRef, Q
 from django.db.models.functions import Now
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
@@ -69,17 +69,6 @@ class DowntimeActionQuerySet(ClubScopedQuerySet):
             has_plain_entry=Exists(
                 DowntimeEntry.objects.filter(action=OuterRef("pk"), outcome__isnull=True)
             ),
-        )
-
-    def prefetch_plain(self):
-        return self.prefetch_related(
-            Prefetch(
-                "entries",
-                queryset=DowntimeEntry.objects.filter(outcome__isnull=True).prefetch_related(
-                    Prefetch("items", DowntimeEntryItem.objects.select_related("item"))
-                ),
-                to_attr="plain_entry_rows",
-            )
         )
 
 

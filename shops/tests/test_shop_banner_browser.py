@@ -11,7 +11,8 @@ rate-limits after two logins (accounts/ratelimit.py). Waits use Playwright
 
 import pytest
 from django.core.management import call_command
-from django.test import Client
+
+from tests.browser import context_page, session_cookie
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
@@ -20,13 +21,6 @@ LANTERN_NAME = "The Rusty Lantern"
 
 def _seed_demo():
     call_command("seed_demo", verbosity=0)
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _shop_url(live_server, shop):
@@ -66,19 +60,15 @@ def shop_page(lantern, live_server):
 
     from accounts.models import User
 
-    session_id = _session_id(User.objects.get(email=DEMO_PLAYER_EMAIL))
+    session_id = session_cookie(User.objects.get(email=DEMO_PLAYER_EMAIL))
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         contexts = []
 
         def open_page(shop, width=1280):
-            context = browser.new_context(viewport={"width": width, "height": 800})
-            contexts.append(context)
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=width)
+            contexts.append(page.context)
             errors = []
             # Only errors from the banner script count here. The stock poll's
             # hx-trigger filter has its own CSP EvalError (a separate task).

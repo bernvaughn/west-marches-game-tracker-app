@@ -80,3 +80,55 @@ def test_invalid_settings_post_leaves_it_unset(club, club_admin, login):
     resp = login(club_admin).post(_url(club), _post_data(club, timezone="Nowhere/Land"))
     assert resp.status_code == 200
     assert Club.objects.get(pk=club.pk).settings_saved_at is None
+
+
+def _session(club, days):
+    from datetime import timedelta
+
+    from play_sessions.models import PlaySession
+
+    return PlaySession.objects.create(
+        club=club, title="Test session", starts_at=timezone.now() + timedelta(days=days)
+    )
+
+
+def test_open_steps_put_card_above_session_desk(club, club_admin, login):
+    body = login(club_admin).get(_home(club)).content.decode()
+    assert body.index('id="first-steps"') < body.index('id="session-desk"')
+    assert body.index('id="first-steps"') < body.index("Upcoming sessions")
+    assert "After the session" not in body
+
+
+def test_future_or_cancelled_session_keeps_after_block_hidden(club, club_admin, login):
+    _session(club, 3)
+    past = _session(club, -3)
+    past.cancelled = True
+    past.save()
+    body = login(club_admin).get(_home(club)).content.decode()
+    assert "After the session" not in body
+
+
+def test_past_session_with_all_done_shows_page_as_before(club, club_admin, login, monkeypatch):
+    import accounts.templatetags.first_steps_tags as tags
+
+    _session(club, -3)
+    monkeypatch.setattr(tags, "all_done", lambda rows: True)
+    body = login(club_admin).get(_home(club)).content.decode()
+    assert body.index('id="session-desk"') < body.index('id="first-steps"')
+    assert "After the session" in body
+
+
+def test_past_session_with_dismissed_card_shows_after_block(club, club_admin, login):
+    _session(club, -3)
+    Membership.objects.filter(user=club_admin).update(first_steps_dismissed_at=timezone.now())
+    body = login(club_admin).get(_home(club)).content.decode()
+    assert 'id="first-steps"' not in body
+    assert "After the session" in body
+
+
+def test_sessions_feature_off_still_shows_after_block(club, club_admin, login):
+    from accounts.features import set_feature
+
+    set_feature(club, "sessions", False)
+    body = login(club_admin).get(_home(club)).content.decode()
+    assert "After the session" in body
