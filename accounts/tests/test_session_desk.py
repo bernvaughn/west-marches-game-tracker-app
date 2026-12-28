@@ -288,6 +288,9 @@ def test_another_club_items_not_counted(rf, club, other_club, game_master, club_
 def test_club_home_renders_session_desk_for_gm(client, club, game_master):
     """Club home page includes session desk markup for GM."""
     _seed_all(club, game_master)
+    PlaySession.objects.create(
+        club=club, title="Played", starts_at=timezone.now() - timedelta(days=30)
+    )
     client.force_login(game_master)
     resp = client.get(reverse("club_home", args=[club.slug]))
     assert resp.status_code == 200

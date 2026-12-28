@@ -7,11 +7,9 @@ from scripts.flow_checks.flow_4_downtime import (
     FORCE_CLOSE_ROLL,
     SEED_EXTRAS,
     dt_points,
-    first_int,
     normalize,
     parse_result_pk,
     reward_delta,
-    wait_until,
 )
 
 
@@ -24,14 +22,6 @@ def test_dt_points_reads_balance_lines():
     assert dt_points(None) is None
 
 
-def test_first_int_reads_quantity_not_substrings():
-    assert first_int("× 3") == 3
-    assert first_int("25 sheet") == 25
-    assert first_int("× 10") == 10
-    assert first_int(None) is None
-    assert first_int("none") is None
-
-
 def test_parse_result_pk_reads_replay_href():
     assert parse_result_pk("/c/demo/downtime/result/7/replay/") == "7"
     assert parse_result_pk("/c/demo/downtime/result/7/replay") == "7"
@@ -39,11 +29,6 @@ def test_parse_result_pk_reads_replay_href():
     assert parse_result_pk("/c/demo/downtime/play/") is None
     assert parse_result_pk(None) is None
     assert parse_result_pk("") is None
-
-
-def test_wait_until_returns_value_or_none():
-    assert wait_until(lambda: "ok", timeout=1) == "ok"
-    assert wait_until(lambda: False, timeout=0.2, interval=0.05) is None
 
 
 def test_seed_extras_is_valid_python():
@@ -72,10 +57,8 @@ def test_forced_roll_snippet_is_valid_python():
 
 @pytest.mark.story("U986")
 def test_coin_reader_ignores_full_unit_name():
-    from scripts.flow_checks.flow_4_downtime import parse_coins, reward_delta
+    from scripts.flow_checks.flow_4_downtime import reward_delta
 
-    for text in ("60 gpgold pieces", "60 gp\ngold pieces", "60 gp"):
-        assert parse_coins([text]) == 6000
     expected = reward_delta("1 gp 5 sp, 2 x Sweet roll")
     assert expected[0] == 150
     assert reward_delta("1 gpgold pieces 5 spsilver pieces, 2 x Sweet roll") == expected

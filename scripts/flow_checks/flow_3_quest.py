@@ -36,7 +36,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -45,6 +44,12 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 import scripts.flow_check_lib as lib  # noqa: E402
+from scripts.flow_check_lib import (  # noqa: E402
+    first_int,
+    parse_coins,
+    short_units,
+    wait_until,
+)
 
 FLOW = "flow_3_quest"
 BOARD_PATH = "/c/demo/quests/"
@@ -62,7 +67,6 @@ OLD = "Old Notice"
 RUMOUR_TEXT = "Flow check rumour: fresh maps wanted by the cartographer."
 GOAL_NAME = "Flow check goal"
 
-CP_PER = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000}
 TORCH_QTY = 4
 
 # Quest requirement quantities seeded by SEED_EXTRAS (mirrors the SQL it runs).
@@ -173,30 +177,6 @@ SHEET_JS = """() => {
 }"""
 
 
-SHORT_UNIT_RE = re.compile(r"\b(pp|gp|sp|cp)\s*(?:platinum|gold|silver|copper) pieces\b", re.I)
-
-
-def short_units(text: str | None) -> str:
-    """Drop the visually hidden full unit name: "60 gpgold pieces" becomes "60 gp"."""
-    return SHORT_UNIT_RE.sub(lambda m: m.group(1), text or "")
-
-
-def parse_coins(parts: list[str]) -> int | None:
-    """Total copper from coin texts like ["60 gp", "5 sp"]; None if any part is unreadable."""
-    total = 0
-    for part in parts:
-        match = re.fullmatch(r"([\d,]+)\s*(pp|gp|sp|cp)", short_units(part).strip().lower())
-        if not match:
-            return None
-        total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
-    return total if parts else None
-
-
-def first_int(text: str | None) -> int | None:
-    match = re.search(r"\d[\d,]*", text or "")
-    return int(match.group(0).replace(",", "")) if match else None
-
-
 def coin_texts_equal(a: str | None, b: str | None) -> bool:
     """True if two coin texts (for example "5 gp" and "500 cp") denote the same copper total."""
     if a is None or b is None:
@@ -221,20 +201,6 @@ def fanfare_title(quest_names: list[str]) -> str:
     if len(quest_names) == 1:
         return f"Quest complete: {quest_names[0]}"
     return f"{len(quest_names)} quests complete"
-
-
-def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
-    """Poll a Python callable until it returns something truthy, else return None."""
-    end = time.time() + timeout
-    while time.time() < end:
-        try:
-            value = condition()
-        except Exception:
-            value = None
-        if value:
-            return value
-        time.sleep(interval)
-    return None
 
 
 class Walker:
