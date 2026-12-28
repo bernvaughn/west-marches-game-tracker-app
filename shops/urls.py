@@ -59,6 +59,7 @@ urlpatterns = [
         name="street_editor",
     ),
     path("manage/new/", manage.shop_create, name="manage_create"),
+    path("manage/stock/add/", manage.stock_add_pick, name="stock_add_pick"),
     path("manage/<int:shop_id>/", manage.shop_edit, name="manage_edit"),
     path("manage/<int:shop_id>/stock/new/", manage.stock_add, name="stock_add"),
     path("manage/<int:shop_id>/stock/<int:stock_id>/", manage.stock_edit, name="stock_edit"),

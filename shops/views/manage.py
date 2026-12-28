@@ -2,16 +2,19 @@ from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count
 from django.db.models.functions import Lower
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import club_admin_required
 from accounts.plan_limits import LimitReached, can_add, require_room
 from accounts.scoping import club_get_object_or_404, club_queryset
 from core.numbers import int_or
+from items.models import Item
 from items.services import StackedPricingService
+from shops.add_to_shop import club_shops, takers
 from shops.buy_rules import buy_terms
 from shops.first_steps import mark_shop_checked
 from shops.forms.manage import (
@@ -308,6 +311,25 @@ def shop_edit(request, club_slug, shop_id):
             "section_tabs": SHOP_SECTION_TABS,
         },
     )
+
+
+@club_admin_required
+@require_GET
+def stock_add_pick(request, club_slug):
+    """Send the admin to the "Add item" page of the shop that takes ``?item=``."""
+    raw = request.GET.get("item", "")
+    if not raw.isdigit():
+        raise Http404
+    item = club_get_object_or_404(request, Item, pk=int(raw), retired=False)
+    if not club_shops(request.club).exists():
+        return redirect("shops:manage_create", club_slug=club_slug)
+    open_shops = list(takers(request.club, item))
+    if len(open_shops) == 1:
+        url = reverse("shops:stock_add", args=[club_slug, open_shops[0].pk])
+        return redirect(f"{url}?item={item.pk}")
+    taker_ids = {shop.pk for shop in open_shops}
+    rows = [(shop, shop.pk in taker_ids) for shop in club_shops(request.club)]
+    return render(request, "shops/manage/stock_pick.html", {"item": item, "rows": rows})
 
 
 @club_admin_required

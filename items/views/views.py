@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.html import format_html
 from django.views import View
 from django.views.decorators.http import require_POST
 
@@ -27,6 +28,7 @@ from core.numbers import int_or
 from core.redirects import safe_next_url
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
 from player_characters.item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
+from shops.add_to_shop import add_to_shop_link, stocking_shops
 from starting_equipment.magic import (
     ItemNotPickable,
     StaleDecision,
@@ -212,11 +214,11 @@ def _viewable_item_or_404(view, request, pk):
 class DetailView(ClubScopedMixin, PermissionMixin, View):
     def get(self, request, club_slug, pk):
         item, is_admin = _viewable_item_or_404(self, request, pk)
-        return render(
-            request,
-            "items/detail.html",
-            {"item": item, "is_admin": is_admin, "loot_rows": _loot_rows(request, item)},
-        )
+        context = {"item": item, "is_admin": is_admin, "loot_rows": _loot_rows(request, item)}
+        if is_admin:
+            context["add_to_shop"] = add_to_shop_link(request.club, item)
+            context["stocking_shops"] = list(stocking_shops(item))
+        return render(request, "items/detail.html", context)
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -588,9 +590,13 @@ class CreateView(ClubScopedMixin, View):
                 "itemCreated": {"id": item.pk, "name": item.name},
             }
             return hx_response(trigger=trigger)
-        messages.success(request, f"Saved {item.name}.")
         if next_url:
+            messages.success(request, f"Saved {item.name}.")
             return redirect(_with_item(next_url, item.pk))
+        label, url = add_to_shop_link(request.club, item)
+        messages.success(
+            request, format_html('Saved {}. <a href="{}">{}</a>', item.name, url, label)
+        )
         return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
 
 

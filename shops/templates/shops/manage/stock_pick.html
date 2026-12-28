@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Add {{ item.name }} to a shop{% endblock %}
+{% block content %}
+{% url "items:detail" club.slug item.pk as back_url %}
+{% include "components/page_header.html" with title="Add "|add:item.name|add:" to a shop" back_url=back_url back_label="Back to "|add:item.name %}
+<div class="list-group">
+{% for shop, can_take in rows %}
+{% if can_take %}<a class="list-group-item list-group-item-action py-3" href="{% url 'shops:stock_add' club.slug shop.pk %}?item={{ item.pk }}">{{ shop.name }}</a>
+{% else %}<a class="list-group-item list-group-item-action py-3 text-muted" href="{% url 'shops:manage_edit' club.slug shop.pk %}#stock">{{ shop.name }} <small>Already stocks it</small></a>{% endif %}
+{% endfor %}
+</div>
+{% endblock %}
