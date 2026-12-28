@@ -2,7 +2,6 @@
   {% csrf_token %}
   <input type="hidden" name="method" value="{{ method }}">
   {% include "components/form_error_summary.html" %}
-  {{ form.non_field_errors }}
   {% if method == "free" %}<p class="small text-muted">Scores before any bonus. 1 to 30.</p>{% endif %}
   {% if method == "point_buy" %}
   <p class="small text-muted mb-1" id="abilities-points">
