@@ -120,3 +120,44 @@ def test_desktop_hides_chips(live_server, login, club, seeded):
             assert Counter(tops).most_common(1)[0][1] > 2
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+@pytest.mark.story("U927")
+@pytest.mark.parametrize("width", [375, 360])
+def test_keeper_name_wraps_between_words_only(live_server, club, seeded, width):
+    from datetime import date
+
+    from playwright.sync_api import sync_playwright
+
+    from shops.models import Rotation, Shop
+
+    user, _ = seeded
+    shop = Shop.objects.create(
+        club=club, name="Packwell's", keeper_name="Mabel Packwell", description="A fine shop."
+    )
+    other = Shop.objects.create(club=club, name="Second shop", keeper_name="Pat")
+    rotation = Rotation.objects.create(club=club, name="Open", open_date=date(2000, 1, 1))
+    rotation.shops.add(shop, other)
+    url = reverse("shops:detail", args=[club.slug, shop.id])
+    session_id = _session_id(user)
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, session_id, url, width)
+        try:
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
+            rects = page.evaluate(
+                """() => {
+                    const node = document.querySelector('.wm-shop-keeper-name').firstChild;
+                    const text = node.textContent;
+                    return [...text.matchAll(/\\S+/g)].map(m => {
+                        const r = document.createRange();
+                        r.setStart(node, m.index);
+                        r.setEnd(node, m.index + m[0].length);
+                        return r.getClientRects().length;
+                    });
+                }"""
+            )
+            assert rects == [1, 1]
+        finally:
+            browser.close()
