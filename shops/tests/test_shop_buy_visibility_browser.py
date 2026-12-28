@@ -5,7 +5,8 @@ from playwright.sync_api import expect, sync_playwright
 
 from items.models import Item
 from shops.models import Shop, ShopBuyEntry
-from shops.tests.test_sell_junk_browser import _seed, _session_id
+from shops.tests.test_sell_junk_browser import _seed
+from tests.browser import context_page, session_cookie
 
 
 @pytest.mark.story("U320")
@@ -23,16 +24,12 @@ def test_shop_page_hides_refused_items(live_server, club, width):
     shop.buy_mode = Shop.BuyMode.WHITELIST
     shop.save()
     ShopBuyEntry.objects.create(shop=shop, item=item)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": width, "height": 800})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=width)
             page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
             page.wait_for_load_state("networkidle")
             card = page.locator("#your-inventory")
@@ -67,16 +64,12 @@ def test_sell_junk_picker_lists_buyers_only(live_server, club, width):
     )
     ShopBuyEntry.objects.create(shop=picky, item=item)
     Rotation.objects.get(club=club).shops.add(picky)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(viewport={"width": width, "height": 800})
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, width=width)
             page.goto(f"{live_server.url}/c/{club.slug}/shops/sell-junk-pick/")
             page.wait_for_load_state("networkidle")
             expect(page.locator(".wm-shop-picker")).to_contain_text("Won't buy: Gemstone")

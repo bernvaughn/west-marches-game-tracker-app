@@ -1,7 +1,6 @@
 """Browser tests: shop search, afford and the view switch keep the page (U964)."""
 
 import pytest
-from django.test import Client
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
@@ -9,6 +8,7 @@ from items.models import Item
 from ledger.services import Line, record
 from player_characters.models import Character
 from shops.models import Rotation, Shop, ShopStock
+from tests.browser import context_page, session_cookie
 
 WIDTHS = [390, 1280]
 
@@ -25,9 +25,7 @@ def _setup(live_server):
     for i in range(12):
         item = Item.objects.create(club=club, name=f"Item {i}", value_cp=100 * (i + 1))
         ShopStock.objects.create(shop=shop, item=item, quantity=1, sell_percent=100)
-    client = Client()
-    client.force_login(user)
-    sid = client.cookies["sessionid"].value
+    sid = session_cookie(user)
     return club, shop, sid, f"{live_server.url}/c/{club.slug}/shops/{shop.id}/"
 
 
@@ -44,11 +42,9 @@ def shop_page(live_server):
         browser = pw.chromium.launch()
 
         def make(width, js=True):
-            context = browser.new_context(
-                viewport={"width": width, "height": 900}, java_script_enabled=js
+            return context_page(
+                browser, live_server, sid, width=width, height=900, java_script_enabled=js
             )
-            context.add_cookies([{"name": "sessionid", "value": sid, "url": live_server.url}])
-            return context.new_page()
 
         yield make, base
         browser.close()

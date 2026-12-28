@@ -12,7 +12,6 @@ with `-m browser`; they are excluded from the default test run.
 """
 
 import pytest
-from django.test import Client
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
@@ -20,15 +19,9 @@ from items.models import Item
 from items.tests.factories import add_slot, make_container
 from player_characters.models import Character
 from shops.models import Rotation, Shop, ShopStock
+from tests.browser import context_page, new_page, session_cookie
 
 CLUB_SLUG = "demo"
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _make_shop_with_container():
@@ -54,12 +47,7 @@ class _ShopPage:
     """A Playwright page on a shop."""
 
     def __init__(self, pw, live_server, session_id):
-        self.browser = pw.chromium.launch()
-        self.context = self.browser.new_context(viewport={"width": 1280, "height": 800})
-        self.context.add_cookies(
-            [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-        )
-        self.page = self.context.new_page()
+        self.browser, self.page = new_page(pw, live_server, session_id)
         self.console = []
         self.page.on("console", lambda msg: self.console.append(msg.text))
 
@@ -68,7 +56,7 @@ class _ShopPage:
         self.page.wait_for_timeout(int(seconds * 1000))
 
     def close(self):
-        self.context.close()
+        self.page.context.close()
         self.browser.close()
 
 
@@ -77,7 +65,7 @@ class _ShopPage:
 def test_expanded_preview_stays_open(live_server):
     """An expanded "Preview contents" <details> stays open past 6 s (no poll)."""
     club, user, shop = _make_shop_with_container()
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
@@ -106,7 +94,7 @@ def test_expanded_preview_stays_open(live_server):
 def test_pack_loads_contents_on_open(live_server, width, by_keyboard):
     """Opening a pack swaps the fallback link for the loaded rows."""
     club, user, shop = _make_shop_with_container()
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
@@ -136,17 +124,13 @@ def test_pack_loads_contents_on_open(live_server, width, by_keyboard):
 def test_pack_shows_item_link_without_javascript(live_server):
     """With JavaScript off, an opened pack shows a link to the item page."""
     club, user, shop = _make_shop_with_container()
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(java_script_enabled=False)
         try:
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
+            page = context_page(browser, live_server, session_id, java_script_enabled=False)
             page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/?view=table")
             details = page.locator("details.wm-loot-stock-preview").first
             details.locator("summary").click()
@@ -154,5 +138,5 @@ def test_pack_shows_item_link_without_javascript(live_server):
             assert link.is_visible()
             assert "/items/" in link.get_attribute("href")
         finally:
-            context.close()
+            page.context.close()
             browser.close()

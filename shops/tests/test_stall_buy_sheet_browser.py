@@ -9,7 +9,7 @@ from accounts.models import Club, Membership, User
 from items.models import Item
 from ledger.services import Line, record
 from player_characters.models import Character, JunkMark
-from shops.tests.test_shop_buy_button_browser import _session_id
+from tests.browser import context_page, session_cookie
 
 
 def _make_stall(coins):
@@ -45,18 +45,19 @@ def test_stall_buy_sheet_layout(live_server, scheme):
     from playwright.sync_api import sync_playwright
 
     club, user, seller = _make_stall(100000)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
             for width, height in ((390, 844), (1280, 800)):
-                context = browser.new_context(
-                    color_scheme=scheme, viewport={"width": width, "height": height}
+                page = context_page(
+                    browser,
+                    live_server,
+                    session_id,
+                    width=width,
+                    height=height,
+                    color_scheme=scheme,
                 )
-                context.add_cookies(
-                    [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-                )
-                page = context.new_page()
                 try:
                     _open_sheet(page, live_server, club, seller)
                     before = page.locator("#buy-summary .wm-buy-total").inner_text()
@@ -79,7 +80,7 @@ def test_stall_buy_sheet_layout(live_server, scheme):
                         "document.documentElement.scrollWidth <= window.innerWidth"
                     )
                 finally:
-                    context.close()
+                    page.context.close()
         finally:
             browser.close()
 
@@ -92,21 +93,17 @@ def test_stall_buy_sheet_short(live_server, scheme):
     from playwright.sync_api import sync_playwright
 
     club, user, seller = _make_stall(100)
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            context = browser.new_context(
-                color_scheme=scheme, viewport={"width": 390, "height": 844}
+            page = context_page(
+                browser, live_server, session_id, width=390, height=844, color_scheme=scheme
             )
-            context.add_cookies(
-                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-            )
-            page = context.new_page()
             _open_sheet(page, live_server, club, seller)
             page.locator('#app-modal [data-wm-step="1"]').click()
             page.wait_for_selector("#buy-summary .wm-buy-short")
             assert "You need" in page.locator(".wm-buy-short").inner_text()
-            context.close()
+            page.context.close()
         finally:
             browser.close()
