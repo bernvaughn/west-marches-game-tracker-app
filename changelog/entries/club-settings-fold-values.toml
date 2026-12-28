@@ -1,0 +1,3 @@
+summary = "On Club settings, each closed section now shows its current value, such as the time zone or the rules edition, so you can check it without opening the section."
+audience = "admin"
+stories = ["U2351"]

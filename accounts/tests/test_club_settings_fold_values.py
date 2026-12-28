@@ -9,7 +9,7 @@ from django.urls import reverse
 from accounts.features import FEATURES, feature_switch_on, set_feature
 from accounts.tests.test_club_settings_one_save import _post_data
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("STORY")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2351")]
 
 
 def _url(club):
