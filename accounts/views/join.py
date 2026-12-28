@@ -28,7 +28,7 @@ from ..join_confirm import (
     send_existing_notice,
     send_failed,
 )
-from ..models import JoinRequest, Membership
+from ..models import JoinRequest, Membership, User
 
 logger = logging.getLogger(__name__)
 
@@ -213,12 +213,21 @@ def _user_key(request, **kwargs):
     html_429=True,
 )
 def join_resend(request, token):
-    """Send a new confirm link to an account that has not confirmed yet."""
+    """Send a new confirm link to an account that has not confirmed yet.
+
+    A signed-out person who just signed up has the check-email session marker. They get the
+    same message for a new and a taken address, so the page does not show which exists.
+    """
     link = invites.live_link(token)
     if link is None:
         return render(request, "accounts/invites/join.html", {"dead": True}, status=404)
     if not request.user.is_authenticated:
-        return redirect_to_login(reverse("join", args=[token]))
+        address = request.session.get("join_check_email")
+        if not address:
+            return redirect_to_login(reverse("join", args=[token]))
+        _resend_signed_out(request, link, address)
+        messages.success(request, f"We sent a new email to {address}.")
+        return redirect("join_check_email", token=token)
     if request.user.email_unconfirmed_since is None:
         return redirect("join", token=token)
     if send_failed(send_confirm(request, request.user, link)):
@@ -226,6 +235,20 @@ def join_resend(request, token):
     else:
         messages.success(request, f"We sent a new link to {request.user.email}.")
     return redirect("join", token=token)
+
+
+def _resend_signed_out(request, link, address):
+    """Send the sign-up email again to the browser that just signed up."""
+    user_id = request.session.get("join_signup_user")
+    if user_id:
+        user = User.objects.filter(pk=user_id).first()
+        if user is not None and user.email_unconfirmed_since is not None:
+            if send_failed(send_confirm(request, user, link)):
+                logger.warning("Join confirm email for user %s was not sent", user.pk)
+        return
+    user = User.objects.filter(email__iexact=address).first()
+    if user is not None:
+        send_existing_notice(request, user, link)
 
 
 def _pending_on_auto_link(user, club):
