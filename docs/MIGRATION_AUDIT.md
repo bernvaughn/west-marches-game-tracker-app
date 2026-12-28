@@ -38,4 +38,6 @@ Week 3 (2026-12-28) covers three data migrations added after v1.9.0. All are ok 
 | `play_sessions.0016_move_sessions_onto_tables` | 2026-12-28 | ok | `play_sessions/tests/test_tables_data_migration.py` |
 | `player_characters.0030_character_starting_level` | 2026-12-28 | ok | `starting_equipment/tests/test_magic_starting_level.py` |
 
+The 51 schema migrations were scanned; no risk was found.
+
 The next audit starts from migrations added after commit `65a6c30`.
