@@ -493,3 +493,33 @@ def test_normal_change_still_asks_for_old_password(club, player, login):
     response = _change(client, old="wrong")
     assert response.status_code == 200
     assert 'name="old_password"' in response.content.decode()
+
+
+@pytest.mark.story("U235301")
+def test_forced_change_with_one_club_lands_on_club_home(club, player, login):
+    _flag(player)
+    r = _change(login(player))
+    assert r.status_code == 302
+    assert r["Location"] == reverse("club_home", args=[club.slug])
+
+
+@pytest.mark.story("U235301")
+def test_forced_change_with_two_clubs_goes_to_your_clubs(club, other_club, player, login):
+    Membership.objects.create(user=player, club=other_club)
+    _flag(player)
+    r = _change(login(player))
+    assert r.status_code == 302
+    assert r["Location"] == reverse("home")
+
+
+@pytest.mark.story("U235301")
+def test_voluntary_change_keeps_done_page(club, player, login):
+    r = _change(login(player))
+    assert r["Location"] == reverse("password_change_done")
+
+
+@pytest.mark.story("U235301")
+def test_forced_password_page_has_one_heading(club, player, login):
+    _flag(player)
+    body = login(player).get(reverse("password_change"), follow=True).content.decode()
+    assert "Password change" not in body

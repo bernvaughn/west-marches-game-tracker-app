@@ -1,8 +1,8 @@
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import PasswordChangeView
 from django.core.exceptions import PermissionDenied
-from django.contrib import messages
 from django.shortcuts import redirect, render
 
 from mail.sign_in_links import send_password_reset_link
@@ -10,11 +10,11 @@ from mail.sign_in_links import send_password_reset_link
 from ..forms.passwords import ClearFlagPasswordChangeForm
 from ..models import Membership
 from ..passwords import save_password_history, set_temporary_password
-from .core import after_sign_in_url
 from ..permissions import RESET_EMAIL, club_admin_required, password_reset_mode
 from ..ratelimit import RateLimitMixin, rate_limit
 from ..scoping import club_get_object_or_404
 from ..signals import ADMIN_TEMPORARY, SELF_CHANGE, send_password_set
+from .core import after_sign_in_url
 
 
 class ClearFlagPasswordChangeView(RateLimitMixin, PasswordChangeView):
