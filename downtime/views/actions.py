@@ -6,7 +6,8 @@ from typing import cast
 
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.shortcuts import redirect, render
 from django.urls import path
 from django.utils import timezone
@@ -15,19 +16,41 @@ from accounts.permissions import club_admin_required
 from accounts.plan_limits import LimitReached, can_add, plan_allows, require_room
 from accounts.scoping import club_get_object_or_404
 from downtime.forms import BaseEntryFormSet, DowntimeActionForm, EntryFormSet
-from downtime.models import DowntimeAction
+from downtime.models import AdventureOutcome, DowntimeAction
 from downtime.views.adventure_builder import adventure_builder
 
 
 @club_admin_required
 def actions(request, club_slug):
     today = timezone.localdate()
-    rows = [
-        {"action": a, "status": a.status_on(today), "count": a.entry_count}
-        for a in DowntimeAction.objects.filter(club=request.club).annotate(
-            entry_count=Count("entries", filter=Q(entries__outcome__isnull=True))
+    outcomes = (
+        AdventureOutcome.objects.filter(action=OuterRef("pk"))
+        .order_by()
+        .values("action")
+        .annotate(n=Count("pk"))
+        .values("n")
+    )
+    queryset = (
+        DowntimeAction.objects.filter(club=request.club)
+        .with_play_flags()
+        .annotate(
+            entry_count=Count("entries", filter=Q(entries__outcome__isnull=True)),
+            outcome_count=Coalesce(Subquery(outcomes, output_field=IntegerField()), 0),
         )
-    ]
+    )
+    rows = []
+    for a in queryset:
+        status = a.status_on(today)
+        rows.append(
+            {
+                "action": a,
+                "status": status,
+                "count": a.entry_count,
+                "is_adventure": a.is_adventure,
+                "outcomes": a.outcome_count,
+                "hidden": status == "live" and not a.is_adventure and a.entry_count == 0,
+            }
+        )
     return render(request, "downtime/manage/list.html", {"rows": rows})
 
 
