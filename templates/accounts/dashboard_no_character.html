@@ -2,7 +2,7 @@
 {% load accounts_tags %}
 {% block title %}Dashboard - {{ club.name }}{% endblock %}
 {% block content %}
-{% include "partials/plan_badge.html" with show_owner=True %}
+{% if is_admin %}{% include "partials/plan_badge.html" with show_owner=True %}{% endif %}
 {% include "components/page_header.html" with title="Dashboard" subtitle="Select a character to get started" %}
 {% url 'characters:mine' club.slug as mine_url %}
 {% url 'characters:guided' club.slug as guided_url %}
@@ -12,8 +12,8 @@
     {% include "components/icon.html" with name="person" class="text-muted" size="48" %}
     <h3 class="mt-3 mb-2">No Character Selected</h3>
     <p class="text-muted mb-4">You need to select a character to access your dashboard.</p>
-    <a href="{% if characters %}{{ mine_url }}{% else %}{{ guided_url }}{% endif %}" class="btn btn-primary">
-      {% include "components/icon.html" with name="plus" %} Create or Select Character
+    <a href="{{ mine_url }}" class="btn btn-primary">
+      {% include "components/icon.html" with name="plus" %} Select Character
     </a>
   </div>
 </div>
@@ -46,8 +46,6 @@
         </li>
         {% endfor %}
       </ul>
-      {% else %}
-      {% include "components/empty_state.html" with compact=True text="You don't have any characters in this club yet. Make one to start playing." action_url=guided_url action_label="Create your first character" action_class="btn-outline-primary" %}
       {% endif %}
     </div>
   </div>

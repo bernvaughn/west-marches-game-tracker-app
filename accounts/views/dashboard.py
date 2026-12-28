@@ -6,7 +6,9 @@ from django.db.models import Prefetch, prefetch_related_objects
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.utils import timezone
 
+from accounts.features import feature_enabled
 from accounts.dashboard_providers import (
     build_header_stats,
     get_provider,
@@ -22,6 +24,7 @@ from player_characters.models import Character, CharacterAddedClass
 from player_characters.selection import selected_character
 from player_characters.selector_context import all_characters_selector_context
 from player_characters.sheet import xp_progress
+from play_sessions.upcoming import upcoming_sessions
 
 # =============================================================================
 # Dashboard Context Building (Uses Unified Provider System)
@@ -171,6 +174,25 @@ def _recent_awards(character, limit=5):
     return awards[:limit]
 
 
+def _welcome_context(request):
+    """Context for the welcome card shown to a member with no character."""
+    club = request.club
+    membership = request.membership
+    sessions_on = feature_enabled(club, "sessions")
+    next_session = None
+    if sessions_on:
+        rows = upcoming_sessions(club, timezone.now(), membership, 3)["sessions"]
+        next_session = next((row for row in rows if not row["cancelled"]), None)
+    return {
+        "club": club,
+        "membership": membership,
+        "sessions_on": sessions_on,
+        "shops_on": feature_enabled(club, "shops"),
+        "next_session": next_session,
+        "rsvp_next": request.path + "#welcome-next-session",
+    }
+
+
 @club_member_required
 def player_dashboard(request, club_slug):
     """Player dashboard with contextual quick actions for between-session tasks."""
@@ -183,15 +205,19 @@ def player_dashboard(request, club_slug):
     if is_gm_or_admin and character is None:
         return redirect("club_home", club_slug=club.slug)
 
-    # If no character selected, show character selector prompt
+    # If no character selected, show the select list or the welcome card
     if character is None:
+        characters = prefetch_classes(membership.characters.all())
+        if not characters:
+            return render(request, "accounts/dashboard_welcome.html", _welcome_context(request))
         return render(
             request,
             "accounts/dashboard_no_character.html",
             {
                 "club": club,
                 "membership": membership,
-                "characters": prefetch_classes(membership.characters.all()),
+                "characters": characters,
+                "is_admin": is_club_admin(request.user, club),
             },
         )
 
