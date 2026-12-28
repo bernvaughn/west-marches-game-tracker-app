@@ -24,7 +24,6 @@ from __future__ import annotations
 import re
 import sys
 import tempfile
-import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -34,6 +33,9 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 import scripts.flow_check_lib as lib  # noqa: E402
+from scripts.flow_check_lib import (  # noqa: E402
+    wait_until,
+)
 
 FLOW = "flow_8_map"
 MAP_INDEX = "/c/demo/map/"
@@ -120,20 +122,6 @@ def find_dead_controls(rows: list[dict]) -> list[dict]:
         ):
             dead.append(row)
     return dead
-
-
-def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
-    """Poll a Python callable until it returns something truthy, else return None."""
-    end = time.time() + timeout
-    while time.time() < end:
-        try:
-            value = condition()
-        except Exception:
-            value = None
-        if value:
-            return value
-        time.sleep(interval)
-    return None
 
 
 class Walker:

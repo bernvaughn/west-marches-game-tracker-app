@@ -36,12 +36,8 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 import scripts.flow_check_lib as lib  # noqa: E402
-from scripts.flow_checks.flow_3_quest import (  # noqa: E402
-    SHEET_JS,
-    first_int,
-    parse_coins,
-    wait_until,
-)
+from scripts.flow_check_lib import first_int, parse_coins, wait_until  # noqa: E402
+from scripts.flow_checks.flow_3_quest import SHEET_JS  # noqa: E402
 
 FLOW = "flow_5_container"
 SHEET_PATH_RE = re.compile(r"/c/demo/characters/\d+/$")

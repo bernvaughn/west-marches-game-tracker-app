@@ -9,25 +9,7 @@ from scripts.flow_checks.flow_8_map import (
     has_overflow,
     hex_count,
     parse_window_url,
-    wait_until,
 )
-
-
-def test_wait_until_returns_value_or_none():
-    assert wait_until(lambda: "ok", timeout=1) == "ok"
-    assert wait_until(lambda: False, timeout=0.2, interval=0.05) is None
-
-
-def test_wait_until_swallows_errors_while_polling():
-    calls = []
-
-    def flaky():
-        calls.append(1)
-        if len(calls) < 3:
-            raise RuntimeError("not yet")
-        return True
-
-    assert wait_until(flaky, timeout=2, interval=0.01) is True
 
 
 def test_hex_count_matches_the_window_size():
