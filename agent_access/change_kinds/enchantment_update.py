@@ -9,7 +9,7 @@ from items.models import Enchantment, Item, ItemTag, normalize_tag_name
 from shops.models import ShopStock
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 from .enchantment import (
     ENCHANTMENT_FIELDS,
     FIELD_LABELS,
@@ -102,9 +102,7 @@ def validate(club, raw: dict) -> dict:
         raise ChangeInvalid("payload must be an object")
     enchantment = find_enchantment(club, raw.get("enchantment_id"))
     raw = convert_legacy_enchantment_traits(club, raw, current=enchantment_state(enchantment))
-    unknown = set(raw) - {"enchantment_id", *ENCHANTMENT_FIELDS}
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, {"enchantment_id", *ENCHANTMENT_FIELDS})
     given = {key: value for key, value in raw.items() if key != "enchantment_id"}
     if not given:
         raise ChangeInvalid("At least one field to change must be provided.")

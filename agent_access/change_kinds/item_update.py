@@ -6,7 +6,7 @@ from items.weights import format_weight
 
 from ..field_help import field_label
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, reject_unknown
 from .item import (
     ARMOR_KEYS,
     ITEM_FIELDS,
@@ -102,9 +102,7 @@ def validate(club, raw: dict) -> dict:
     - Update refuses to flip is_stacked when items.services.can_toggle_stacked is false
     """
     raw = saved_payload_to_raw(raw)
-    unknown = set(raw.keys()) - set(ITEM_FIELDS) - {"new_name", "traits"}
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, {*ITEM_FIELDS, "new_name", "traits"})
 
     name = validate_name(raw.get("name"))
 

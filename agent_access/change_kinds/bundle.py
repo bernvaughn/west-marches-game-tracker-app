@@ -65,6 +65,7 @@ from .base import (
     ChangeNotUndoable,
     ChangeStale,
     DiffRow,
+    reject_unknown,
 )
 from .shop_create import rotation_summary
 
@@ -795,9 +796,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
     decided item changes and starting entries. Their stored payload and
     snapshot are reused.
     """
-    unknown = set(raw) - {"name", "children", *FLAT_KEYS}
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, {"name", "children", *FLAT_KEYS})
 
     name = (raw.get("name") or "").strip()
     children_raw = raw.get("children")

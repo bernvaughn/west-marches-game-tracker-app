@@ -3,7 +3,14 @@
 from django.db import transaction
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, validate_name
+from .base import (
+    ChangeInvalid,
+    ChangeKind,
+    ChangeNotUndoable,
+    DiffRow,
+    reject_unknown,
+    validate_name,
+)
 from .downtime_action import _date_iso, _parse_date
 from .shop_buy_list import (
     buy_list_state,
@@ -58,10 +65,7 @@ def validate(club, raw: dict) -> dict:
     errors = {}
 
     # Reject unknown keys (date and department fields are allowed)
-    known = set(_SHOP_FIELDS) | set(_DATE_FIELDS) | set(_EXTRA_FIELDS)
-    unknown = set(raw.keys()) - known
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, {*_SHOP_FIELDS, *_DATE_FIELDS, *_EXTRA_FIELDS})
 
     # Validate departments if present
     departments_cleaned = None

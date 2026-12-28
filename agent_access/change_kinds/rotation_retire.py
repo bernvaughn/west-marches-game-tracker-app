@@ -3,7 +3,7 @@
 from django.utils import timezone
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, note_unknown
 from .downtime_action import _date_iso, _parse_date
 from .rotation import find_rotation, rotation_fields, validate_rotation_id
 
@@ -24,9 +24,7 @@ def validate(club, raw: dict) -> dict:
     """
     errors = {}
 
-    unknown = set(raw.keys()) - {"rotation_id", "end_date"}
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
+    note_unknown(raw, {"rotation_id", "end_date"}, errors)
 
     try:
         rotation_id = validate_rotation_id(raw.get("rotation_id"))

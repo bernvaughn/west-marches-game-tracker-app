@@ -8,7 +8,7 @@ from starting_equipment.models import (
 )
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, reject_unknown
 from .starting_background_entry import _build_unsaved_entry, _lines_text
 from .starting_common import (
     BACKGROUND_SPEC,
@@ -57,9 +57,7 @@ def validate(club, raw: dict) -> dict:
     """
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
-    unknown = set(raw) - ALLOWED_KEYS
-    if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+    reject_unknown(raw, ALLOWED_KEYS)
 
     entry_id = raw.get("entry_id")
     if entry_id is None:

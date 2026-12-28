@@ -1,7 +1,7 @@
 """The quest_update change kind."""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, note_unknown
 from .downtime_action import (
     BUILDING_LABELS,
     _parse_date,
@@ -70,9 +70,7 @@ def validate(club, raw: dict) -> dict:
     """
     errors = {}
 
-    unknown = set(raw.keys()) - set(CREATE_FIELDS) - {"name", "requirements", "rewards"}
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
+    note_unknown(raw, {*CREATE_FIELDS, "name", "requirements", "rewards"}, errors)
 
     try:
         name = validate_name(raw.get("name"))

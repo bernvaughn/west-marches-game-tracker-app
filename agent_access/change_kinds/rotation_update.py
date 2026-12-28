@@ -1,7 +1,7 @@
 """The rotation_update change kind."""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, note_unknown
 from .downtime_action import _date_iso, _parse_date, validate_dates, validate_name
 from .rotation import (
     FIELDS,
@@ -37,9 +37,7 @@ def validate(club, raw: dict) -> dict:
     """
     errors = {}
 
-    unknown = set(raw.keys()) - set(FIELDS) - {"rotation_id"}
-    if unknown:
-        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
+    note_unknown(raw, {*FIELDS, "rotation_id"}, errors)
 
     try:
         rotation_id = validate_rotation_id(raw.get("rotation_id"))
