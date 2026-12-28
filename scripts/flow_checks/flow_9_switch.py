@@ -959,6 +959,8 @@ def section_aria_dashboard_links(w: Walker) -> None:
         seen[href] = index + 1
         loc = page.locator(f'main a[href="{href}"], footer a[href="{href}"]').nth(index)
         label = f"link {text!r} {href}"
+        # A fresh dashboard has its folds closed again; the summary click is checked above.
+        loc.evaluate("el => { const d = el.closest('details'); if (d) d.open = true; }")
         if href.startswith("http"):
             w.ck(label, "external https link, href checked only", href, href.startswith("https://"))
         elif is_modal:
