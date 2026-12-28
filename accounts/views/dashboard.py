@@ -8,23 +8,23 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from accounts.features import feature_enabled
 from accounts.dashboard_providers import (
     build_header_stats,
     get_provider,
     get_providers,
     provider_enabled,
 )
+from accounts.features import feature_enabled
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimePointEntry
 from ledger.models import LedgerEntry, LedgerLine
+from play_sessions.upcoming import upcoming_sessions
 from player_characters.classes import prefetch_classes
 from player_characters.models import Character, CharacterAddedClass
 from player_characters.selection import selected_character
 from player_characters.selector_context import all_characters_selector_context
 from player_characters.sheet import xp_progress
-from play_sessions.upcoming import upcoming_sessions
 
 # =============================================================================
 # Dashboard Context Building (Uses Unified Provider System)
