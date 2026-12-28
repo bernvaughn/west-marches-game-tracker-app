@@ -2,7 +2,7 @@ import pytest
 
 from core.numbers import int_or
 
-pytestmark = pytest.mark.story("U2344")
+pytestmark = pytest.mark.story("U2346")
 
 
 @pytest.mark.parametrize(
