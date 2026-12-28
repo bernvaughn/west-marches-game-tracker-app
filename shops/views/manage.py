@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import club_admin_required
 from accounts.plan_limits import LimitReached, can_add, require_room
 from accounts.scoping import club_get_object_or_404, club_queryset
+from core.numbers import int_or
 from items.services import StackedPricingService
 from shops.buy_rules import buy_terms
 from shops.first_steps import mark_shop_checked
@@ -102,14 +103,7 @@ def street_editor(request, club_slug):
         # Build gaps map keyed by place key
         gap_map = {}
         for place_key in ordered:
-            gap_val = request.POST.get(f"gap_{place_key}")
-            if gap_val is not None:
-                try:
-                    gap_map[place_key] = int(gap_val)
-                except (TypeError, ValueError):
-                    gap_map[place_key] = None
-            else:
-                gap_map[place_key] = None
+            gap_map[place_key] = int_or(request.POST.get(f"gap_{place_key}"))
 
         # Build ordered list of valid, de-duplicated place keys and their gaps
         valid_ordered = []

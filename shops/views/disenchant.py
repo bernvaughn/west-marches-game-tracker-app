@@ -9,6 +9,7 @@ from accounts.htmx import htmx_or_redirect, hx_response, is_htmx
 from accounts.permissions import club_member_required
 from accounts.ratelimit import rate_limit
 from accounts.scoping import club_get_object_or_404
+from core.numbers import int_or
 from items.models import Item
 from items.services import StackedPricingService
 from ledger.coins import format_coins
@@ -28,10 +29,7 @@ def _parse_units(raw, available, stacked):
     """Clamp the requested units to 1..available. A plain item is always 1."""
     if not stacked:
         return 1
-    try:
-        units = int(raw)
-    except (TypeError, ValueError):
-        units = 1
+    units = int_or(raw, 1)
     return max(1, min(units, max(available, 1)))
 
 
@@ -100,10 +98,7 @@ def remove_enchantment(request, club_slug, shop_id, item_id):
         (r.available for r in removable_rows(character, shop) if r.item.pk == item.pk), 0
     )
     units = _parse_units(request.POST.get("units"), available, item.is_stacked)
-    try:
-        expected = int(request.POST.get("expected_credit", ""))
-    except ValueError:
-        expected = None
+    expected = int_or(request.POST.get("expected_credit", ""))
     try:
         do_remove(character, shop, item, units, actor=request.user, expected_credit=expected)
     except InventoryLocked as exc:

@@ -10,6 +10,7 @@ from accounts.htmx import htmx_or_redirect, in_place_or_redirect, is_htmx, rende
 from accounts.permissions import club_member_required
 from accounts.ratelimit import rate_limit
 from accounts.scoping import club_get_object_or_404
+from core.numbers import int_or
 from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientFunds, available_coins
@@ -58,10 +59,7 @@ def buy(request, club_slug, shop_id, stock_id):
             quantity = form.cleaned_data["quantity"]
             expected_price = request.POST.get("expected_price")
             if expected_price is not None:
-                try:
-                    expected_price = int(expected_price)
-                except (TypeError, ValueError):
-                    expected_price = None
+                expected_price = int_or(expected_price)
             try:
                 entry = buy_service(
                     character,

@@ -10,6 +10,7 @@ from accounts.permissions import club_member_required
 from accounts.plan_limits import LimitReached
 from accounts.ratelimit import rate_limit
 from accounts.scoping import club_get_object_or_404
+from core.numbers import int_or
 from items.enchanting import EnchantingError, generated_name
 from items.limits import plan_notice
 from items.services import StackedPricingService
@@ -23,13 +24,6 @@ from shops.enchant_lines import enchant_price
 from shops.models import Shop, ShopEnchantment
 from shops.services import AlreadySold, PriceChanged, ShopError, is_open
 from shops.views.browse import add_recent_shop
-
-
-def _int(value, default=None):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
 
 
 @club_member_required
@@ -52,8 +46,8 @@ def enchant(request, club_slug, shop_id, line_id):
     choices = enchantment.choices or []
     choice = (data.get("choice") or "").strip()
     row = next((r for r in rows if str(r.item.pk) == data.get("item", "")), None)
-    units = _int(data.get(f"units_{row.item.pk}") or data.get("units"), 1) if row else 1
-    expected_price = _int(data.get("expected_price"))
+    units = int_or(data.get(f"units_{row.item.pk}") or data.get("units"), 1) if row else 1
+    expected_price = int_or(data.get("expected_price"))
     error = None
     step = "pick"
 

@@ -9,6 +9,7 @@ from django.views.decorators.http import require_safe
 from accounts import activity
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
+from core.numbers import int_or
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from items.containers import loot_preview
 from items.models import Item
@@ -98,10 +99,7 @@ def _parcel_context(request):
 def _adjust_rows(request, prefill):
     """Return how many item rows the adjust page needs."""
     if request.method == "POST":
-        try:
-            posted = int(request.POST.get("items-TOTAL_FORMS", 3))
-        except (TypeError, ValueError):
-            return 3
+        posted = int_or(request.POST.get("items-TOTAL_FORMS", 3), 3)
         return max(3, min(MAX_LINES, posted))
     if prefill:
         return max(3, len(prefill["lines"]))
@@ -211,11 +209,7 @@ def consume(request, club_slug, pk):
 
 def _is_int(value):
     """Return True if value can be parsed as an int."""
-    try:
-        int(value)
-        return True
-    except (TypeError, ValueError):
-        return False
+    return int_or(value) is not None
 
 
 def _render_bulk_award(
@@ -245,11 +239,8 @@ def _render_bulk_award(
         # Determine how many rows to show: at least 3, or the posted TOTAL_FORMS (clamped)
         total_forms = max(3, len(parcel_prefill["lines"])) if parcel_prefill else 3
         if f"{prefix}-TOTAL_FORMS" in post:
-            try:
-                total_forms_raw = post.get(f"{prefix}-TOTAL_FORMS", 3) or 3
-                total_forms = max(3, min(BULK_MAX_ROWS, int(total_forms_raw)))
-            except (TypeError, ValueError):
-                total_forms = 3
+            total_forms_raw = post.get(f"{prefix}-TOTAL_FORMS", 3) or 3
+            total_forms = max(3, min(BULK_MAX_ROWS, int_or(total_forms_raw, 3)))
 
         item_rows = []
         # Create a picker widget for this character (club-scoped, allow enchanted)
@@ -417,10 +408,7 @@ def bulk_award(request, club_slug):
             # bulk formset (club-scoped item, quantity >= 1, each item once).
             prefix = f"items_{character.pk}"
             if f"{prefix}-TOTAL_FORMS" in request.POST:
-                try:
-                    total_forms = int(request.POST.get(f"{prefix}-TOTAL_FORMS", 0) or 0)
-                except (TypeError, ValueError):
-                    total_forms = 0
+                total_forms = int_or(request.POST.get(f"{prefix}-TOTAL_FORMS", 0) or 0, 0)
                 # Clamp to avoid runaway loops on malicious input.
                 total_forms = max(0, min(BULK_MAX_ROWS, total_forms))
                 for i in range(total_forms):

@@ -12,6 +12,7 @@ from accounts.request_flow import (
     queue_queryset,
 )
 from accounts.scoping import club_get_object_or_404, club_queryset
+from core.numbers import int_or
 from player_characters import life
 from player_characters.selection import selected_character
 from player_items.notices import join_names, notify_decision
@@ -55,13 +56,6 @@ def _get_visible_location(request, pk, is_editor):
 def _need_membership(request):
     if request.membership is None:
         raise PermissionDenied
-
-
-def _int(value):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return 0
 
 
 def _location_label(location, characters, is_editor, secret=False):
@@ -132,8 +126,8 @@ def visit_new(request, club_slug, map_id):
         form = VisitRequestForm(
             characters_qs=chars,
             initial={
-                "q": _int(request.GET.get("q")),
-                "r": _int(request.GET.get("r")),
+                "q": int_or(request.GET.get("q"), 0),
+                "r": int_or(request.GET.get("r"), 0),
                 **_default_character(request),
             },
         )
@@ -186,7 +180,7 @@ def credit_new(request, club_slug, location_id, kind):
     else:
         form = CreditRequestForm(characters_qs=chars, initial=_default_character(request))
     if request.method == "POST":
-        picked_ids = {_int(v) for v in request.POST.getlist("characters")}
+        picked_ids = {int_or(v, 0) for v in request.POST.getlist("characters")}
     else:
         picked_ids = set(_default_character(request).get("characters", []))
     picked = [c for c in chars if c.pk in picked_ids]

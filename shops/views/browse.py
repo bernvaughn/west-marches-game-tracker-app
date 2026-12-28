@@ -20,6 +20,7 @@ from accounts.mixins import (
     PermissionMixin,
 )
 from accounts.permissions import club_member_required
+from core.numbers import int_or
 from core.whats_new import badge, opened_on, shop_windows, since_day
 from items.containers import containers_with_preview
 from items.enchanting import BASE_PLACEHOLDER, stacked_kinds
@@ -82,10 +83,7 @@ def _parse_quantity(form, default=1):
         return default
     if form.is_valid():
         return form.cleaned_data["quantity"]
-    try:
-        return max(int(form.data.get("quantity", 1)), 0)
-    except (TypeError, ValueError):
-        return 0
+    return max(int_or(form.data.get("quantity", 1), 0), 0)
 
 
 def _confirm_modal_context(character, shop, quantity, price, total, form, error, **extra):

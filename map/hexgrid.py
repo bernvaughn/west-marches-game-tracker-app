@@ -2,6 +2,8 @@
 
 import math
 
+from core.numbers import int_or
+
 DEFAULT_RADIUS = 6
 MAX_RADIUS = 15
 
@@ -43,17 +45,10 @@ def pan_links(cq, cr, radius):
     return {name: (cq + dq * radius, cr + dr * radius) for name, (dq, dr) in DIRECTIONS.items()}
 
 
-def _int(value, default):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
-
-
 def parse_window(params):
-    q = _int(params.get("q"), 0)
-    r = _int(params.get("r"), 0)
-    radius = _int(params.get("radius"), DEFAULT_RADIUS)
+    q = int_or(params.get("q"), 0)
+    r = int_or(params.get("r"), 0)
+    radius = int_or(params.get("radius"), DEFAULT_RADIUS)
     return q, r, max(1, min(MAX_RADIUS, radius))
 
 
