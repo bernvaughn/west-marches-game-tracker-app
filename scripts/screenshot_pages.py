@@ -620,6 +620,7 @@ EXCLUDED = {
     "accounts:club_export_download": "File download, not a page.",
     "accounts:starter_review": "Needs a new club with starter content; capture it by hand.",
     "accounts:starter_keep": "POST only.",
+    "accounts:starter_keep_all": "POST only.",
     "accounts:starter_delete": "Confirm page for one starter piece; capture it by hand.",
     "accounts:club_transfer": "Offer form for the club owner; a reviewer captures it by hand.",
     "accounts:club_transfer_cancel": "POST only.",
