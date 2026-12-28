@@ -8,8 +8,12 @@
 {% if item.retired %}<form method="post" action="{% url 'items:restore' club.slug item.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-outline-secondary">Restore</button></form>
 {% else %}<a class="btn btn-outline-secondary" href="{% url 'items:retire' club.slug item.pk %}" hx-get="{% url 'items:retire' club.slug item.pk %}" hx-target="#app-modal .modal-content" data-app-modal>Retire</a>{% endif %}
 <form method="post" action="{% url 'items:delete' club.slug item.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-outline-danger" title="Deletes only if unused; otherwise retires." data-wm-tooltip aria-label="Delete {{ item.name }}. Deletes only if unused; otherwise retires.">Delete</button></form>
+{% if not item.retired %}<a class="btn btn-outline-primary" href="{{ add_to_shop.1 }}">{% include "components/icon.html" with name="plus-lg" %} {{ add_to_shop.0 }}</a>{% endif %}
 <a class="btn btn-primary" href="{{ edit_url }}">{% include "components/icon.html" with name="pencil" %} Edit</a>
 {% include "components/page_header_close.html" %}{% else %}{% include "components/page_header.html" with title=item.name back_url=list_url back_label="Back to items" %}{% endif %}
 {% wishlist_star item label=True %}
 {% include "items/_details_body.html" %}
+{% if is_admin and stocking_shops %}{% include "components/card_open.html" with title="Sold in" %}
+<ul class="list-unstyled mb-0">{% for shop in stocking_shops %}<li><a href="{% url 'shops:manage_edit' club.slug shop.pk %}#stock">{{ shop.name }}</a></li>{% endfor %}</ul>
+{% include "components/card_close.html" %}{% endif %}
 {% endblock %}
