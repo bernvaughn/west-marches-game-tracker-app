@@ -70,7 +70,7 @@ def test_plan_badge_uses_email_name_not_unnamed(club, login):
     owner = User.objects.create_user("pt@example.com", password="pw")
     club.owner = owner
     club.save()
-    Membership.objects.create(user=owner, club=club)
+    Membership.objects.create(user=owner, club=club, is_club_admin=True)
     html = login(owner).get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
     assert "Owner: pt" in html
     assert "Unnamed" not in html
