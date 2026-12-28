@@ -1,6 +1,7 @@
 """The starting gear reveal as part of guided setup."""
 
 import pytest
+from django.contrib.humanize.templatetags.humanize import apnumber
 from django.urls import reverse
 
 from accounts.features import TOWN_FEATURES
@@ -62,7 +63,12 @@ def test_town_on_in_setup_offers_the_town(login, player, club, character, item):
     assert "Skip</a>" not in html
     assert "Continue</a>" not in html
     assert 'data-auto-advance="false"' in html
-    assert html.index("Go to the Town") < html.index("Keep building")
+    assert html.index("Keep building") < html.index("Go to the Town")
+    assert 'class="btn btn-primary" data-wm-skip' in html
+    assert 'class="btn btn-outline-secondary" data-wm-town' in html
+    left = setup.progress(character).left
+    assert left > 0
+    assert f"{apnumber(left).capitalize()} step{'s' if left != 1 else ''} left." in html
     character.refresh_from_db()
     assert character.setup_open
 
@@ -104,3 +110,36 @@ def test_town_closed_setup_keeps_sheet_link(login, player, club, character, item
     html = login(player).get(reveal_url(club, character)).content.decode()
     assert "data-wm-town" not in html
     assert "Go to character sheet" in html
+
+
+@pytest.mark.story("U2333")
+def test_town_is_main_button_when_no_steps_are_left(login, player, club, character, item):
+    grant_starting_equipment(character, player, [(item, 1)])
+    for ability in ("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"):
+        setattr(character, ability, 10)
+    character.char_class = character.char_class or "Fighter"
+    character.species = character.species or "Human"
+    character.background = character.background or "Soldier"
+    character.save()
+    _open(character)
+    assert setup.progress(character).left == 0
+    html = login(player).get(reveal_url(club, character)).content.decode()
+    assert 'class="btn btn-primary" data-wm-town' in html
+    assert 'class="btn btn-outline-secondary" data-wm-skip' in html
+    assert html.index("Go to the Town") < html.index("Keep building")
+    assert "data-wm-steps-left" not in html
+
+
+@pytest.mark.story("U2333")
+def test_steps_left_line_is_singular_for_one_step(login, player, club, character, item):
+    grant_starting_equipment(character, player, [(item, 1)])
+    for ability in ("strength", "dexterity", "constitution", "intelligence", "wisdom"):
+        setattr(character, ability, 10)
+    character.char_class = character.char_class or "Fighter"
+    character.species = character.species or "Human"
+    character.background = character.background or "Soldier"
+    character.save()
+    _open(character)
+    assert setup.progress(character).left == 1
+    html = login(player).get(reveal_url(club, character)).content.decode()
+    assert "One step left. The Town will still be here." in html
