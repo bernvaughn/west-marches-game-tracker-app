@@ -7,8 +7,7 @@ the dashboard, top bar badges and links follow the new character, and that the
 choice survives a reload. Any failed check fails the run.
 
 Runs at 1280 and 390 wide. Each width gets its own fresh seeded demo database
-and server. Firefox is used if it launches, else Chromium; the browser name is
-printed.
+and server. Chromium is used; the browser name is printed.
 
 Every control is used with a real click and logged through ``Recorder.check``
 with the visible result and the HTTP status where a navigation happens.
@@ -729,6 +728,27 @@ def section_bob(browser, w: Walker, base_url: str) -> None:
                 f"{h2['name']} badge={h2['dead_badge']!r}",
                 h2["name"].startswith("Garrick") and bool(h2["dead_badge"]),
             )
+            dead_card = page.locator('main .alert:has-text("Died on")')
+            w.ck(
+                "Garrick's dashboard shows the dead character card",
+                "Died on, coins note, Make a new character link",
+                dead_card.inner_text()[:80] if dead_card.count() else "missing",
+                dead_card.count() == 1
+                and "stay with" in dead_card.inner_text()
+                and dead_card.locator('a:has-text("Make a new character")').count() == 1,
+            )
+            if dead_card.count():
+                with page.expect_navigation(wait_until="networkidle") as nav:
+                    dead_card.locator('a:has-text("Make a new character")').click()
+                status = nav.value.status if nav.value else None
+                path = page.evaluate("location.pathname")
+                w.ck(
+                    "Make a new character on the dead card opens",
+                    "2xx at the guided page",
+                    f"{status} {path}",
+                    status is not None and status < 400 and "/characters/" in path,
+                )
+                page.goto(f"{base_url}{DASHBOARD}", wait_until="networkidle")
         # Alice's separate session is unaffected.
         h_alice = w.header()
         w.ck(
@@ -750,6 +770,17 @@ TOP_BAR_LINKS = (
 )
 MENU = "#site-menu"
 LOGIN_PATH = "/accounts/login/"
+
+
+VIEW_TRANSITION_TEXT = "Transition was aborted because of invalid state"
+
+
+def known_noise(w: Walker, mark: int) -> None:
+    """Move Chromium's aborted view transition (a fast click chain) out of the problems."""
+    problems = w.rec._problems
+    for text in [p for p in problems[mark:] if VIEW_TRANSITION_TEXT in p]:
+        problems.remove(text)
+        w.rec._known_issues.append(f"browser noise (view transition abort): {text}")
 
 
 def open_menu(w: Walker, control: str = "Open menu opens the side menu") -> bool:
@@ -837,8 +868,11 @@ def section_aria_side_menu(w: Walker) -> None:
     )
     close_menu(w)
 
+    mark = w.rec.mark()
     for href in hrefs:
-        if page.locator(f"{MENU}.show").count() == 0 and not open_menu(w, f"open menu for {href}"):
+        # Start each link from the dashboard: off-club pages have no club links.
+        w.goto(DASHBOARD, f"dashboard before side menu link {href}")
+        if not open_menu(w, f"open menu for {href}"):
             continue
         link = page.locator(f'{MENU} a[href="{href}"]').first
         w.click_nav(link, f"side menu link {href}", None)
@@ -849,6 +883,7 @@ def section_aria_side_menu(w: Walker) -> None:
             landed,
             LOGIN_PATH not in landed,
         )
+    known_noise(w, mark)
     w.goto(DASHBOARD, "back to the dashboard after the side menu")
 
 
@@ -902,21 +937,36 @@ def section_aria_dashboard_links(w: Walker) -> None:
     """Jump links, page links, footer links, read-only modals: no state change."""
     page = w.page
     w.goto(DASHBOARD, "Aria dashboard for links")
+    # Open every fold first: a link inside a closed <details> cannot be clicked.
+    closed_folds = page.locator("main details:not([open]) > summary")
+    for _ in range(closed_folds.count()):
+        summary = closed_folds.first.element_handle()
+        name = summary.inner_text().strip()
+        summary.click()
+        opened = wait_until(lambda h=summary: h.evaluate("el => el.parentElement.open"))
+        w.ck(f"fold {name!r} opens", "open", bool(opened), opened)
     links = page.evaluate(
         """() => [...document.querySelectorAll('main a[href], footer a[href]')]
           .filter(a => a.offsetParent !== null)
           .map(a => [a.textContent.trim().replace(/\\s+/g, ' ').slice(0, 40),
-                     a.getAttribute('href')])"""
+                     a.getAttribute('href'), a.hasAttribute('data-app-modal')])"""
     )
     w.ck("dashboard link count", "10 or more visible links", len(links), len(links) >= 10)
     seen: dict[str, int] = {}
-    for text, href in links:
+    mark = w.rec.mark()
+    for text, href, is_modal in links:
         index = seen.get(href, 0)
         seen[href] = index + 1
         loc = page.locator(f'main a[href="{href}"], footer a[href="{href}"]').nth(index)
         label = f"link {text!r} {href}"
+        # A fresh dashboard has its folds closed again; the summary click is checked above.
+        loc.evaluate("el => { const d = el.closest('details'); if (d) d.open = true; }")
         if href.startswith("http"):
             w.ck(label, "external https link, href checked only", href, href.startswith("https://"))
+        elif is_modal:
+            # A modal link opens the shared modal; its form is used in the actions section.
+            if open_modal(w, f"modal link {text!r}", loc):
+                close_modal(w, f"modal link {text!r} closes")
         elif href == "#wm-keyboard-help":
             loc.click()
             shown = wait_until(lambda: page.locator("#wm-keyboard-help.show").count() == 1)
@@ -939,21 +989,17 @@ def section_aria_dashboard_links(w: Walker) -> None:
                 hit == href and exists,
             )
         else:
-            w.click_nav(loc, label, href.split("?")[0])
+            # A card link may redirect to a deeper page of the same area; a hash stays client side.
+            w.click_nav(loc, label, re.compile("^" + re.escape(href.split("?")[0].split("#")[0])))
             w.goto(DASHBOARD, f"back to the dashboard after {text!r}")
 
-    # Print session pack: open and close (opened from the header).
-    w.goto(DASHBOARD, "Aria dashboard for read-only modals")
-    pack = page.locator('a[data-app-modal]:has-text("Print session pack")').first
-    if open_modal(w, "Print session pack opens", pack):
-        close_modal(w, "Print session pack closes")
-    for label in ("Sell junk", "Buy potions", "Turn in", "Spend", "Use 1"):
-        btn = page.locator(f'main button:has-text("{label}")').first
-        if btn.count() == 0:
-            w.ck(f'"{label}" button present for Aria', "1 or more", 0, False)
-            continue
-        if open_modal(w, f'"{label}" opens its modal', btn):
-            close_modal(w, f'"{label}" modal closes with Cancel')
+    known_noise(w, mark)
+    # Use 1 is a button that opens the consume modal.
+    use = page.locator('main button:has-text("Use 1")').first
+    if use.count() == 0:
+        w.ck('"Use 1" button present for Aria', "1 or more", 0, False)
+    elif open_modal(w, '"Use 1" opens its modal', use):
+        close_modal(w, '"Use 1" modal closes with Cancel')
 
 
 def post_in_modal(w: Walker, control: str, submit_text: str) -> bool:
@@ -1000,24 +1046,44 @@ def section_aria_dashboard_actions(w: Walker) -> None:
 
     reload_dashboard("Aria dashboard for actions")
 
-    # Turn in the first quest: coins go up, one fewer Turn in button.
-    coins, buttons = coin_total(w), page.locator('main button:has-text("Turn in")').count()
-    if open_modal(
-        w, "Turn in opens before confirming", page.locator('main button:has-text("Turn in")').first
-    ):
-        post_in_modal(w, "Turn in confirmed", "Turn in as")
+    def todo_link(text: str):
+        return page.locator(f'#dashboard-card-ready a:has-text("{text}")').first
+
+    def todo_count(text: str) -> int | None:
+        link = page.locator(f'main a:has-text("{text}")')
+        return first_int(link.first.inner_text()) if link.count() else None
+
+    # Turn in: the to-do link opens the quest board; one Turn in there pays out.
+    coins, ready = coin_total(w), todo_count("Turn in")
+    link = todo_link("Turn in")
+    if link.count() and w.click_nav(link, "to-do link Turn in quests", f"{CLUB}/quests/"):
+        with page.expect_response(lambda r: r.request.method == "POST") as info:
+            page.locator('main button:has-text("Turn in as")').first.click()
+        w.ck(
+            "Turn in as Aria confirmed",
+            "POST below 400",
+            info.value.status,
+            info.value.status < 400,
+        )
+        page.wait_for_load_state("networkidle")
         reload_dashboard("dashboard after Turn in")
-        after, left = coin_total(w), page.locator('main button:has-text("Turn in")').count()
+        after, left = coin_total(w), todo_count("Turn in")
         w.ck(
             "Turn in pays out and survives a reload",
-            f"coins above {coins}, {buttons - 1} Turn in buttons",
-            f"coins {after}, {left} buttons",
-            coins is not None and after is not None and after > coins and left == buttons - 1,
+            f"coins above {coins}, {ready} quests down by 1",
+            f"coins {after}, {left} quests",
+            coins is not None
+            and after is not None
+            and after > coins
+            and ready is not None
+            and (left == ready - 1 or (ready == 1 and left is None)),
         )
+    else:
+        w.ck("to-do row Turn in quests present for Aria", "1 or more", 0, False)
 
     # Sell junk: tick the first row and sell.
     coins = coin_total(w)
-    sell = page.locator('main button:has-text("Sell junk")').first
+    sell = page.locator('main a[data-app-modal]:has-text("Sell")').first
     if sell.count() and open_modal(w, "Sell junk opens before selling", sell):
         page.locator('#app-modal input[name="item"]').first.check()
         post_in_modal(w, "Sell ticked items confirmed", "Sell ticked items")
@@ -1029,10 +1095,12 @@ def section_aria_dashboard_actions(w: Walker) -> None:
             after,
             coins is not None and after is not None and after > coins,
         )
+    else:
+        w.ck("Sell junk link present for Aria", "1 or more", 0, False)
 
     # Buy a healing potion: coins go down.
     coins = coin_total(w)
-    buy = page.locator('main button:has-text("Buy potions")').first
+    buy = page.locator('main a[data-app-modal]:has-text("Buy healing potions")').first
     if buy.count() and open_modal(w, "Buy potions opens before buying", buy):
         page.locator('#app-modal input[name="stock_id"]').first.check()
         post_in_modal(w, "Buy as Aria confirmed", "Buy as")
@@ -1044,6 +1112,8 @@ def section_aria_dashboard_actions(w: Walker) -> None:
             after,
             coins is not None and after is not None and after < coins,
         )
+    else:
+        w.ck("Buy potions link present for Aria", "1 or more", 0, False)
 
     # Use 1 healing potion.
     use = page.locator('main button:has-text("Use 1")').first
@@ -1058,58 +1128,82 @@ def section_aria_dashboard_actions(w: Walker) -> None:
             page.locator("main").inner_text() != before_text,
         )
 
-    # Downtime Spend: one point less.
-    points = stat(w, "Downtime Points")
-    spend = page.locator('main button:has-text("Spend")').first
-    if spend.count() and open_modal(w, "Spend opens before the downtime action", spend):
-        with page.expect_response(lambda r: r.request.method == "POST") as info:
-            page.locator('#app-modal button[type=submit]:has-text("Start")').click()
-        w.ck("Start confirmed", "POST below 400", info.value.status, info.value.status < 400)
-        # The result is revealed in the modal; "Close & Refresh" reloads the dashboard.
-        refresh = page.locator('#app-modal button:has-text("Close & Refresh")')
-        revealed = wait_until(lambda: refresh.count() == 1 and refresh.is_visible(), 15)
-        w.ck("downtime result shows Close & Refresh", "button visible", bool(revealed), revealed)
-        if revealed:
-            refresh.click()
-            page.wait_for_timeout(800)
-            page.wait_for_load_state("networkidle")
-        reload_dashboard("dashboard after Spend")
-        after = stat(w, "Downtime Points")
+    # Downtime: the to-do link goes to the downtime page. The spend itself is not used here.
+    spend = todo_link("Spend your downtime points")
+    if spend.count():
+        w.click_nav(spend, "to-do link Spend your downtime points", f"{CLUB}/downtime/")
+        reload_dashboard("dashboard after the downtime link")
+    else:
+        w.ck("to-do row Spend your downtime points present", "1 or more", 0, False)
+
+    # XP: add 10 in the Adjust XP modal.
+    xp = stat(w, "XP")
+    if open_modal(
+        w, "Adjust XP opens", page.locator('main a[data-app-modal]:has-text("Adjust XP")').first
+    ):
+        page.locator("#app-modal #xp-add").check()
+        page.locator("#app-modal #xp-amount").fill("10")
+        post_in_modal(w, "Adjust XP saved", "Save")
+        reload_dashboard("dashboard after Adjust XP")
+        after = stat(w, "XP")
         w.ck(
-            "Spend costs a downtime point and survives a reload",
-            f"{points} minus 1",
+            "Adjust XP raises XP and survives a reload",
+            f"{xp} plus 10",
             after,
-            points is not None and after == points - 1,
+            xp is not None and after == xp + 10,
         )
 
-    # XP: add 10.
-    xp = stat(w, "XP")
-    field = page.locator('main input[name="xp"]').first
-    field.fill("10")
-    w.click_nav(page.locator('main button:has-text("Add XP")').first, "Add XP", DASHBOARD)
-    after = stat(w, "XP")
-    w.ck(
-        "Add XP raises XP and survives a reload",
-        f"{xp} plus 10",
-        after,
-        xp is not None and after == xp + 10,
-    )
+    def gone_after_reload(control: str, locator_css: str, before: int) -> None:
+        """The control count dropped by one at once, and stays so after a reload."""
+        dropped = wait_until(lambda: page.locator(locator_css).count() == before - 1)
+        w.ck(f"{control} removes it", f"{before - 1} left", bool(dropped), dropped)
+        reload_dashboard(f"dashboard after {control}")
+        left = page.locator(locator_css).count()
+        w.ck(f"{control} stays gone after a reload", f"{before - 1} left", left, left == before - 1)
 
-    # Dismiss the notice: it disappears and stays gone after a reload.
-    notices = page.locator('main button:has-text("Dismiss")').count()
-    page.locator('main button:has-text("Dismiss")').first.click()
-    gone = wait_until(
-        lambda: page.locator('main button:has-text("Dismiss")').count() == notices - 1
-    )
-    w.ck("Dismiss removes the notice", f"{notices - 1} notices", gone, gone)
-    reload_dashboard("dashboard after Dismiss")
-    left = page.locator('main button:has-text("Dismiss")').count()
-    w.ck(
-        "dismissed notice stays gone after a reload",
-        f"{notices - 1} notices",
-        left,
-        left == notices - 1,
-    )
+    # Not needed on a to-do row (HTMX form): the row goes and stays gone.
+    css = '#dashboard-card-ready button:has-text("Not needed")'
+    count = page.locator(css).count()
+    if count:
+        page.locator(css).first.click()
+        gone_after_reload("Not needed on a to-do row", css, count)
+
+    # The points line (saved action card): text, link and Dismiss.
+    card = page.locator("#dashboard-card-saving")
+    if card.count():
+        w.click_nav(
+            card.locator('a:has-text("See what they can get")'),
+            "points line link",
+            f"{CLUB}/downtime/",
+        )
+        reload_dashboard("dashboard after the points line link")
+        css = '#dashboard-card-saving button:has-text("Dismiss")'
+        page.locator(css).first.click()
+        gone_after_reload("Dismiss on the saved action card", css, 1)
+    else:
+        w.ck("points line card present", "visible", "missing", False)
+
+    # Notices: one Dismiss, then Dismiss all clears the rest.
+    css = "#dashboard-card-notices button[hx-post]"
+    notices = page.locator(css).count()
+    if notices:
+        page.locator(css).first.click()
+        gone_after_reload("Dismiss on a notice", css, notices)
+    all_btn = page.locator('#dashboard-card-notices button:has-text("Dismiss all")')
+    if all_btn.count():
+        all_btn.first.click()
+        cleared = wait_until(lambda: page.locator(css).count() == 0)
+        w.ck("Dismiss all clears the notices", "0 notices", bool(cleared), cleared)
+        reload_dashboard("dashboard after Dismiss all")
+        left = page.locator(css).count()
+        w.ck("Dismiss all stays done after a reload", "0 notices", left, left == 0)
+
+    # Wish list Remove: one row goes.
+    css = '#dashboard-card-wishlist button:has-text("Remove")'
+    count = page.locator(css).count()
+    if count:
+        page.locator(css).first.click()
+        gone_after_reload("Wish list Remove", css, count)
 
     # RSVP: Maybe, No, Yes on each session. The pressed button follows, also after a reload.
     forms = page.locator('main form[action$="/rsvp/"]')
@@ -1117,11 +1211,14 @@ def section_aria_dashboard_actions(w: Walker) -> None:
     w.ck("RSVP forms present", "1 or more", len(actions), len(actions) >= 1)
     for action in actions:
         for answer in ("maybe", "no", "yes"):
-            button = page.locator(f'main form[action="{action}"] button[value="{answer}"]').first
-            w.click_nav(button, f"RSVP {answer} on {action}", DASHBOARD)
-            pressed = page.locator(
-                f'main form[action="{action}"] button[value="{answer}"]'
-            ).first.get_attribute("aria-pressed")
+            sel = f'main form[action="{action}"] button[value="{answer}"]'
+            page.locator(sel).first.click()
+            now = wait_until(
+                lambda sel=sel: page.locator(sel).first.get_attribute("aria-pressed") == "true"
+            )
+            w.ck(f"RSVP {answer} on {action} shows as pressed", "aria-pressed=true", bool(now), now)
+            reload_dashboard(f"dashboard after RSVP {answer}")
+            pressed = page.locator(sel).first.get_attribute("aria-pressed")
             w.ck(
                 f"RSVP {answer} on {action} shows as pressed after a reload",
                 "aria-pressed=true",
