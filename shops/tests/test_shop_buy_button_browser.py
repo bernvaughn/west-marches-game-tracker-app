@@ -10,21 +10,14 @@ added.
 """
 
 import pytest
-from django.test import Client
 
 from accounts.models import Club, Membership, User
 from player_characters.models import Character
 from shops.models import Shop
 from shops.seeding import seed_default_general_store
+from tests.browser import context_page, session_cookie
 
 CLUB_SLUG = "demo"
-
-
-def _session_id(user):
-    """Log in server-side and return the session cookie for Playwright."""
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 def _make_shop():
@@ -52,7 +45,7 @@ def _make_shop():
 def test_buy_button_fits_on_phone(live_server):
     """At 390 px the Buy button is fully on screen with no table scroll."""
     club, user, shop = _make_shop()
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
@@ -60,11 +53,7 @@ def test_buy_button_fits_on_phone(live_server):
         try:
             for width in (390, 1280):
                 height = 844 if width == 390 else 800
-                context = browser.new_context(viewport={"width": width, "height": height})
-                context.add_cookies(
-                    [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-                )
-                page = context.new_page()
+                page = context_page(browser, live_server, session_id, width=width, height=height)
                 page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/?view=table")
                 page.wait_for_load_state("networkidle")
                 try:
@@ -91,6 +80,6 @@ def test_buy_button_fits_on_phone(live_server):
                         # Desktop: Weight column still shows.
                         assert page.locator('th:has-text("Weight")').is_visible()
                 finally:
-                    context.close()
+                    page.context.close()
         finally:
             browser.close()

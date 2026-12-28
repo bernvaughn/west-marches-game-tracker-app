@@ -10,6 +10,7 @@ from ledger.services import Line, record
 from ledger.tests.helpers import coin_plain
 from player_characters.life import mark_dead
 from shops.models import Rotation, Shop, ShopStock
+from tests.browser import context_page, session_cookie
 from tests.html_utils import strip_tokens, visible_text
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U263")]
@@ -271,17 +272,11 @@ def test_all_sold_out_banner(login, view_url, club, shop, always_open, character
 @pytest.mark.django_db
 def test_stock_filter_at_390px(live_server):
     """At 390 px: cues don't widen the Price column; filter survives stock swap."""
-    from django.test import Client
     from django.utils import timezone
     from playwright.sync_api import sync_playwright
 
     from accounts.models import Club, Membership, User
     from player_characters.models import Character
-
-    def session_id(user):
-        client = Client()
-        client.force_login(user)
-        return client.cookies["sessionid"].value
 
     club = Club.objects.create(name="Demo", slug="demo-browser")
     user = User.objects.create_user("bob@example.com", password="demo-password")
@@ -300,13 +295,11 @@ def test_stock_filter_at_390px(live_server):
         item = Item.objects.create(club=club, name=f"Item {i}", value_cp=100 * (i + 1))
         ShopStock.objects.create(shop=shop, item=item, quantity=1, sell_percent=100)
 
-    sid = session_id(user)
+    sid = session_cookie(user)
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 390, "height": 844})
-        context.add_cookies([{"name": "sessionid", "value": sid, "url": live_server.url}])
-        page = context.new_page()
+        page = context_page(browser, live_server, sid, width=390, height=844)
         console = []
         page.on("console", lambda msg: console.append(msg.text))
         try:
@@ -352,7 +345,7 @@ def test_stock_filter_at_390px(live_server):
                 f"Console CSP/eval errors: {console}"
             )
         finally:
-            context.close()
+            page.context.close()
             browser.close()
 
 

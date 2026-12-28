@@ -2,17 +2,11 @@
 
 import pytest
 from django.core.management import call_command
-from django.test import Client
 
 from accounts.models import User
+from tests.browser import context_page, session_cookie
 
 pytestmark = [pytest.mark.browser, pytest.mark.story("U650")]
-
-
-def _session_id(user):
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 @pytest.mark.parametrize("width", [1280, 390])
@@ -30,14 +24,12 @@ def test_add_remove_and_save_departments(transactional_db, live_server, width):
     shop = Shop.objects.create(club=club, name="Dept test", sell_percent=100, buy_percent=50)
     tags = [ItemTag.objects.create(club=club, name=f"dept-tag-{i}") for i in range(3)]
 
-    session_id = _session_id(user)
+    session_id = session_cookie(user)
     shop_pk = shop.pk
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 900})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
+        page = context_page(browser, live_server, session_id, width=width, height=900)
         try:
             page.goto(f"{live_server.url}/c/{club.slug}/shops/manage/{shop_pk}/")
             page.wait_for_load_state("networkidle")
