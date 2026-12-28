@@ -7,14 +7,6 @@
 <a class="btn btn-outline-secondary" href="{{ street_editor_url }}">{% include "components/icon.html" with name="columns" %} Street editor</a>
 <a class="btn btn-primary" href="{{ create_url }}">{% include "components/icon.html" with name="plus-lg" %} New shop</a>
 {% include "components/page_header_close.html" %}
-{% url 'shops:street_settings' club.slug as street_url %}
-{% include "components/card_open.html" with title="Street settings" subtitle="How many empty buildings sit between shops, and before player stalls." id="street-settings" %}
-<form method="post" action="{{ street_url }}" class="wm-form wm-street-settings-form">
-  {% csrf_token %}
-  {{ street_form }}
-  <div class="wm-form-actions"><button type="submit" class="btn btn-outline-secondary">Save</button></div>
-</form>
-{% include "components/card_close.html" %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-stack-table wm-shop-manage-table">
 <thead><tr><th>Name</th><th class="num">Street position</th><th class="wm-col-optional">Shopkeeper</th><th class="num">Sell %</th><th class="num">Buy %</th><th class="wm-col-optional">Symbol</th><th>Status</th><th class="num">Stock</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr></thead>
 <tbody>
@@ -35,4 +27,12 @@
 {% endfor %}
 </tbody>
 </table></div>
+{% url 'shops:street_settings' club.slug as street_url %}
+{% include "components/card_open.html" with title="Street settings" subtitle="How many empty buildings sit between shops, and before player stalls." id="street-settings" %}
+<form method="post" action="{{ street_url }}" class="wm-form wm-street-settings-form">
+  {% csrf_token %}
+  {{ street_form }}
+  <div class="wm-form-actions"><button type="submit" class="btn btn-outline-secondary">Save</button></div>
+</form>
+{% include "components/card_close.html" %}
 {% endblock %}

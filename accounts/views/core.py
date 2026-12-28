@@ -243,7 +243,7 @@ def home(request):
     clubs = list(ctx["user_clubs"])
     prefetch_related_objects(clubs, "owner", "demo_sandbox")  # for the plan badge
     ids = [c.id for c in clubs]
-    mine, gms, players, chars = {}, {}, {}, {}
+    mine, gms, players, chars, admins = {}, {}, {}, {}, {}
     if ids:
         for m in Membership.objects.filter(user=request.user, club_id__in=ids):
             mine[m.club_id] = m
@@ -261,6 +261,13 @@ def home(request):
             .annotate(n=Count("id"))
         )
         players = {r["club_id"]: r["n"] for r in counts}
+        admin_counts = (
+            Membership.objects.current()
+            .filter(club_id__in=ids, is_club_admin=True)
+            .values("club_id")
+            .annotate(n=Count("id"))
+        )
+        admins = {r["club_id"]: r["n"] for r in admin_counts}
         char_qs = (
             Character.objects.filter(owner__user=request.user, club_id__in=ids)
             .only("id", "name", "club_id")
@@ -272,6 +279,11 @@ def home(request):
     for club in clubs:
         m = mine.get(club.id)
         roles = []
+        leave_block = None
+        if club.owner_id == request.user.pk:
+            leave_block = "owner"
+        elif m and m.is_club_admin and admins.get(club.id, 0) <= 1:
+            leave_block = "last_admin"
         if m:
             if m.is_club_admin:
                 roles.append("Club admin")
@@ -283,6 +295,7 @@ def home(request):
             {
                 "club": club,
                 "roles": roles,
+                "leave_block": leave_block,
                 "gms": gms.get(club.id, []),
                 "players": players.get(club.id, 0),
                 "characters": chars.get(club.id, []),

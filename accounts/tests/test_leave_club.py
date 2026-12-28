@@ -87,3 +87,26 @@ def test_site_admin_without_membership_gets_404(login, club, site_admin):
 @pytest.mark.story("U1395")
 def test_cannot_leave_other_club(login, other_club, player):
     assert login(player).post(leave_url(other_club)).status_code == 404
+
+
+@pytest.mark.story("U235302")
+def test_your_clubs_hides_leave_for_only_admin(login, club, club_admin):
+    body = login(club_admin).get(reverse("home")).content.decode()
+    assert leave_url(club) not in body
+    assert "You are the only club admin, so you cannot leave." in body
+
+
+@pytest.mark.story("U235302")
+def test_your_clubs_hides_leave_for_owner(login, club, club_admin):
+    club.owner = club_admin
+    club.save()
+    body = login(club_admin).get(reverse("home")).content.decode()
+    assert leave_url(club) not in body
+    assert "You own this club." in body
+
+
+@pytest.mark.story("U235302")
+def test_your_clubs_offers_leave_to_player_and_second_admin(login, club, player, club_admin):
+    assert leave_url(club) in login(player).get(reverse("home")).content.decode()
+    Membership.objects.filter(user=player, club=club).update(is_club_admin=True)
+    assert leave_url(club) in login(club_admin).get(reverse("home")).content.decode()
