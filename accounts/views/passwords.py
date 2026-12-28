@@ -2,13 +2,15 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import PasswordChangeView
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import render
+from django.contrib import messages
+from django.shortcuts import redirect, render
 
 from mail.sign_in_links import send_password_reset_link
 
 from ..forms.passwords import ClearFlagPasswordChangeForm
 from ..models import Membership
 from ..passwords import save_password_history, set_temporary_password
+from .core import after_sign_in_url
 from ..permissions import RESET_EMAIL, club_admin_required, password_reset_mode
 from ..ratelimit import RateLimitMixin, rate_limit
 from ..scoping import club_get_object_or_404
@@ -26,6 +28,7 @@ class ClearFlagPasswordChangeView(RateLimitMixin, PasswordChangeView):
     ratelimit_html_429 = True
 
     def form_valid(self, form):
+        forced = form.user.must_change_password
         form.user.must_change_password = False
         # form.save() saves the user; the base view then refreshes the session hash.
         response = super().form_valid(form)
@@ -35,6 +38,9 @@ class ClearFlagPasswordChangeView(RateLimitMixin, PasswordChangeView):
             SELF_CHANGE,
             revoke_agents=bool(form.cleaned_data.get("revoke_agents", False)),
         )
+        if forced:
+            messages.success(self.request, "Your password is changed.")
+            return redirect(after_sign_in_url(form.user))
         return response
 
     def dispatch(self, request, *args, **kwargs):

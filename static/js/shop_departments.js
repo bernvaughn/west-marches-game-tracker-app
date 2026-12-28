@@ -72,7 +72,7 @@
 
     function createButtons(slot, index) {
       const btnGroup = document.createElement("div");
-      btnGroup.className = "wm-dept-buttons btn-group btn-group-sm ms-2";
+      btnGroup.className = "wm-dept-buttons btn-group btn-group-sm";
       btnGroup.setAttribute("role", "group");
       btnGroup.setAttribute("aria-label", `Department ${index + 1} actions`);
 
