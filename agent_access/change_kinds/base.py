@@ -33,6 +33,7 @@ class ChangeKind:
     """
     club_admin_only: bool = False
     """True when only a club admin's connection may propose this kind."""
+    game_master_kind: bool = False
     pending_clash: Callable[[Any, dict, set], dict[str, str]] | None = None
     """Optional check against other pending proposals.
 

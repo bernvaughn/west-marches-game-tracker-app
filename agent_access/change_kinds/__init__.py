@@ -68,17 +68,22 @@ def refuse_if_off(club, kind: ChangeKind) -> None:
 
 
 def admin_only_message(connection, kind: ChangeKind) -> str | None:
-    """Return a plain sentence when the kind needs a club admin and the connection has none."""
-    from accounts.permissions import is_club_admin
+    """Explain why the connection cannot propose a restricted change."""
+    from accounts.permissions import is_club_admin, is_game_master
 
-    if not getattr(kind, "club_admin_only", False):
-        return None
-    if is_club_admin(connection.user, connection.club):
-        return None
-    return (
-        "Only a club admin's connection can propose this change. "
-        "Ask a club admin to connect their agent."
-    )
+    if getattr(kind, "club_admin_only", False):
+        if not is_club_admin(connection.user, connection.club):
+            return (
+                "Only a club admin's connection can propose this change. "
+                "Ask a club admin to connect their agent."
+            )
+    elif getattr(kind, "game_master_kind", False):
+        if not (
+            is_game_master(connection.user, connection.club)
+            or is_club_admin(connection.user, connection.club)
+        ):
+            return "Only a GM's or club admin's connection can propose this change."
+    return None
 
 
 def kind_feature_off(change) -> str | None:
@@ -134,6 +139,7 @@ from . import (  # noqa: E402
     item_update,  # noqa: F401
     map_terrain,  # noqa: F401
     option_feature,  # noqa: F401
+    parcel,  # noqa: F401
     quest_create,  # noqa: F401
     quest_retire,  # noqa: F401
     quest_update,  # noqa: F401
