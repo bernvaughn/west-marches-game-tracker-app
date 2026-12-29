@@ -13,7 +13,9 @@
       <form method="post" action="{{ edit_url }}" hx-post="{{ edit_url }}" hx-target="#feature-options" hx-swap="outerHTML">
         {% csrf_token %}
         <div class="mb-2">
-          <label class="form-label" for="opt-name-{{ opt.pk }}">Option name{% if not opt.is_active %} {% include "components/badge.html" with status="neutral" text="Archived" %}{% endif %}</label>
+          <label class="form-label" for="opt-name-{{ opt.pk }}">Option name
+            {% if opt.is_srd %}{% if opt.srd_edited %}{% include "components/badge.html" with status="info" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="info" text="SRD" %}{% endif %}{% endif %}
+            {% if not opt.is_active %} {% include "components/badge.html" with status="neutral" text="Archived" %}{% endif %}</label>
           <input type="text" name="name" id="opt-name-{{ opt.pk }}" class="form-control" maxlength="80" value="{{ opt.name }}" required>
         </div>
         <div class="mb-2">

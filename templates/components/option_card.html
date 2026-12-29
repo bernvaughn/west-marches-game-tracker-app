@@ -1,6 +1,7 @@
 {% comment %}option_card: one option to pick, as a label around a real radio or checkbox.
    Context: type (radio or checkbox, default radio), name, value, label (the option name), line (one plain sentence),
    rule (small gold rule label), good_first (true shows "Good first pick"), srd (true shows "SRD"),
+   srd_edited (changes the SRD badge to "SRD, edited"),
    checked, short (true lets two cards share a row), input_id.
    Usage: put cards in a fieldset with a legend. The input is a real radio or checkbox, hidden by clipping so it
    stays focusable. It is not an aria-pressed button (epic decision 5). The picked state comes from :checked in CSS.
@@ -12,6 +13,6 @@
     <span class="wm-option-card__tick" aria-hidden="true"></span>
     <span class="wm-option-card__name">{{ label }}</span>
     {% if line %}<span class="wm-option-card__line">{{ line }}</span>{% endif %}
-    {% if rule or good_first or srd %}<span class="wm-option-card__meta">{% if rule %}<span class="wm-option-card__rule">{{ rule }}</span>{% endif %}{% if good_first %}{% include "components/badge.html" with status="success" text="Good first pick" %}{% endif %}{% if srd %}{% include "components/badge.html" with status="neutral" text="SRD" %}{% endif %}</span>{% endif %}
+    {% if rule or good_first or srd %}<span class="wm-option-card__meta">{% if rule %}<span class="wm-option-card__rule">{{ rule }}</span>{% endif %}{% if good_first %}{% include "components/badge.html" with status="success" text="Good first pick" %}{% endif %}{% if srd %}{% if srd_edited %}{% include "components/badge.html" with status="neutral" text="SRD, edited" %}{% else %}{% include "components/badge.html" with status="neutral" text="SRD" %}{% endif %}{% endif %}</span>{% endif %}
   </span>
 </label>

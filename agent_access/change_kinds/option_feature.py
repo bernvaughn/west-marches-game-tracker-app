@@ -1108,6 +1108,8 @@ def _sync_options(feature, new_list) -> None:
             if "effects" in opt:
                 obj.effects = opt["effects"]
                 fields.append("effects")
+            if note_srd_edit(obj):
+                fields.append("srd_edited")
             obj.save(update_fields=fields)
         keep.add(key)
     for key, obj in existing.items():

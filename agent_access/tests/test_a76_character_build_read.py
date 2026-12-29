@@ -128,7 +128,9 @@ def sources(club, fighter):
         choice_kind="option",
         choice_count=1,
     )
-    FeatureOption.objects.create(feature=style, name="Archery", sort_order=1)
+    FeatureOption.objects.create(
+        feature=style, name="Archery", sort_order=1, is_srd=True, srd_edited=True
+    )
     FeatureOption.objects.create(feature=style, name="Dueling", sort_order=2, is_active=False)
     OptionFeature.objects.create(
         club=club, species=species, name="Darkvision", grants_tools=["lute"]
@@ -191,8 +193,11 @@ def test_features_order_and_fields(call, secret, sources):
         "description",
         "sort_order",
         "is_active",
+        "is_srd",
+        "srd_edited",
         "effects",
     }
+    assert style["options"][0]["is_srd"] and style["options"][0]["srd_edited"]
     err, res = call(secret, "list_option_features", limit=2, offset=3)
     data = _data(res)
     assert [r["name"] for r in data["features"]] == ["Crit", "Researcher"]
