@@ -805,6 +805,7 @@ EXCLUDED = {
     "play_sessions:session_cancel_reason": "POST only; saves the reason on a cancelled session.",
     # Play session attendance URLs require a session PK and club context
     "play_sessions:initiative_send": "Needs a saved pick; reached from the picker's Next button.",
+    "play_sessions:wrapup_no_loot": "POST only.",
     "play_sessions:wrapup_undo": "POST only.",
     "play_sessions:rsvp_for": "POST-only RSVP override; requires session PK and club context.",
     "play_sessions:bringing": "POST-only HTMX endpoint; creates an AttendanceHint.",
@@ -1751,6 +1752,11 @@ def _build_pages() -> list[Page]:
         P("invites-link-poster", "club_admin", _c("invites:link_poster", "invite_link.pk")),
         P("invites-requests", "club_admin", _c("invites:requests")),
         P("review-inbox", "gm", _c("accounts:review_inbox")),
+        P(
+            "play-sessions-wrapup-tables",
+            "gm",
+            _c("play_sessions:wrapup_tables", "wrapped_session.pk"),
+        ),
         P("play-sessions-wrapup", "gm", _c("play_sessions:wrapup", "play_session.pk")),
         P(
             "rewards-request-new",

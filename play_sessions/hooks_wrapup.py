@@ -15,8 +15,8 @@ from ledger.models import LedgerEntry
 from newsletter.access import newsletter_available
 from newsletter.models import NewsletterIssue
 
-from . import core
-from .models import PlaySession, SessionTable
+from . import core, tables
+from .models import PlaySession
 
 
 def wrapup_session(club, now):
@@ -43,17 +43,22 @@ def wrapup_session(club, now):
     )
 
 
-def _session_wrapped(session):
-    """True when every table with seats is Done, or any table is Done when none has seats."""
-    from . import tables
-
-    rows = list(SessionTable.objects.filter(session=session))
-    if not rows:
-        return session.wrapups.filter(undone_at__isnull=True).exists()
-    seated = [t for t in rows if tables.table_characters(t).exists()]
-    if seated:
-        return all(tables.table_state(t) == tables.DONE for t in seated)
-    return any(tables.table_state(t) == tables.DONE for t in rows)
+def _table_progress(session):
+    """Only active wrap-ups count. A guest proposal still needs approval."""
+    rows = list(session.tables.all())
+    named = any(not table.is_default for table in rows)
+    # Older seats and wrap-ups with no table belong to the club table.
+    default_id = next((t.pk for t in rows if t.is_default), None)
+    played = session.attendance.filter(played=True).values_list("table_id", flat=True)
+    active = session.wrapups.filter(undone_at__isnull=True).values_list("table_id", flat=True)
+    seated = {pk or default_id for pk in played}
+    finished = {pk or default_id for pk in active}
+    open_ids = seated - finished
+    remaining = [t for t in rows if t.pk in open_ids]
+    if named and None in open_ids:
+        remaining.insert(0, tables.default_table(session))
+    wrapped = seated <= finished if seated else bool(finished)
+    return named, wrapped, len(seated), remaining
 
 
 def wrapup_status(club, session):
@@ -72,9 +77,9 @@ def wrapup_status(club, session):
         The points row appears only when
         downtime is on.
         Points is done when a wrap-up is active or attendance points were given.
-        For a tracked session (rewards.states.is_tracked) the loot, XP and points
-        rows are done when played characters exist and none is Open. Only a tracked
-        session has the XP row.
+        Named tables drive loot and XP by their active wrap-ups. Otherwise
+        a tracked session uses reward states, with a saved wrap-up closing loot.
+        Only a tracked session has the XP row.
     """
     attendance_rows = list(session.attendance.values_list("character_id", "played"))
     attendance_done = bool(attendance_rows)
@@ -97,9 +102,11 @@ def wrapup_status(club, session):
     session_day = core.to_club_local(club, session.starts_at).date()
     from rewards import states
 
+    named, wrapped, seated, remaining = _table_progress(session)
     tracked = states.is_tracked(session)
     reward_states = {}
-    if tracked and played_pks:
+    downtime = feature_enabled(club, "downtime")
+    if tracked and played_pks and (not named or downtime):
         reward_states = states.states_for(club, [(pk, session.pk) for pk in played_pks])
 
     def _none_open(reward):
@@ -111,19 +118,32 @@ def wrapup_status(club, session):
                 return False
         return True
 
-    loot_done = (
-        not tracked
-        and bool(played_pks)
-        and LedgerEntry.objects.filter(
-            club=club,
-            kind=LedgerEntry.Kind.AWARD,
-            date=session_day,
-            character_id__in=played_pks,
-        ).exists()
+    args = [club.slug, session.pk]
+    wrapup_url = reverse(
+        "play_sessions:wrapup_tables" if named else "play_sessions:wrapup", args=args
     )
+    if named:
+        loot_done = xp_done = bool(seated) and wrapped
+    elif tracked:
+        loot_done = wrapped or _none_open("loot")
+        xp_done = _none_open("xp")
+    else:
+        from rewards.models import RewardMark
 
-    wrapped = _session_wrapped(session)
-    wrapup_url = reverse("play_sessions:wrapup", args=[club.slug, session.pk])
+        loot_done = wrapped or (
+            bool(played_pks)
+            and LedgerEntry.objects.filter(
+                club=club,
+                kind=LedgerEntry.Kind.AWARD,
+                date=session_day,
+                character_id__in=played_pks,
+            ).exists()
+        )
+        if played_pks and not loot_done:
+            marked = RewardMark.objects.filter(
+                session=session, character_id__in=played_pks, reward=states.LOOT
+            ).count()
+            loot_done = marked == len(played_pks)
 
     # Newsletter row - only when newsletter feature is available
     newsletter_done = False
@@ -164,23 +184,37 @@ def wrapup_status(club, session):
         {
             "key": "loot",
             "label": "Award loot",
-            "done": _none_open("loot") if tracked else (loot_done or wrapped),
+            "done": loot_done,
             "url": bulk_award_url,
             "link_done": "Award loot",
             "link_todo": "Award loot",
         },
     ]
+    if not named and played_pks and not loot_done:
+        rows[-1]["no_loot_url"] = reverse("play_sessions:wrapup_no_loot", args=args)
     if tracked:
         rows.append(
             {
                 "key": "xp",
                 "label": "XP recorded",
-                "done": _none_open("xp"),
+                "done": xp_done,
                 "url": wrapup_url,
                 "link_done": "Award XP",
                 "link_todo": "Award XP",
             }
         )
+
+    if named:
+        next_url = tables.table_link("wrapup", remaining[0]) if remaining else wrapup_url
+        for row in rows:
+            if row["key"] in ("loot", "xp"):
+                row.update(
+                    url=next_url, link_done="See wrap-up", link_todo="Wrap up the next table"
+                )
+                if not seated:
+                    row["link_todo"] = "See tables"
+                elif remaining:
+                    row["help"] = f"{seated - len(remaining)} of {seated} tables wrapped up"
 
     # Optional newsletter row: only once the club has published an issue
     if newsletter_shown:
@@ -197,7 +231,7 @@ def wrapup_status(club, session):
             }
         )
 
-    if feature_enabled(club, "downtime"):
+    if downtime:
         points_given = (
             not tracked
             and not wrapped
@@ -244,18 +278,17 @@ def wrapup_button(club, session, now, user=None):
     """Return the header button for the session page, or None.
 
     None for a cancelled session or one that has not started. Does not call
-    wrapup_status. A user with a table in the session gets their own table.
+    wrapup_status. Managers see the overview when there are named tables.
     """
     if session.cancelled or session.starts_at > now:
         return None
-    from . import tables
-
-    mine = tables.my_table(user, session) if user is not None else None
-    if mine is not None:
+    named, wrapped, _, _ = _table_progress(session)
+    if named and (user is None or core.can_manage_sessions(user, club)):
+        url = reverse("play_sessions:wrapup_tables", args=[club.slug, session.pk])
+    elif user is not None and (mine := tables.my_table(user, session)) is not None:
         wrapped = tables.table_state(mine) == tables.DONE
         url = tables.table_link("wrapup", mine)
     else:
-        wrapped = _session_wrapped(session)
         url = reverse("play_sessions:wrapup", args=[club.slug, session.pk])
     return {
         "url": url,

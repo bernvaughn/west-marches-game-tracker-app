@@ -71,7 +71,7 @@ def test_tracked_no_played_character(tracked, club):
 def test_tracked_wrapup_giving_nothing(tracked, club, played_session, game_master):
     SessionWrapup.objects.create(session=played_session, created_by=game_master)
     rows = _rows(club, played_session)
-    assert not rows["loot"]["done"]
+    assert rows["loot"]["done"]
     assert rows["attendance"]["done"] and rows["recap"]["done"]
 
 
