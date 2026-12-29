@@ -1,0 +1,3 @@
+summary = "Picking a table marks a character present, and unchecking Came clears the pick. After saving, you see character and table counts and who went to the Club table by default."
+audience = "gm"
+stories = ["U2363"]

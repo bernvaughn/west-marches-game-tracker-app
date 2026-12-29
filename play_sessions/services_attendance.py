@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.text import get_text_list
 
 from accounts import activity
 from accounts.models import Membership
@@ -606,8 +607,7 @@ def save_session_seating(session, seats, by, *, also_member_ids=()):
     return changed
 
 
-def all_on_one_note(session):
-    """Return "All N are on <table>." when one table holds everyone and a named one is empty."""
+def _seating_counts(session):
     default = default_table(session)
     counts = {}
     for seat in SessionAttendance.objects.filter(session=session, played=True).select_related(
@@ -615,6 +615,33 @@ def all_on_one_note(session):
     ):
         table = seat.table if seat.table_id else default
         counts[table.pk] = counts.get(table.pk, 0) + 1
+    return counts, default
+
+
+def seating_saved_message(session, club_table_names):
+    counts, default = _seating_counts(session)
+    total = sum(counts.values())
+    if not total:
+        return "Seating saved: no one is seated."
+    characters = "character" if total == 1 else "characters"
+    tables = "table" if len(counts) == 1 else "tables"
+    message = f"Seating saved: {total} {characters} at {len(counts)} {tables}."
+    if club_table_names:
+        names = get_text_list(club_table_names, "and")
+        verb = "sits" if len(club_table_names) == 1 else "sit"
+        message += f" {names} {verb} at {default.label} because you did not pick a table."
+    note = _all_on_one_note(session, counts)
+    if note:
+        message += f" {note}"
+    return message
+
+
+def all_on_one_note(session):
+    counts, _ = _seating_counts(session)
+    return _all_on_one_note(session, counts)
+
+
+def _all_on_one_note(session, counts):
     total = sum(counts.values())
     if total < 2 or len(counts) != 1:
         return ""
