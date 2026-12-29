@@ -23,7 +23,7 @@
   <div class="card mb-3" data-split-block="{{ block.parcel.pk }}">
     <div class="card-body">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <h3 class="h6 mb-0">{{ block.parcel.name }}{% if block.parcel.one_time %} <span class="badge text-bg-secondary">One-time</span>{% endif %}</h3>
+        <h3 class="h6 mb-0">{{ block.parcel.name }}{% if block.parcel.one_time %} <small class="text-body-secondary">(one-time)</small>{% endif %}</h3>
         <div class="d-flex gap-2">
           <button type="submit" name="split_reset" value="{{ block.parcel.pk }}" class="btn btn-sm btn-outline-secondary" formnovalidate>Split evenly</button>
           <button type="submit" name="split_remove" value="{{ block.parcel.pk }}" class="btn btn-sm btn-outline-danger" formnovalidate>Remove<span class="visually-hidden"> {{ block.parcel.name }}</span></button>
