@@ -44,6 +44,23 @@ class SessionCharacterLine(BaseModel):
     items: list[SessionItemLine] = Field(default_factory=list, description="Catalogue items.")
 
 
+class ParcelShare(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    character_id: int = Field(description="Id of a character. It must also be in `played`.")
+    coins_cp: int | None = Field(
+        None, description=f"Coins in copper pieces (cp), from 1 to {MAX_INT}. " + COIN_UNIT_SENTENCE
+    )
+    items: list[SessionItemLine] = Field(default_factory=list, description="Catalogue items.")
+
+
+class ParcelSplit(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    parcel_id: int = Field(description="Id of a shared parcel (see list_parcels).")
+    shares: list[ParcelShare] = Field(description="What each character gets from the parcel.")
+
+
 def _pending(table):
     return TableUpdate.objects.filter(table=table, status=TableUpdate.Status.PENDING).first()
 
@@ -178,6 +195,8 @@ def propose_session_update(
     recap: str = "",
     table_id: int | None = None,
     replace: bool = False,
+    parcels: list[int] | None = None,
+    splits: list[ParcelSplit] | None = None,
 ) -> dict[str, Any]:
     """Propose one table's whole update for a session. Nothing applies until a GM confirms it.
 
@@ -191,6 +210,10 @@ def propose_session_update(
     send a new update with a new idempotency_key. A repeat idempotency_key on this connection
     returns the first update with created false. A guest GM's update needs a real GM and cannot
     reward the guest's own character. For proposed or enchanted items use `propose_awards`.
+    `parcels` lists ids of one-time "each" loot parcels the table gave out. `splits` divides a
+    shared parcel: [{"parcel_id", "shares": [{"character_id", "coins_cp", "items"}]}]. The
+    shares must fit in the parcel, and a guest GM cannot share to their own character.
+    A guest GM gets parcel ids from the club GM.
     Example: played=[3, 4], characters=[{"character_id": 3, "xp": 150, "coins_cp": 2000,
     "items": [{"item_id": 9, "quantity": 1}]}].
     Units: coins are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp.
@@ -232,6 +255,8 @@ def propose_session_update(
         raise ToolError(f"recap is over {MAX_RECAP} characters.")
     numbers = [ln.xp for ln in lines] + [ln.points for ln in lines] + [ln.coins_cp for ln in lines]
     numbers += [i.quantity for ln in lines for i in ln.items]
+    shares = [s for sp in splits or [] for s in sp.shares]
+    numbers += [s.coins_cp for s in shares] + [i.quantity for s in shares for i in s.items]
     if any(n is not None and n > MAX_INT for n in numbers):
         raise ToolError(f"Every amount and quantity is at most {MAX_INT}.")
 
@@ -240,6 +265,10 @@ def propose_session_update(
         "characters": [ln.model_dump(exclude_none=True) for ln in lines],
         "recap": recap,
     }
+    if parcels:
+        payload["parcels"] = parcels
+    if splits:
+        payload["splits"] = [sp.model_dump(exclude_none=True) for sp in splits]
     try:
         cleaned = validate_payload(payload, table, ctx.user)
     except PayloadError as exc:
