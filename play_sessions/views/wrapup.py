@@ -25,6 +25,7 @@ from ..table_updates import (
     CLOSED_BY_WRAPUP,
     PayloadError,
     close_waiting_updates,
+    dismiss_sent_back_notices,
     validate_payload,
 )
 from ..wrapup import WrapupError, WrapupExists, WrapupNotUndoable, save_wrapup, undo_wrapup
@@ -214,6 +215,7 @@ def wrapup(request, club_slug, pk):
                             proposed_by=user,
                             payload=cleaned,
                         )
+                        dismiss_sent_back_notices(table)
                         messages.success(request, "Sent. Waiting for a GM to approve it.")
                         for sentence in odd:
                             messages.warning(request, sentence)
