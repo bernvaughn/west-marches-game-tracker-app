@@ -521,7 +521,8 @@ def list_option_features(
     For a class feature with choice_kind "subclass", subclasses lists the active
     subclasses of the class for the feature's edition, as subclass_id, name and
     edition, in sort order. It is empty for other rows. Each option has
-    option_id, name, description, sort_order, is_active and effects. Rows are ordered by
+    option_id, name, description, sort_order, is_active, is_srd, srd_edited and effects.
+    Rows are ordered by
     source type, source, level, sort_order, name, id. Returns features, total,
     has_more, offset and limit.
     """
@@ -645,6 +646,8 @@ def list_option_features(
                         "description": o.description,
                         "sort_order": o.sort_order,
                         "is_active": o.is_active,
+                        "is_srd": o.is_srd,
+                        "srd_edited": o.srd_edited,
                         "effects": list(o.effects or []),
                     }
                     for o in f.listed_options

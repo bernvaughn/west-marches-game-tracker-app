@@ -66,6 +66,7 @@ SEEDED_FIELDS = {
         "range_long_ft",
         "mastery",
     ),
+    "FeatureOption": ("name", "description", "effects"),
 }
 
 

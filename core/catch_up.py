@@ -448,6 +448,13 @@ ENTRIES = (
         "Restore costs on four 2024 SRD subclass features, and Elemental Affinity resistance",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_option_marks",
+        "seed_srd_features",
+        _d("2026-12-29"),
+        "SRD marks on built-in feature options in both editions",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

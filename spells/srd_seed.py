@@ -215,7 +215,11 @@ def _backfill_choices(club, report):
             row.save(update_fields=list(fields))
             FeatureOption.objects.bulk_create(
                 FeatureOption(
-                    feature=row, name=o.name, description=o.description, sort_order=j * 10
+                    feature=row,
+                    name=o.name,
+                    description=o.description,
+                    sort_order=j * 10,
+                    is_srd=True,
                 )
                 for j, o in enumerate(srd.options)
             )
