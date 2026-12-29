@@ -17,7 +17,9 @@
   hx-target="#downtime-jobs"
   hx-swap="outerHTML"
   hx-push-url="true"
-  class="wm-downtime-filters d-flex flex-wrap gap-3 align-items-start mb-3">
+  class="wm-downtime-filters d-flex flex-wrap gap-3 align-items-start mb-3{% if filters_fold %} wm-downtime-filters-folded{% endif %}">
+  {% if filters_fold %}<details class="wm-downtime-filters-fold">
+  <summary class="btn btn-outline-secondary btn-sm">Filter and sort</summary>{% endif %}
   <div role="group" aria-label="Filter downtime actions" class="d-flex flex-wrap gap-3 align-items-center">
     <div class="wm-filter-group" role="group" aria-label="Cost">
       <span>Cost</span>
@@ -59,6 +61,7 @@
       </label>
     </div>
   </div>
+  {% if filters_fold %}</details>{% endif %}
 </form>
 <div class="wm-chalkboard">
   <div class="wm-chalk-header">

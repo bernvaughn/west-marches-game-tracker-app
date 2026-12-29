@@ -98,7 +98,7 @@ def test_tag_gate_is_listed(client, club, action, character, item, make_adventur
         {"tag": tag},
     )
     page = client.get(response["Location"]).content.decode()
-    assert "Used, not spent: an item tagged metal" in page
+    assert "Used, not spent: a metal item" in page
 
 
 def test_wheel_lands_on_awarded_entry(client, club, action, character, make_adventure):

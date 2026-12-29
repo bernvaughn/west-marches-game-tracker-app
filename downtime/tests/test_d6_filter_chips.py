@@ -61,6 +61,7 @@ def test_filter_chip_shows_active_state_and_survives_reload(transactional_db, li
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
             page.wait_for_load_state("networkidle")
+            page.get_by_text("Filter and sort").click()
 
             # Click the cost "2" chip.
             page.locator('#downtime-filters .wm-filter-chip:has-text("2")').click()
@@ -131,6 +132,7 @@ def test_filter_chips_follow_back_and_forward(transactional_db, live_server, wid
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
             page.wait_for_load_state("networkidle")
+            page.get_by_text("Filter and sort").click()
 
             page.locator('#downtime-filters .wm-filter-chip:has-text("Simple")').click()
             page.wait_for_url("**/c/demo/downtime/?type=simple")
@@ -174,6 +176,7 @@ def test_filter_chips_survive_leaving_the_page_and_going_back(transactional_db, 
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
             page.wait_for_load_state("networkidle")
+            page.get_by_text("Filter and sort").click()
             page.locator('#downtime-filters .wm-filter-chip:has-text("Simple")').click()
             page.wait_for_url("**/c/demo/downtime/?type=simple")
 

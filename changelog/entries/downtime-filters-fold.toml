@@ -1,0 +1,3 @@
+summary = "On the Downtime page, a short list hides its filters behind a Filter and sort button. A locked choice now says Needs a metal item. The choices link says level choices."
+audience = "everyone"
+stories = ["U2356"]
