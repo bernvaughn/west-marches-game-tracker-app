@@ -199,6 +199,13 @@ class PlayerNotice(models.Model):
         on_delete=models.SET_NULL,
         related_name="player_notices",
     )
+    table_update = models.ForeignKey(
+        "play_sessions.TableUpdate",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="notices",
+    )
     kind = models.CharField(max_length=16, choices=Kind.choices)
     text = models.TextField()
     created = models.DateTimeField(auto_now_add=True)
