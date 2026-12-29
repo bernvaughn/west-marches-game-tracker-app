@@ -5,7 +5,9 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
 
+from accounts.htmx import is_htmx, set_hx_headers
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 
@@ -19,7 +21,7 @@ from ..services_attendance import (
     save_session_seating,
     seating_rows,
 )
-from .attendance import add_member_from_post, forget_added, listed_maybe_ids
+from .attendance import add_members, forget_added, listed_maybe_ids
 
 
 @club_member_required
@@ -31,57 +33,84 @@ def seating(request, club_slug, pk):
         raise PermissionDenied("Only a game master or club admin can seat the session.")
     if session.cancelled:
         raise Http404("This session is canceled.")
-    seating_url = request.path
+    layout = request.POST.get("layout") or "player"
+    toast = None
 
-    also = listed_maybe_ids(request, session)
-    rows, open_tables = seating_rows(session, club, also_member_ids=also)
-    if request.method == "POST":
-        form = SeatingForm(club, session, request.POST, rows=rows, also_member_ids=also)
-        if request.POST.get("add_member"):
-            add_member_from_post(request, session, form, can_add=True)
-            return redirect(seating_url)
-        if form.is_valid():
+    def build_form(data=None):
+        also = listed_maybe_ids(request, session)
+        rows, open_tables = seating_rows(session, club, also_member_ids=also)
+        form = SeatingForm(
+            club, session, data, rows=rows, open_tables=open_tables, also_member_ids=also
+        )
+        return form, rows, also
+
+    data = request.POST if request.method == "POST" else None
+    # A page opened before the upgrade still has the single-member button.
+    if data and data.get("add_member"):
+        data = data.copy()
+        data["add_members"] = data["add_member"]
+        data["add"] = "1"
+    form, rows, also = build_form(data)
+    if form.is_bound:
+        if not form.is_valid():
+            error = next(iter(form.non_field_errors()), "Check the seating list and try again.")
+            toast = {"message": str(error), "type": "error"}
+        elif "add" in data or "add_all" in request.POST:
+            members = (
+                form.fields["add_members"].queryset
+                if "add_all" in request.POST
+                else form.cleaned_data["add_members"]
+            )
+            if members:
+                picks = form.picks
+                add_members(request, session, members)
+                toast = {"message": f"Added {len(members)} to the list.", "type": "success"}
+                form, rows, also = build_form()
+                form.picks = picks
+            else:
+                toast = {"message": "Pick at least one member.", "type": "info"}
+        elif request.POST.get("switch") in ("player", "table"):
+            layout = request.POST["switch"]
+        else:
+            seats = form.seats()
             try:
-                save_session_seating(session, form.seats(), request.user, also_member_ids=also)
+                save_session_seating(session, seats, request.user, also_member_ids=also)
             except SeatingError as error:
                 messages.error(request, str(error))
             else:
                 forget_added(request, session)
                 message = "Seating saved."
+                absent = list(seats.values()).count(None)
+                if absent:
+                    message += f" Marked absent without a table: {absent}."
                 note = all_on_one_note(session)
                 if note:
                     message += f" {note}"
                 messages.success(request, message)
                 return redirect("play_sessions:session_detail", club_slug=club.slug, pk=session.pk)
-        else:
-            for error in form.non_field_errors():
-                messages.error(request, error)
-            if not form.non_field_errors():
-                messages.error(request, "The seating did not save. Check the list.")
-        came = set(form.data.getlist("came"))
-        chosen = {pk: form.data.get(f"table-{pk}") for pk in form.characters}
-        for row in rows:
-            for cr in row["characters"]:
-                pk = cr["character"].pk
-                if pk in form.characters:
-                    cr["checked"] = str(pk) in came
-                    cr["picked"] = chosen.get(pk)
-    else:
-        form = SeatingForm(club, session, rows=rows, also_member_ids=also)
 
-    for row in rows:
-        for cr in row["characters"]:
-            if "picked" not in cr:
-                cr["picked"] = str(cr["seat"].pk) if cr["seat"] else ""
+    for pk, cr in form.characters.items():
+        if request.method == "POST":
+            cr["checked"], cr["picked"] = form.picks.get(pk, (False, ""))
+        else:
+            cr["picked"] = str(cr["seat"].pk) if cr["seat"] else ""
     context = {
         "session": session,
         "club": club,
         "rows": rows,
         "form": form,
-        "open_tables": open_tables,
+        "layout": layout,
+        "tables": [(table, form.by_table[key]) for key, table in form.tables.items()],
+        "locked": [cr for row in rows for cr in row["characters"] if cr["locked"]],
         "note": all_on_one_note(session) if request.method != "POST" else "",
         "history": attendance_history(session, club),
         "session_started": session.starts_at <= timezone.now(),
         "page_title": "Seat everyone",
     }
-    return render(request, "play_sessions/seating.html", context)
+    if toast and not is_htmx(request):
+        messages.add_message(request, getattr(messages, toast["type"].upper()), toast["message"])
+    response = render(request, "play_sessions/seating.html", context)
+    if toast and is_htmx(request):
+        set_hx_headers(response, trigger={"toast": toast})
+    patch_vary_headers(response, ["HX-Request"])
+    return response

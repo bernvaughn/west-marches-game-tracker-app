@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Membership, User
-from play_sessions import core, tables
+from play_sessions import core, hooks_attendance, tables
 from play_sessions.models import (
     AttendanceChange,
     PlayerRSVP,
@@ -122,11 +122,12 @@ def test_locked_tables_are_read_only(club, session, game_master, login, table_a,
     assert not SessionAttendance.objects.filter(character=c, played=True).exists()
 
 
-def test_tick_without_table_is_an_error(club, session, game_master, login, table_a, table_b):
-    _, (a,) = _player(club, session, "p@example.com", "Aria")
-    response = login(game_master).post(_url(club, session), {"came": [a.pk]}, follow=True)
-    assert "Choose a table for Aria." in response.content.decode()
-    assert not SessionAttendance.objects.exists()
+def test_tick_without_table_counts_as_absent(club, session, game_master, login, table_a, table_b):
+    member, (a,) = _player(club, session, "p@example.com", "Aria")
+    response = login(game_master).post(_url(club, session), {"came": [a.pk]})
+    assert response.status_code == 302
+    assert not SessionAttendance.objects.get(character=a).played
+    assert member in hooks_attendance.no_shows(session)
 
 
 def test_note_when_all_on_one_table(club, session, game_master, login, table_a, table_b):
@@ -171,13 +172,30 @@ def test_guest_gms_own_character_cannot_sit_at_their_table(club, session, game_m
     assert not SessionAttendance.objects.filter(character=mine, played=True).exists()
 
 
-def test_add_member_returns_to_seating(club, session, game_master, login, table_a):
-    user = User.objects.create_user("late@example.com", password="pw", display_name="Late")
-    member = Membership.objects.create(user=user, club=club)
-    response = login(game_master).post(_url(club, session), {"add_member": member.pk})
-    assert response.status_code == 302
-    assert response.url == _url(club, session)
-    assert PlayerRSVP.objects.filter(session=session, member=member, answer="yes").exists()
+def test_add_members_keeps_picks(club, session, game_master, login, table_a, table_b):
+    _, (a,) = _player(club, session, "a@example.com", "Aria")
+    members = [_player(club, session, f"p{i}@example.com", f"Hero{i}")[0] for i in range(3)]
+    PlayerRSVP.objects.filter(member__in=members).delete()
+    PlayerRSVP.objects.create(session=session, member=members[2], answer="maybe")
+    response = login(game_master).post(
+        _url(club, session),
+        {
+            "add": "1",
+            "add_members": [m.pk for m in members],
+            "came": [a.pk],
+            f"table-{a.pk}": table_b.pk,
+        },
+        HTTP_HX_REQUEST="true",
+    )
+    assert response.status_code == 200
+    assert "toast" in response["HX-Trigger"]
+    assert 'id="seating-form"' in response.content.decode()
+    assert PlayerRSVP.objects.filter(session=session, answer="yes").count() == 3
+    assert PlayerRSVP.objects.get(member=members[2]).answer == "maybe"
+    assert len(response.context["rows"]) == 4
+    cr = response.context["form"].characters[a.pk]
+    assert cr["checked"] and cr["picked"] == str(table_b.pk)
+    assert not SessionAttendance.objects.exists()
 
 
 def test_tables_section_link(club, session, game_master, player, login, table_a):

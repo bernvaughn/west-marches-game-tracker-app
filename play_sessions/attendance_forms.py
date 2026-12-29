@@ -6,8 +6,8 @@ from accounts import activity
 from accounts.models import Membership
 from player_characters.models import Character
 
-from .models import PlayerRSVP, SessionTable
-from .services_attendance import _seated_elsewhere, attendance_rows
+from .models import PlayerRSVP
+from .services_attendance import _seated_elsewhere, active_characters, attendance_rows
 
 
 class AddMemberForm(forms.Form):
@@ -92,46 +92,81 @@ class AttendanceForm(AddMemberForm):
 
 
 class SeatingForm(AddMemberForm):
-    """Form for the seating page: a "came" tick and a table choice per character."""
+    """Validate both layouts against the same editable character and table pairs."""
 
+    layout = forms.ChoiceField(
+        choices=[("player", "By player"), ("table", "By table")],
+        required=False,
+        widget=forms.HiddenInput,
+    )
     came = forms.MultipleChoiceField(required=False)
 
-    def __init__(self, club, session, *args, rows, also_member_ids=(), **kwargs):
+    def __init__(self, club, session, *args, rows, open_tables, also_member_ids=(), **kwargs):
         super().__init__(club, session, *args, also_member_ids=also_member_ids, **kwargs)
+        member_field = self.fields.pop("add_member")
+        owners = {char.owner_id for char in active_characters(club)}
+        listed = {row["member"].pk for row in rows}
+        self.candidates = [
+            (member, member_field.label_from_instance(member), member.pk in owners)
+            for member in member_field.queryset
+            if member.pk not in listed
+        ]
+        self.fields["add_members"] = forms.ModelMultipleChoiceField(
+            queryset=member_field.queryset.filter(pk__in=owners - listed),
+            required=False,
+            widget=forms.CheckboxSelectMultiple,
+        )
+        self.tables = {str(t.pk): t for t in open_tables}
         self.characters = {}
+        self.by_table = {key: [] for key in self.tables}
         for row in rows:
             for cr in row["characters"]:
                 if cr["locked"]:
                     continue
                 char = cr["character"]
-                self.characters[char.pk] = char
-                self.fields[f"table-{char.pk}"] = forms.ModelChoiceField(
-                    queryset=SessionTable.objects.filter(pk__in=[t.pk for t in cr["choices"]]),
+                self.characters[char.pk] = cr
+                for table in cr["choices"]:
+                    self.by_table[str(table.pk)].append((row["player_name"], cr))
+                self.fields[f"table-{char.pk}"] = forms.ChoiceField(
+                    choices=[(str(t.pk), t.label) for t in cr["choices"]],
                     required=False,
-                    empty_label="Choose a table",
-                    label=f"Table for {char.name}",
-                    widget=forms.Select(attrs={"class": "form-select"}),
                 )
-        self.fields["came"].choices = [(str(pk), c.name) for pk, c in self.characters.items()]
+        self.fields["came"].choices = [
+            (str(pk), cr["character"].name) for pk, cr in self.characters.items()
+        ]
+        for key, candidates in self.by_table.items():
+            self.fields[f"at-{key}"] = forms.MultipleChoiceField(
+                required=False,
+                choices=[(str(cr["character"].pk), cr["character"].name) for _, cr in candidates],
+            )
 
     def clean(self):
         cleaned = super().clean()
-        came = set(cleaned.get("came") or [])
-        for pk_text in came:
-            name = f"table-{pk_text}"
-            if name in self.errors:
-                continue
-            if cleaned.get(name) is None:
-                self.add_error(None, f"Choose a table for {self.characters[int(pk_text)].name}.")
+        self.picks = {}
+        if cleaned.get("layout") == "table":
+            for key, table in self.tables.items():
+                field = f"at-{key}"
+                if field in self.errors:
+                    self.add_error(None, f"One of these characters cannot sit at {table.label}.")
+                for value in set(cleaned.get(field, [])):
+                    pk = int(value)
+                    if pk in self.picks:
+                        char = self.characters[pk]["character"]
+                        self.add_error(None, f"{char.name} is ticked at two tables.")
+                    self.picks[pk] = (True, key)
+        else:
+            came = set(cleaned.get("came", []))
+            for pk in self.characters:
+                self.picks[pk] = (str(pk) in came, cleaned.get(f"table-{pk}"))
         return cleaned
 
     def seats(self):
-        """Return {character pk: table or None} for the service."""
-        came = set(self.cleaned_data.get("came") or [])
-        return {
-            pk: (self.cleaned_data.get(f"table-{pk}") if str(pk) in came else None)
-            for pk in self.characters
-        }
+        """A tick without a table counts as absent."""
+        seats = dict.fromkeys(self.characters)
+        for pk, (checked, key) in self.picks.items():
+            if checked and key:
+                seats[pk] = self.tables[key]
+        return seats
 
 
 class RsvpForMemberForm(forms.Form):

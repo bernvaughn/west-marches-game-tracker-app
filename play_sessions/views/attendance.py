@@ -80,6 +80,25 @@ def forget_added(request, session):
         request.session[ADDED_KEY] = added
 
 
+def add_members(request, session, members):
+    """Keep Maybe answers and mark the other selected members as attending."""
+    maybe = set(
+        PlayerRSVP.objects.filter(
+            session=session, member__in=members, answer=PlayerRSVP.Answer.MAYBE
+        ).values_list("member_id", flat=True)
+    )
+    if maybe:
+        added = dict(request.session.get(ADDED_KEY, {}))
+        key = str(session.pk)
+        added[key] = sorted(maybe.union(added.get(key, [])))
+        request.session[ADDED_KEY] = added
+    for member in members:
+        if member.pk not in maybe:
+            set_player_rsvp(session, member, PlayerRSVP.Answer.YES, request.user)
+    if len(members) > len(maybe):
+        pay_due_rsvp_points(request.club)
+
+
 def add_member_from_post(request, session, form, *, can_add):
     """Add the posted member as attending and message the result."""
     club = request.club
