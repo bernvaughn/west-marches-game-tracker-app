@@ -383,3 +383,14 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+
+/* Manager Answers card: one row per member, character chips (max three, rest in details). */
+.wm-answer-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-1) var(--wm-space-2); min-width: 0; }
+.wm-answer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-1); min-width: 0; max-width: 100%; }
+.wm-answer-char { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: var(--wm-space-1); min-width: 0; max-width: 100%; }
+.wm-answer-chip { display: inline-flex; align-items: center; gap: var(--wm-space-1); min-width: 0; max-width: min(100%, 14rem); }
+.wm-answer-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wm-answer-more[open] { flex-basis: 100%; }
+.wm-answer-more > summary { cursor: pointer; list-style: none; }
+.wm-answer-more > summary::-webkit-details-marker { display: none; }
+.wm-answer-more > summary:focus-visible { outline: 2px solid var(--wm-accent); outline-offset: 2px; }

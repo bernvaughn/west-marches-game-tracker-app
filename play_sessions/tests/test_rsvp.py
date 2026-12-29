@@ -691,7 +691,8 @@ def test_session_detail_manager_sees_active_characters(client, rsvp_setup):
         r'<span class="wm-portrait [^>]*aria-hidden="true">.*?</span>\s*', "", rsvp_section
     )
     plain = re.sub(r"<[^>]+>", "", plain)
-    assert "Hero One, Hero Two" in plain
+    assert "Hero One" in plain
+    assert "Hero Two" in plain
 
     # Archived and dead characters should NOT appear
     assert "Archived Hero" not in rsvp_section
