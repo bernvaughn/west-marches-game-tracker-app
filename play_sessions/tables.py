@@ -153,3 +153,15 @@ def table_recaps(session):
             }
         )
     return recaps
+
+
+def sent_back_update(table, user):
+    """Return the table's newest update when a GM sent it back to this user, else None."""
+    newest = TableUpdate.objects.filter(table=table).select_related("decided_by").first()
+    if (
+        newest is not None
+        and newest.status == TableUpdate.Status.RETURNED
+        and newest.proposed_by_id == user.pk
+    ):
+        return newest
+    return None
