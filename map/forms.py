@@ -59,6 +59,44 @@ class LocationForm(forms.ModelForm):
         }
         labels = {"revealed_to_club": "Shown to the whole club"}
 
+    def __init__(self, *args, club=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if club is None or self.instance.pk is None:
+            return
+        from ledger.models import LootParcel
+
+        parcels = LootParcel.objects.filter(
+            club=club, given_out_wrapup__isnull=True
+        ).select_related("location__tile__map")
+        field = forms.ModelMultipleChoiceField(
+            queryset=parcels,
+            required=False,
+            widget=forms.CheckboxSelectMultiple,
+            label="Treasure here",
+            help_text="Players never see this.",
+        )
+        here = self.instance.pk
+        field.label_from_instance = lambda parcel: (
+            f"{parcel.name} (now at {parcel.location.name})"
+            if parcel.location_id and parcel.location_id != here
+            else parcel.name
+        )
+        self.fields["treasure"] = field
+        self.fields["treasure"].initial = [p.pk for p in parcels if p.location_id == here]
+
+    def save_treasure(self):
+        """Place the ticked parcels here and clear the unticked ones that were here."""
+        if "treasure" not in self.fields:
+            return
+        field = self.fields["treasure"]
+        ticked = self.cleaned_data["treasure"]
+        open_parcels = field.queryset.model.objects.filter(
+            pk__in=field.queryset.values("pk"), given_out_wrapup__isnull=True
+        )
+        ticked_ids = [p.pk for p in ticked]
+        open_parcels.filter(location=self.instance).exclude(pk__in=ticked_ids).update(location=None)
+        open_parcels.filter(pk__in=ticked_ids).update(location=self.instance)
+
 
 class EncounterForm(forms.ModelForm):
     date = forms.DateField(

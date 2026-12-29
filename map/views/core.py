@@ -9,6 +9,7 @@ from django.views import View
 from accounts.htmx import render_modal_or_page
 from accounts.mixins import ClubContextMixin, ClubScopedMixin
 from accounts.permissions import club_member_required
+from ledger.models import LootParcel
 
 from ..hexgrid import pan_links, parse_window
 from ..models import HexMap, Tile
@@ -153,6 +154,16 @@ class TileView(ClubScopedMixin, ClubContextMixin, View):
         ctx = _map_context(request, hex_map, q, r, view, tile=tile_obj)
         back = reverse("map:detail", kwargs={"club_slug": club_slug, "map_id": hex_map.pk})
         locations = location_rows(tile_obj)
+        if view["show_gm"] and locations:
+            held = set(
+                LootParcel.objects.filter(
+                    club=self.club,
+                    given_out_wrapup__isnull=True,
+                    location__in=[loc.pk for loc in locations],
+                ).values_list("location_id", flat=True)
+            )
+            for loc in locations:
+                loc.holds_treasure = loc.pk in held
         placeholders = []
         reveal = location_reveal(hex_map, view)
         if reveal is not None:

@@ -16,6 +16,11 @@
 {% include "forms/field.html" with field=form.target_band %}
 {% include "forms/field.html" with field=form.revealed_to_club %}
 </fieldset>
+{% if form.treasure %}<div class="wm-check-list">
+{% include "forms/field.html" with field=form.treasure %}
+<p><a href="{% url 'ledger:parcels' club.slug %}">Open the parcel list</a></p>
+{% if found_parcels %}<ul>{% for parcel in found_parcels %}<li>{{ parcel.name }}: found at {{ parcel.given_out_wrapup.session.title }}, {{ parcel.given_out_wrapup.table.label|default:"no table" }}</li>{% endfor %}</ul>{% endif %}
+</div>{% endif %}
 <fieldset class="wm-check-list"><legend>Notes</legend>
 {% include "forms/field.html" with field=form.player_notes %}
 {% include "forms/field.html" with field=form.gm_notes %}
