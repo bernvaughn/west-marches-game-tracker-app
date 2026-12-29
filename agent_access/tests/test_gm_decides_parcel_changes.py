@@ -10,7 +10,7 @@ from agent_access.services.changes import propose
 from agent_access.tokens import create_token
 from ledger.models import LootParcel
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U2374")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2375")]
 
 
 @pytest.fixture(params=["parcel_create", "parcel_update"])
