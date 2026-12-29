@@ -9,28 +9,40 @@ from django.db.models import Exists, OuterRef
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.names import person_name
+
 from . import core
-from .models import AttendanceHint, PlayerRSVP, SessionAttendance
+from .models import AttendanceHint, PlayerRSVP, SessionAttendance, SessionTable
 from .services_attendance import who_is_coming
 
 
-def no_shows(session):
-    """Members who said Yes and have no played seat, once attendance is taken.
+def _attendance_complete(session):
+    return (
+        not session.cancelled
+        and (session.ends_at or session.starts_at) <= timezone.now()
+        and session.attendance.exists()
+    )
 
-    Empty until the session has ended, and for a cancelled session or one
-    without attendance rows.
-    """
-    if session.cancelled or (session.ends_at or session.starts_at) > timezone.now():
+
+def ran_tables(session):
+    """Name the hosts of confirmed tables, including guest GMs."""
+    if not _attendance_complete(session):
         return []
-    if not session.attendance.exists():
+    tables = session.tables.filter(gm__isnull=False).select_related("gm")
+    return [f"{person_name(table.gm)} ({table.label})" for table in tables]
+
+
+def no_shows(session):
+    """Members who said Yes but neither played nor ran a table."""
+    if not _attendance_complete(session):
         return []
+    hosted = SessionTable.objects.filter(session=session, gm_id=OuterRef("member__user_id"))
     played = SessionAttendance.objects.filter(
         session=session, played=True, character__owner=OuterRef("member")
     )
     rsvps = (
         PlayerRSVP.objects.filter(session=session, answer=PlayerRSVP.Answer.YES)
-        .annotate(seated=Exists(played))
-        .filter(seated=False)
+        .filter(~Exists(played), ~Exists(hosted))
         .select_related("member__user")
     )
     members = [r.member for r in rsvps]
@@ -67,6 +79,7 @@ def manager_card_context(request, session):
         ),
         "membership": membership,
         "played_names": played_names,
+        "ran_tables": ran_tables(session),
         "no_shows": no_shows(session),
     }
 
@@ -92,6 +105,7 @@ def _who_is_coming_context(request, session):
             .select_related("character")
             .order_by("character__name")
         ],
+        "ran_tables": ran_tables(session),
         "no_shows": no_shows(session),
     }
 
