@@ -911,6 +911,9 @@ PROPOSE_TOOL_LIMITS = [
             "propose_tag_delete",
             "propose_goal",
             "propose_goal_update",
+            "propose_parcel",
+            "propose_parcel_update",
+            "propose_parcel_placement",
         )
         for field, limit_key in (("note", "max_note"), ("idempotency_key", "max_idempotency_key"))
     ],
@@ -1543,6 +1546,9 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_spell_update",
         "propose_goal",
         "propose_goal_update",
+        "propose_parcel",
+        "propose_parcel_update",
+        "propose_parcel_placement",
         "propose_session_update",
     }:
         pytest.skip("tool base payload is covered in its own test module")

@@ -425,6 +425,18 @@ GOAL_RULE = (
     "by themselves when the goal finishes."
 )
 
+PARCEL_RULE = (
+    "Loot parcels (list_parcels, propose_parcel, propose_parcel_update, "
+    "propose_parcel_placement). Only a GM or club admin connection can use them; a "
+    "player connection is refused. A parcel is coins (in copper) and items. Its kind is "
+    "each (every character gets it) or shared (the table divides it). One-time means a "
+    "table can give it out once. A parcel can sit at a map location. Each tool files a "
+    "pending change; a GM or club admin approves it on the site and nothing changes "
+    "before that. propose_parcel_placement sets only the location. It shares a pending "
+    "slot with propose_parcel_update for the same parcel. lines replaces the whole item "
+    "list. A parcel that was given out cannot change."
+)
+
 ADVENTURE_RULE = (
     "propose_downtime_action and propose_downtime_action_update accept an optional "
     "adventure: {prompts: [{key, text, choices: [{label, hint, gate, goes_to}]}]}. "
@@ -772,6 +784,7 @@ def describe_all(ctx) -> dict[str, Any]:
 
     adventure_rule = ADVENTURE_RULE
     goal_rule = GOAL_RULE
+    parcel_rule = PARCEL_RULE
 
     # 16. Starting equipment tables
     starting_tables_rule = STARTING_TABLES_RULE
@@ -890,6 +903,7 @@ def describe_all(ctx) -> dict[str, Any]:
         "bundle_rule": bundle_rule,
         "adventure_rule": adventure_rule,
         "goal_rule": goal_rule,
+        "parcel_rule": parcel_rule,
         "starting_tables_rule": starting_tables_rule,
         "starting_equipment_tables": starting_equipment_tables,
         "enchantments": enchantments,
@@ -1044,6 +1058,12 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
         "goals",
         ("list_goals", "get_goal", "propose_goal", "propose_goal_update"),
         ("goal_rule",),
+    ),
+    "parcels": (
+        "Loot parcels: list them and propose new ones, changes and placements.",
+        None,
+        ("list_parcels", "propose_parcel", "propose_parcel_update", "propose_parcel_placement"),
+        ("parcel_rule",),
     ),
     "sessions": (
         "Play sessions: dates, notes, recap, who played, and propose a table's update.",
@@ -1228,6 +1248,7 @@ def describe_mcp(ctx, topic: str | None = None, tool: str | None = None) -> dict
       propose_downtime_action_update (keys, gates, targets, limits, secret entries,
       bundle item_ref)
     - goal_rule: club goals: status values, percent, needs, opened and planned rewards
+    - parcel_rule: loot parcels: GM and club admin only, kinds, one-time, placement, approval
     - app_version: the running app version, or null
     - changelog_rule: how to read what is new with list_changelog
     - character_options_rule: species, classes and backgrounds: the 60-character unique

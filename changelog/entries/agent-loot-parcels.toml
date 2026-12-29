@@ -1,0 +1,4 @@
+summary = "Your agent can now list loot parcels and propose new parcels, changes and placements at a map location. A table update can also split a shared parcel between characters. A GM approves each proposal on the site."
+audience = "gm"
+stories = ["U2376"]
+agent_tools = ["list_parcels", "propose_parcel", "propose_parcel_update", "propose_parcel_placement", "propose_session_update"]
