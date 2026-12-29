@@ -1,0 +1,5 @@
+summary = "The Berserker, Devotion Paladin, Draconic Sorcerer and Fiend Warlock capstone features now offer their SRD restore cost on the sheet. Elemental Affinity now gives Resistance to the type you pick."
+audience = "everyone"
+stories = ["U2378", "U237801"]
+agent_tools = ["list_option_features"]
+agent_fields = ["list_option_features.restore_with"]
