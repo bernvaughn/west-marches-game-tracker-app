@@ -1,0 +1,3 @@
+summary = 'Guest GMs can see "Sent back" and the GM’s note under Session day. Open the dashboard notice to fix the update or see what the GM approved.'
+audience = "everyone"
+stories = ["U2361"]
