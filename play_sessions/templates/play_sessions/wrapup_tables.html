@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load coins %}
+{% block title %}Wrap-up: all tables - {{ session.title }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Wrap-up: all tables" back_url=back_url back_label="Back to the session" %}
+<p class="text-break">{{ session.title }}</p>
+<div class="d-flex flex-column gap-3 text-break">
+  {% for row in rows %}
+  <section class="wm-card">
+    <div class="wm-card-body">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h2 class="h5 mb-0">{{ row.table.label }}</h2>
+        {% if row.state == "done" %}
+          {% include "components/badge.html" with status="success" text=row.label %}
+        {% elif row.state == "waiting" %}
+          {% include "components/badge.html" with status="warning" text=row.label %}
+        {% else %}
+          {% include "components/badge.html" with status="neutral" text=row.label %}
+        {% endif %}
+      </div>
+      <p class="text-body-secondary">GM: {{ row.gm }}{% if row.table.gm_is_guest %} (guest GM){% endif %}</p>
+      <ul class="list-unstyled">
+        {% for r in row.characters %}
+        <li>
+          <strong>{{ r.character.name }}</strong>
+          {% if row.state == "done" %}
+            {% if r.coins %}{{ r.coins|coins }}{% endif %}
+            {% for item, qty in r.items %}{{ qty }} &times; {{ item.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            {% if r.xp %} {{ r.xp }} XP{% endif %}
+            {% if r.points %} {{ r.points }} downtime point{{ r.points|pluralize }}{% endif %}
+            {% if not r.coins and not r.items and not r.xp and not r.points %}No rewards{% endif %}
+          {% endif %}
+        </li>
+        {% empty %}
+        <li>No one seated yet</li>
+        {% endfor %}
+      </ul>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" href="{{ row.url }}">Open table</a>
+        {% if row.review_url %}<a class="btn btn-primary" href="{{ row.review_url }}">Review update</a>{% endif %}
+      </div>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

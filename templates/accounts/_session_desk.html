@@ -60,6 +60,13 @@
           {% else %}
             {% include "components/badge.html" with status="neutral" text=row.optional|yesno:"Optional,Not done" %}
             <a href="{{ row.url }}" class="wm-wrapup__link ms-2">{{ row.link_todo }}</a>
+            {% if row.no_loot_url %}
+            <form method="post" action="{{ row.no_loot_url }}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <button class="btn btn-sm btn-outline-secondary mt-1" type="submit">No loot this session</button>
+            </form>
+            {% endif %}
           {% endif %}
         </div>
       </li>

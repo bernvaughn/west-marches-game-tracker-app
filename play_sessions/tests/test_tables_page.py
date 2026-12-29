@@ -285,11 +285,11 @@ def test_untabled_wrapup_counts_for_default_table(club, session, game_master, ch
     assert wrapup_status(club, session)["wrapped"] is True
 
 
-def test_header_button_opens_own_table(club, session, game_master, other_gm):
+def test_header_button_opens_overview(club, session, game_master, other_gm):
     mine = _named_table(session, game_master)
     now = timezone.now()
     button = wrapup_button(club, session, now, user=game_master)
-    assert button["url"].endswith(f"?table={mine.pk}")
+    assert button["url"] == reverse("play_sessions:wrapup_tables", args=[club.slug, session.pk])
     assert button["wrapped"] is False
     SessionWrapup.objects.create(session=session, created_by=game_master, table=mine)
     assert wrapup_button(club, session, now, user=game_master)["wrapped"] is True
@@ -297,10 +297,10 @@ def test_header_button_opens_own_table(club, session, game_master, other_gm):
     assert "?table=" not in plain["url"]
 
 
-def test_session_page_header_button_uses_own_table(club, session, game_master, login):
-    table = _named_table(session, game_master)
+def test_session_page_header_button_uses_overview(club, session, game_master, login):
+    _named_table(session, game_master)
     html = _detail(login(game_master), club, session).content.decode()
-    assert f"wrap-up/?table={table.pk}" in html
+    assert "wrap-up/tables/" in html
 
 
 def _guest_table_update(club, session, game_master, guest_user):
