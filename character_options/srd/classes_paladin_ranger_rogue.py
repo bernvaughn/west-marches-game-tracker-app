@@ -269,10 +269,11 @@ PALADIN = SrdClass(
                     20,
                     "As a Bonus Action, fill your aura with sunlight for 10 minutes. Enemies "
                     "starting there take Radiant damage. You have Advantage on saves forced by "
-                    "Fiends and Undead.",
+                    "Fiends and Undead. Once per Long Rest, or spend a level 5 spell slot.",
                     uses_kind="fixed",
                     uses_count=1,
                     recharge="long",
+                    restore_with={"kind": "spell_slot", "min_level": 5},
                 ),
             ),
         ),

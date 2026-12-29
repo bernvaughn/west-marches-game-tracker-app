@@ -41,6 +41,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Jack of All Trades on the SRD Bard in both editions | 2026-12-27 (U1765) | `seed_srd_features --all --apply` | `srd_jack_of_all_trades` |
 | Resistance, speed and skill effects on SRD rows whose text states them: Tiefling and Dwarf resistance, Barbarian Fast Movement, Monk Unarmored Movement, Ranger Roving and the Skilled feat | 2026-12-26 (U1664) | `seed_srd_features --all --apply` | `srd_permanent_rules` |
 | Both editions give Dragonborn damage resistance from Draconic Ancestry. The command keeps and reports options the club edited. | 2026-12-27 (U1664) | `seed_srd_features --all --apply` | `srd_draconic_resistance` |
+| Four 2024 SRD subclass features (Intimidating Presence, Holy Nimbus, Dragon Wings, Hurl Through Hell) get their restore cost. Elemental Affinity gives resistance. The command keeps edited rows. | 2026-12-29 (B1) | `seed_srd_features --all --apply` | `srd_restore_costs` |
 | Mark options whose names match the SRD choices on an SRD feature in either edition. | 2026-12-29 (U2377) | `seed_srd_features --all --apply` | `srd_option_marks` |
 | SRD feature uses, recharge and level tables | 2026-12-16 (U453) | `seed_srd_features --all --apply` | `srd_feature_numbers` |
 | SRD feat, feature and option effects; the 2014 Ability Score Improvement feat | 2026-12-18 (U633) | `seed_srd_features --all --apply` | `srd_effects` |

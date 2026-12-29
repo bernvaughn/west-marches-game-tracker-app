@@ -373,6 +373,53 @@ def _fill_recharge(existing, srd, edition, report, label):
         report.lines.append(f"  {label}: set recharge for {srd.name}")
 
 
+# Descriptions an earlier release seeded for a row that later gained a restore cost.
+PREVIOUS_SRD_DESCRIPTION = {
+    ("holy nimbus", "2024"): (
+        "As a Bonus Action, fill your aura with sunlight for 10 minutes. Enemies "
+        "starting there take Radiant damage. You have Advantage on saves forced by "
+        "Fiends and Undead."
+    ),
+}
+
+
+def _fill_restore(existing, srd, edition, report, label):
+    """Fill a missing restore cost on unedited SRD rows that have uses."""
+    if not srd.restore_with:
+        return
+    old_description = PREVIOUS_SRD_DESCRIPTION.get((srd.name.lower(), edition))
+    for row in existing:
+        if (
+            row.name.lower() != srd.name.lower()
+            or not row.is_srd
+            or row.edition != edition
+            or row.srd_edited
+            or not row.uses_kind
+            or row.restore_with
+        ):
+            continue
+        fields = {
+            "name": row.name,
+            "level": row.level,
+            "resource": row.resource,
+            **_numbers(row),
+            "restore_with": dict(srd.restore_with),
+        }
+        problems = rules.feature_field_errors(fields)
+        if problems:
+            reasons = "; ".join(problems.values())
+            report.conflicts.append(f"{label} / {srd.name}: {reasons}")
+            continue
+        updates = {"restore_with": dict(srd.restore_with)}
+        if old_description is not None and row.description == old_description:
+            updates["description"] = srd.description
+        for name, value in updates.items():
+            setattr(row, name, value)
+        row.save(update_fields=list(updates))
+        report.filled += 1
+        report.lines.append(f"  {label}: set restore cost for {srd.name}")
+
+
 # Effect lists an earlier release seeded and a later one extended. A row that still holds
 # exactly the old list counts as blank, so the new list fills it. A list a club changed stays.
 PREVIOUS_SRD_EFFECTS = {
@@ -575,6 +622,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             "class_role": srd.class_role,
             "effects": normalize(list(srd.effects)),
             "resource": srd.resource,
+            "restore_with": dict(srd.restore_with or {}),
             **_numbers(srd),
         }
         if key in names:
@@ -590,6 +638,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             _fill_table_choice_count(existing, srd, edition, report, label)
             _fill_pool(existing, srd, edition, report, label)
             _fill_recharge(existing, srd, edition, report, label)
+            _fill_restore(existing, srd, edition, report, label)
             _fill_feature_effects(existing, srd, edition, report, label)
             _fill_feature_help(existing, srd, edition, report, label)
             continue

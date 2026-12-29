@@ -45,6 +45,7 @@ class SrdFeature:
     plain_line: str = ""
     recommended_pick: str = ""
     grants_tools: tuple = ()
+    restore_with: dict | None = None
 
 
 @dataclass(frozen=True)
