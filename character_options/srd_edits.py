@@ -37,7 +37,7 @@ SEEDED_FIELDS = {
         "scaling_table",
         "scaling_text",
     ),
-    "OptionFeature": ("name", "level", "description", "effects", "resource", *NUMBER_FIELDS),
+    "OptionFeature": ("name", "level", "description", "effects", "resource", "restore_with", *NUMBER_FIELDS),
     "Item": (
         "name",
         "value_cp",

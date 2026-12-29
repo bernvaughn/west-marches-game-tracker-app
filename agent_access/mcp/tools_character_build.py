@@ -514,7 +514,7 @@ def list_option_features(
     description, sort_order, is_active, is_srd, srd_edited, edition, grants_skills, grants_saves,
     grants_tools,
     choice_kind, choice_count, choice_count_kind, choice_from, class_role, uses_kind, uses_count,
-    uses_ability, recharge, recharge_dice, resource, level_table, formulas, effects, subclasses,
+    uses_ability, recharge, recharge_dice, restore_with, resource, level_table, formulas, effects, subclasses,
     options and spells.
     Each spell grant has spell_id, name, spell_level, level, always_prepared and option
     (an option name, or null for a grant to everyone).
@@ -621,6 +621,7 @@ def list_option_features(
                 "uses_ability": f.uses_ability,
                 "recharge": f.recharge,
                 "recharge_dice": f.recharge_dice,
+                "restore_with": dict(f.restore_with or {}),
                 "resource": f.resource,
                 "level_table": dict(f.level_table or {}),
                 "formulas": list(f.formulas or []),

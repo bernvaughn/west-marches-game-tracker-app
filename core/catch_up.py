@@ -441,6 +441,13 @@ ENTRIES = (
         "Damage resistance on the SRD Draconic Ancestry options in both editions",
         "seed_srd_features --club {slug} --apply",
     ),
+    Entry(
+        "srd_restore_costs",
+        "seed_srd_features",
+        _d("2026-12-29"),
+        "Restore costs on four 2024 SRD subclass features, and Elemental Affinity resistance",
+        "seed_srd_features --club {slug} --apply",
+    ),
 )
 
 KEYS = tuple(e.key for e in ENTRIES)

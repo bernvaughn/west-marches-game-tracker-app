@@ -19,6 +19,10 @@ from character_options.srd import (
 ASI_FROM = ("origin", "general")
 
 
+def RES(damage_type):
+    return ({"target": "resistance", "key": damage_type, "amount": "resistance"},)
+
+
 def _armor(*keys):
     return tuple({"target": "armor_training", "key": key, "amount": "proficient"} for key in keys)
 
@@ -409,11 +413,11 @@ SORCERER = SrdClass(
                     choice_kind="option",
                     choice_count=1,
                     options=(
-                        SrdOption("Acid"),
-                        SrdOption("Cold"),
-                        SrdOption("Fire"),
-                        SrdOption("Lightning"),
-                        SrdOption("Poison"),
+                        SrdOption("Acid", effects=RES("acid")),
+                        SrdOption("Cold", effects=RES("cold")),
+                        SrdOption("Fire", effects=RES("fire")),
+                        SrdOption("Lightning", effects=RES("lightning")),
+                        SrdOption("Poison", effects=RES("poison")),
                     ),
                 ),
                 SrdFeature(
@@ -424,6 +428,7 @@ SORCERER = SrdClass(
                     uses_kind="fixed",
                     uses_count=1,
                     recharge="long",
+                    restore_with={"kind": "resource", "resource": "sorcery_points", "amount": 3},
                 ),
                 SrdFeature(
                     "Dragon Companion",
@@ -615,6 +620,7 @@ WARLOCK = SrdClass(
                     uses_kind="fixed",
                     uses_count=1,
                     recharge="long",
+                    restore_with={"kind": "pact_slot"},
                 ),
             ),
         ),

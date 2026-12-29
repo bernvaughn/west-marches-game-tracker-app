@@ -293,6 +293,7 @@ BARBARIAN = SrdClass(
                     uses_kind="fixed",
                     uses_count=1,
                     recharge="long",
+                    restore_with={"kind": "resource", "resource": "rage", "amount": 1},
                 ),
             ),
         ),
