@@ -131,9 +131,9 @@ def test_gm_sees_the_update_in_the_wrapup_form(club, game_master, login, update,
 
 def test_every_row_shows_its_value_fields(club, game_master, login, update, chars):
     body = login(game_master).get(url(club, update)).content.decode()
-    gus = chars["gus"].pk
-    assert f'name="c{gus}-xp"' in body
-    assert f'name="items_{gus}-0-item"' in body
+    aria = chars["aria"].pk
+    assert f'name="c{aria}-xp"' in body
+    assert f'name="items_{aria}-0-item"' in body
     assert "<div hidden>" not in body
 
 
@@ -408,3 +408,93 @@ def test_blank_send_back_error_shows_in_the_save_bar(club, game_master, login, u
     response = login(game_master).post(url(club, update), {"action": "send_back", "note": " "})
     bar = BeautifulSoup(response.content, "html.parser").select_one(".wm-save-bar")
     assert "Write a note that says what to fix." in bar.get_text()
+
+
+def _soup(response):
+    from bs4 import BeautifulSoup
+
+    return BeautifulSoup(response.content, "html.parser")
+
+
+@pytest.mark.story("U2357")
+def test_summary_lists_the_proposal_and_the_form_is_closed(club, game_master, login, update, item):
+    soup = _soup(login(game_master).get(url(club, update)))
+    summary = soup.select_one("[data-review-summary]").get_text(" ", strip=True)
+    assert "Aria" in summary
+    assert "+300 XP" in summary
+    assert item.name in summary
+    assert "They won." in summary
+    fold = soup.select_one("details[data-review-change]")
+    assert fold is not None
+    assert not fold.has_attr("open")
+
+
+@pytest.mark.story("U2357")
+def test_guest_gm_own_character_gets_a_no_reward_line(club, game_master, login, update, chars):
+    soup = _soup(login(game_master).get(url(club, update)))
+    own = soup.select_one(f'[data-wrapup-row="{chars["gus"].pk}"]')
+    assert "gets no reward" in own.get_text()
+    assert not own.select("input[name$=-xp]")
+
+
+@pytest.mark.story("U2357")
+def test_a_character_who_did_not_play_shows_one_line(club, game_master, login, update, chars):
+    from django.contrib.auth import get_user_model
+
+    other = get_user_model().objects.create_user("o@example.com", "pw", display_name="Other")
+    member = Membership.objects.create(user=other, club=club)
+    PlayerRSVP.objects.create(session=update.table.session, member=member, answer="yes")
+    Character.objects.create(club=club, owner=member, name="Bystander")
+    soup = _soup(login(game_master).get(url(club, update)))
+    row = soup.select_one("[data-review-not-played]")
+    assert "Did not play" in row.get_text()
+    assert row.select_one("input[type=checkbox][name$=-played]")
+
+
+@pytest.mark.story("U2357")
+def test_approve_without_edits_applies_the_payload(club, game_master, login, update, chars, table):
+    aria = chars["aria"].pk
+    data = {
+        f"c{aria}-played": "on",
+        f"c{aria}-xp": "300",
+        f"items_{aria}-TOTAL_FORMS": "0",
+        f"items_{aria}-INITIAL_FORMS": "0",
+        f"items_{chars['gus'].pk}-TOTAL_FORMS": "0",
+        f"items_{chars['gus'].pk}-INITIAL_FORMS": "0",
+        "recap": "They won.",
+        "action": "approve",
+    }
+    assert login(game_master).post(url(club, update), data).status_code == 302
+    update.refresh_from_db()
+    assert update.status == Status.APPLIED
+    chars["aria"].refresh_from_db()
+    assert chars["aria"].xp == 300
+
+
+@pytest.mark.story("U2357")
+def test_send_back_with_a_note_and_reject(club, game_master, login, update, table):
+    response = login(game_master).post(
+        url(club, update), {"action": "send_back", "note": "Fix the XP."}
+    )
+    assert response.status_code == 302
+    update.refresh_from_db()
+    assert update.status == Status.RETURNED
+    assert update.note == "Fix the XP."
+
+
+@pytest.mark.story("U2357")
+def test_reject_still_works_from_the_new_page(club, game_master, login, update):
+    login(game_master).post(url(club, update), {"action": "reject", "note": ""})
+    update.refresh_from_db()
+    assert update.status == Status.REJECTED
+
+
+@pytest.mark.story("U2357")
+def test_a_bad_approve_reopens_the_fold(club, game_master, login, update, chars, item):
+    data = post_data(chars, item, xp="-5")
+    response = login(game_master).post(url(club, update), data)
+    assert response.status_code == 200
+    fold = _soup(response).select_one("details[data-review-change]")
+    assert fold.has_attr("open")
+    update.refresh_from_db()
+    assert update.status == Status.PENDING

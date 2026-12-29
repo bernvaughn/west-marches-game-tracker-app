@@ -70,9 +70,9 @@ def build_session_day(user, club, now, sessions=None):
     from play_sessions.tables import (
         DONE,
         WAITING,
-        pending_update,
         gm_line,
         my_table,
+        pending_update,
         shown_tables,
         table_characters,
         table_link,
