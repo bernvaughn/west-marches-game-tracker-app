@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from downtime.models import DowntimeAction
 from goals.models import ClubGoal
+from ledger.models import LootParcel
 from map import services
 from map.models import HexMap, Location
 from map.starter import LOCATIONS
@@ -69,11 +70,22 @@ def rumour_place_gone(club, rumour):
     return not places.exists()
 
 
+PARCEL_NOTE = (
+    "A loot parcel is placed here. Deleting the location keeps the parcel and clears its place."
+)
+
+
 def _note(club, kind, obj):
+    if kind == "location":
+        if LootParcel.objects.filter(location=obj).exists():
+            return PARCEL_NOTE
     if kind == "map":
         count = map_location_count(obj)
         if count:
-            return f"Deleting this map also deletes its {location_phrase(count)}."
+            note = f"Deleting this map also deletes its {location_phrase(count)}."
+            if LootParcel.objects.filter(location__tile__map=obj).exists():
+                note += f" {PARCEL_NOTE}"
+            return note
     if kind == "rumour" and rumour_place_gone(club, obj):
         return f"It mentions {RUMOUR_PLACE}, which is gone. Edit it to match your map."
     return ""

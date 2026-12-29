@@ -4,6 +4,8 @@ from django.urls import reverse
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
 
+from ledger.models import LootParcel
+
 from .. import services
 from ..forms import EncounterForm, LocationForm, MapEditForm, MapForm
 from ..models import Encounter, HexMap, Location
@@ -66,17 +68,22 @@ def location_create(request, club_slug, map_id, q, r):
 @admin_or_gm_required
 def location_edit(request, club_slug, pk):
     location = club_get_object_or_404(request, Location, pk=pk)
-    form = LocationForm(request.POST or None, instance=location)
+    form = LocationForm(request.POST or None, instance=location, club=request.club)
     if request.method == "POST" and form.is_valid():
         form.instance.is_starter = False
         form.save()
+        form.save_treasure()
         return redirect(_tile_url(club_slug, location.tile))
+    found_parcels = LootParcel.objects.filter(
+        club=request.club, location=location, given_out_wrapup__isnull=False
+    ).select_related("given_out_wrapup__session", "given_out_wrapup__table")
     return _form_page(
         request,
         "map/edit/location_form.html",
         form,
         "Edit location",
         back=_tile_url(club_slug, location.tile),
+        found_parcels=found_parcels,
     )
 
 
