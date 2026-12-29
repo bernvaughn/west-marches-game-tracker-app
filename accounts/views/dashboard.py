@@ -18,6 +18,7 @@ from accounts.features import feature_enabled
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimePointEntry
+from ledger.lines import merged_items
 from ledger.models import LedgerEntry, LedgerLine
 from play_sessions.upcoming import upcoming_sessions
 from player_characters.classes import prefetch_classes
@@ -136,11 +137,7 @@ def _recent_awards(character, limit=5):
     awards = []
     for entry in ledger_entries:
         coins = sum(line.coins for line in entry.lines.all())
-        items = [
-            (line.item.name, line.quantity)
-            for line in entry.lines.all()
-            if line.item_id and line.quantity
-        ]
+        items = [(item.name, qty) for item, qty in merged_items(entry.lines.all())]
         awards.append(
             {
                 "date": entry.date,
