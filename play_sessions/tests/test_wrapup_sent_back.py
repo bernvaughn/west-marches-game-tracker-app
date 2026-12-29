@@ -177,3 +177,91 @@ def test_approve_on_a_done_table_closes_the_update(
     update.refresh_from_db()
     assert update.status == Status.REJECTED
     assert update.note == CLOSED_ALREADY_DONE
+
+
+def dashboard(client, club):
+    return client.get(reverse("accounts:player_dashboard", args=[club.slug])).content.decode()
+
+
+@pytest.mark.story("U2361")
+def test_guest_follows_notice_and_resends(
+    club, login, guest, game_master, update, table, chars, item
+):
+    login(game_master).post(url(club, update), {"action": "send_back", "note": "Fix the XP."})
+    client = login(guest)
+    link = wrapup_url(table)
+    assert f'href="{link}">Fix the update</a>' in dashboard(client, club)
+    assert "Fix the XP." in client.get(link).content.decode()
+    notice = PlayerNotice.objects.get(table_update=update)
+
+    char = chars["aria"]
+    SessionAttendance.objects.create(
+        session=table.session, table=table, character=char, played=True
+    )
+    data = post_data(chars, item)
+    data.pop("action")
+    data.update(table=table.pk, once_token="resend")
+    assert client.post(link, data).status_code == 302
+    assert TableUpdate.objects.filter(table=table, status=Status.PENDING).exists()
+    notice.refresh_from_db()
+    assert notice.dismissed_at is not None
+    assert "Fix the update" not in dashboard(client, club)
+
+
+@pytest.mark.story("U2361")
+def test_approval_replaces_open_return_for_this_table(
+    club, login, guest, game_master, update, table, chars, item
+):
+    gm = login(game_master)
+    gm.post(url(club, update), {"action": "send_back", "note": "Fix the XP."})
+    other_session = PlaySession.objects.create(club=club, title="Other", starts_at=timezone.now())
+    other = SessionTable.objects.create(session=other_session, gm=guest, gm_is_guest=True)
+    unrelated = TableUpdate.objects.create(
+        table=other, source=TableUpdate.Source.GUEST, proposed_by=guest, payload={}
+    )
+    gm.post(url(club, unrelated), {"action": "send_back", "note": "Check loot."})
+    revised = TableUpdate.objects.create(
+        table=table, source=TableUpdate.Source.GUEST, proposed_by=guest, payload=update.payload
+    )
+    gm.post(url(club, revised), post_data(chars, item))
+    notices = PlayerNotice.objects.filter(membership__user=guest, dismissed_at__isnull=True)
+    assert set(notices.values_list("table_update_id", flat=True)) == {revised.pk, unrelated.pk}
+    client = login(guest)
+    link = wrapup_url(table)
+    body = dashboard(client, club)
+    assert f'href="{link}">See what was applied</a>' in body
+    assert "Fix the XP." not in body
+    assert client.get(link).context["summary"]["wrapup"].table == table
+
+
+@pytest.mark.story("U2361")
+def test_rejected_notice_has_no_wrapup_action(club, login, guest, game_master, update):
+    login(game_master).post(url(club, update), {"action": "reject"})
+    body = dashboard(login(guest), club)
+    assert "was rejected." in body
+    assert "Fix the update" not in body
+    assert "See what was applied" not in body
+
+
+@pytest.mark.story("U2361")
+@pytest.mark.browser
+def test_guest_opens_sent_back_table_at_375(live_server, club, guest, game_master, update, table):
+    from playwright.sync_api import expect, sync_playwright
+
+    from play_sessions.table_updates import send_back_update
+    from tests.browser import new_page, session_cookie
+
+    send_back_update(update, game_master, "Fix the XP.")
+    cookie = session_cookie(guest)
+    with sync_playwright() as pw:
+        browser, page = new_page(
+            pw, live_server, cookie, width=375, height=800, color_scheme="light"
+        )
+        try:
+            page.goto(live_server.url + reverse("accounts:player_dashboard", args=[club.slug]))
+            notices = page.locator("#dashboard-card-notices")
+            notices.get_by_role("link", name="Fix the update").click()
+            expect(page).to_have_url(live_server.url + wrapup_url(table))
+            expect(page.locator("body")).to_contain_text("Fix the XP.")
+        finally:
+            browser.close()

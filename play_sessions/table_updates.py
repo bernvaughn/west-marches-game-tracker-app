@@ -15,9 +15,10 @@ from ledger.services import Line
 from play_sessions.core import character_is_active
 from play_sessions.models import TableUpdate
 from play_sessions.table_access import can_finalize_table
+from play_sessions.tables import table_link, table_wrapup
 from play_sessions.wrapup import WrapupData, save_wrapup
 from player_characters.models import Character
-from player_items.notices import notify_decision
+from player_items.models import PlayerNotice
 
 AMOUNT_FIELDS = ("xp", "points", "coins_cp")
 NOT_IN_CLUB = "Character {id} is not a character of this club."
@@ -281,7 +282,33 @@ def _notify(update, by):
     )
     if update.note:
         text += f" Game master note: {update.note}"
-    notify_decision(membership, None, text)
+    PlayerNotice.objects.create(
+        club=club,
+        membership=membership,
+        kind=PlayerNotice.Kind.GENERIC,
+        text=text,
+        table_update=update,
+    )
+
+
+def dismiss_sent_back_notices(table):
+    PlayerNotice.objects.filter(
+        table_update__table=table,
+        table_update__status=TableUpdate.Status.RETURNED,
+        dismissed_at__isnull=True,
+    ).update(dismissed_at=timezone.now())
+
+
+def notice_link(notice):
+    update = notice.table_update
+    if update is None:
+        return None
+    table = update.table
+    if update.status == TableUpdate.Status.RETURNED and table_wrapup(table) is None:
+        return "Fix the update", table_link("wrapup", table)
+    if update.status == TableUpdate.Status.APPLIED:
+        return "See what was applied", table_link("wrapup", table)
+    return None
 
 
 def approve_update(update, by, data):
@@ -290,6 +317,7 @@ def approve_update(update, by, data):
         locked = _lock_pending(update, by)
         table = locked.table
         wrapup = save_wrapup(table.session, by, data, table=table)
+        dismiss_sent_back_notices(table)
         _decide(locked, by, TableUpdate.Status.APPLIED, wrapup=wrapup)
     return wrapup
 
