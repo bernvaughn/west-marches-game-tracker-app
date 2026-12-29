@@ -61,12 +61,12 @@
           </div>
           {% endwith %}
         {% empty %}
-          <p class="mx-2">No characters to seat here.</p>
+          {% include "components/empty_state.html" with text="No characters to seat here." icon="people" %}
         {% endfor %}
         <p class="mx-2" role="status" hidden>No one matches.</p>
       </section>
     {% empty %}
-      <p>No open tables.</p>
+      {% include "components/empty_state.html" with text="No open tables." icon="people" %}
     {% endfor %}
     {% for cr in locked %}
       <p>{{ cr.character.name }} · {{ cr.seat.label }} · Wrap-up {% if cr.seat.wrapups.exists %}done{% else %}sent{% endif %}</p>
