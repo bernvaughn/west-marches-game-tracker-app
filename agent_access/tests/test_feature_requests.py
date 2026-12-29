@@ -342,7 +342,12 @@ def test_request_shows_in_admin_queue(mcp_raw, gm_connection, club_admin, club, 
     assert provider_url == url
 
     client = login(game_master)
-    assert client.get(url).status_code == 403
+    # GMs can open their queue, but only admins can review feature requests.
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.context["changes"] == []
+    assert pending_changes(response.wsgi_request)[1] == 0
+
     detail_url = reverse("agent_access:change_detail", args=[club.slug, change_id])
     assert client.get(detail_url).status_code == 200  # the GM proposed it: read only
     assert b"change_approve" not in client.get(detail_url).content
