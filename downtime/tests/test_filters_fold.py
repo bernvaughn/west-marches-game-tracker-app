@@ -3,7 +3,7 @@ from django.urls import reverse
 
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimeEntryItem
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U2356")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2360")]
 
 
 def make_plain(club, item, count):

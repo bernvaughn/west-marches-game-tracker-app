@@ -80,7 +80,7 @@ def test_tab_reaches_chips_and_space_toggles(transactional_db, live_server, widt
 
 
 @pytest.mark.browser
-@pytest.mark.story("U2356")
+@pytest.mark.story("U2360")
 @pytest.mark.parametrize("width", [375, 1280])
 def test_filter_fold_opens_with_enter_and_does_not_scroll_sideways(
     transactional_db, live_server, width
