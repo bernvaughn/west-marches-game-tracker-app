@@ -124,18 +124,6 @@ def _payload_from_data(data):
     return {"played": played, "characters": lines, "recap": data.recap or ""}
 
 
-def _sent_back(table, user):
-    """Return the table's newest update when a GM sent it back to this user, else None."""
-    newest = TableUpdate.objects.filter(table=table).select_related("decided_by").first()
-    if (
-        newest is not None
-        and newest.status == TableUpdate.Status.RETURNED
-        and newest.proposed_by_id == user.pk
-    ):
-        return newest
-    return None
-
-
 @login_required
 @require_http_methods(["GET", "POST"])
 def wrapup(request, club_slug, pk):
@@ -188,7 +176,7 @@ def wrapup(request, club_slug, pk):
             context["review_url"] = reverse(
                 "play_sessions:table_update", args=[club_slug, pk, waiting.pk]
             )
-    sent_back = _sent_back(table, user) if mode in ("gm", "guest") else None
+    sent_back = tables.sent_back_update(table, user) if mode in ("gm", "guest") else None
     context["sent_back"] = sent_back
     if active and request.method == "GET":
         context["summary"] = wrapup_summary(active)
