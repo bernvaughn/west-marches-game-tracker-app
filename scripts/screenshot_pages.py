@@ -282,10 +282,19 @@ def _goal(club):
 
 
 def _parcel(club):
-    """A loot parcel for the GM list and form pages."""
+    """A loot parcel and a pending proposal for the GM review page."""
+    from agent_access.models import ProposedChange
+    from agent_access.services.changes import propose
     from items.models import Item
     from ledger.models import LootParcel, LootParcelLine
 
+    connection = ProposedChange.objects.get(club=club, idempotency_key="demo-bundle").connection
+    propose(
+        connection,
+        "parcel_create",
+        {"name": "Silver mine chest", "coins": 125},
+        idempotency_key="demo-gm-parcel-review",
+    )
     parcel, _ = LootParcel.objects.get_or_create(
         club=club, name="Goblin cave haul", defaults={"coins": 75}
     )
@@ -524,6 +533,7 @@ def demo_objects() -> SimpleNamespace:
         line=batch.lines.first(),
         proposed_item=ProposedItem.objects.first(),
         proposed_change=ProposedChange.objects.first(),
+        parcel_change=ProposedChange.objects.get(idempotency_key="demo-gm-parcel-review"),
         retire_replace_change=ProposedChange.objects.get(
             idempotency_key="demo-item-retire-replace"
         ),
@@ -1485,6 +1495,11 @@ def _build_pages() -> list[Page]:
             "agent-proposed-item-detail",
             "club_admin",
             _c("agent_access:proposed_item_detail", "proposed_item.pk"),
+        ),
+        P(
+            "agent-parcel-review",
+            "gm_only",
+            _c("agent_access:change_detail", "parcel_change.pk"),
         ),
         P("agent-changes", "club_admin", _c("agent_access:changes")),
         P(

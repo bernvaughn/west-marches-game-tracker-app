@@ -37,6 +37,27 @@ def all_kinds() -> list[ChangeKind]:
     return list(_KINDS.values())
 
 
+def game_master_keys():
+    return {
+        kind.key
+        for kind in all_kinds()
+        if getattr(kind, "game_master_kind", False) and kind.key != "bundle"
+    }
+
+
+def can_decide(user, club, change):
+    """Admins decide every kind. GMs decide standalone GM proposals."""
+    from accounts.permissions import is_club_admin, is_game_master
+
+    if change.club_id != club.pk:
+        return False
+    return is_club_admin(user, club) or (
+        is_game_master(user, club)
+        and change.parent_id is None
+        and change.kind in game_master_keys()
+    )
+
+
 def feature_off_message(club, feature_key: str) -> str | None:
     """Return a plain sentence naming the off feature, or None if it is on.
 
@@ -172,6 +193,8 @@ __all__ = [
     "register",
     "get",
     "all_kinds",
+    "can_decide",
+    "game_master_keys",
     "feature_off_message",
     "refuse_if_off",
     "admin_only_message",
