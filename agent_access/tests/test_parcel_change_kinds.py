@@ -9,7 +9,7 @@ from ledger.parcels import DUPLICATE_ITEM, DUPLICATE_NAME, MAX_LINES, NOT_EMPTY
 from map.models import HexMap, Location
 from play_sessions.models import PlaySession, SessionWrapup
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U578")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2374")]
 
 
 @pytest.fixture
@@ -126,6 +126,19 @@ def test_form_rules(gm_connection, parcel, item):
     with pytest.raises(ChangeInvalid) as error:
         propose(conn, "parcel_update", {"parcel_id": parcel.pk, "coins": 0})
     assert str(error.value) == NOT_EMPTY
+
+
+def test_update_requires_a_field_and_rechecks_the_snapshot(gm_connection, club_admin, parcel):
+    conn, _ = gm_connection
+    with pytest.raises(ChangeInvalid, match="at least one field"):
+        propose(conn, "parcel_update", {"parcel_id": parcel.pk})
+    change, _ = propose(conn, "parcel_update", {"parcel_id": parcel.pk, "coins": 8})
+    parcel.coins = 10
+    parcel.save()
+    with pytest.raises(ChangeInvalid, match="changed"):
+        approve(change, club_admin)
+    parcel.refresh_from_db()
+    assert parcel.coins == 10
 
 
 @pytest.mark.parametrize(
