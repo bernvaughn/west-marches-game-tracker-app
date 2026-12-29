@@ -520,6 +520,27 @@ def _same_edition(queryset, edition):
     return queryset.filter(edition_q(edition))
 
 
+def _renamed_copies(rows, srd_names):
+    """Return the SRD rows whose name is no SRD name: a club renamed them."""
+    return [row for row in rows if row.is_srd and row.name.lower() not in srd_names]
+
+
+def _keep_renamed(candidates, srd_name, kind, report, label):
+    """Report renamed copies of a missing SRD row. Return True when there is any."""
+    if not candidates:
+        return False
+    report.skipped += 1
+    for row in candidates:
+        entry = f"{kind}: {label} / {row.name}" if label else f"{kind}: {row.name}"
+        if entry not in report.kept_edited:
+            report.kept_edited.append(entry)
+        where = f"{label}: " if label else ""
+        report.lines.append(
+            f"  {where}kept renamed SRD {kind.lower()} {row.name} (SRD name {srd_name})"
+        )
+    return True
+
+
 def _seed_features(club, source_field, source, srd_features, report, label, inherited, editions):
     """Add missing features and fill supported fields on existing SRD rows."""
     base = OptionFeature.objects.for_club(club).filter(**{source_field: source})
@@ -577,6 +598,12 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             _fill_recharge(existing, srd, edition, report, label)
             _fill_feature_effects(existing, srd, edition, report, label)
             _fill_feature_help(existing, srd, edition, report, label)
+            continue
+        srd_names = {
+            f.name.lower() for f in srd_features if resolve_edition(f, inherited) == edition
+        }
+        renamed = _renamed_copies([f for f in existing if f.level == srd.level], srd_names)
+        if _keep_renamed(renamed, srd.name, "Feature", report, label):
             continue
         problems = rules.feature_field_errors(fields)
         if not problems and srd.choice_kind == "subclass":
@@ -729,7 +756,33 @@ def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
     return report
 
 
+def _renamed_subclasses(club, character_class, srd, edition, names_by_edition):
+    """Return the SRD subclasses of a class that stand for a missing SRD subclass.
+
+    A row of the same edition counts when its name is no SRD name. A row of
+    another edition counts when it has the SRD name there, but no SRD subclass
+    of that edition has it: a club moved the row to the other edition.
+    """
+    rows = Subclass.objects.for_club(club).filter(character_class=character_class, is_srd=True)
+    found = []
+    for row in rows:
+        name = row.name.lower()
+        if row.edition in (edition, BOTH):
+            if name not in names_by_edition.get(edition, ()):
+                found.append(row)
+        elif name == srd.name.lower() and name not in names_by_edition.get(row.edition, ()):
+            found.append(row)
+    return found
+
+
 def _seed_subclasses(club, character_class, srd_subclasses, report, inherited, editions):
+    names_by_edition = {}
+    for srd_class, class_edition in _collect("CLASSES"):
+        if srd_class.name.lower() != character_class.name.lower():
+            continue
+        for srd in srd_class.subclasses:
+            edition = resolve_edition(srd, resolve_edition(srd_class, class_edition))
+            names_by_edition.setdefault(edition, set()).add(srd.name.lower())
     for i, srd in enumerate(srd_subclasses):
         edition = resolve_edition(srd, inherited)
         if not _allowed(edition, editions):
@@ -741,6 +794,22 @@ def _seed_subclasses(club, character_class, srd_subclasses, report, inherited, e
             edition,
         ).first()
         if subclass is None:
+            renamed = _renamed_subclasses(club, character_class, srd, edition, names_by_edition)
+            if _keep_renamed(
+                renamed, srd.name, "Subclass", report, f"Class: {character_class.name}"
+            ):
+                if len(renamed) == 1:
+                    _seed_features(
+                        club,
+                        "subclass",
+                        renamed[0],
+                        srd.features,
+                        report,
+                        f"Subclass: {character_class.name} / {renamed[0].name}",
+                        edition,
+                        editions,
+                    )
+                continue
             subclass = Subclass.objects.create(
                 club=club,
                 character_class=character_class,
@@ -775,7 +844,11 @@ def _seed_subclasses(club, character_class, srd_subclasses, report, inherited, e
 
 
 def _seed_feats(club, report, editions):
-    for i, (srd, module_ed) in enumerate(_collect("FEATS")):
+    feats = _collect("FEATS")
+    names_by_edition = {}
+    for srd, module_ed in feats:
+        names_by_edition.setdefault(resolve_edition(srd, module_ed), set()).add(srd.name.lower())
+    for i, (srd, module_ed) in enumerate(feats):
         edition = resolve_edition(srd, module_ed)
         if not _allowed(edition, editions):
             continue
@@ -791,6 +864,12 @@ def _seed_feats(club, report, editions):
                     report.lines.append(f"  Feat: kept edited feat {row.name}")
             _fill_effects(rows, srd.effects, "feat", report, "Feat", srd.name)
             _fill_help(rows, srd, report, "Feat")
+            continue
+        same_category = _same_edition(
+            Feat.objects.for_club(club).filter(category=srd.category), edition
+        )
+        renamed = _renamed_copies(same_category, names_by_edition[edition])
+        if _keep_renamed(renamed, srd.name, "Feat", report, ""):
             continue
         Feat.objects.create(
             club=club,

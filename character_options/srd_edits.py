@@ -11,7 +11,7 @@ import json
 from character_options.srd_seed import NUMBER_FIELDS
 
 SEEDED_FIELDS = {
-    "Subclass": ("name", "description"),
+    "Subclass": ("name", "edition", "description"),
     "Species": ("name", "edition", "speed", "sizes", "speeds"),
     "CharacterClass": ("name", "edition", "hit_die"),
     "Background": ("name", "edition"),
