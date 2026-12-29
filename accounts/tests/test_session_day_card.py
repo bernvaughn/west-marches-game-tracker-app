@@ -186,3 +186,46 @@ def test_waiting_table_links_to_its_review_for_a_gm(club, game_master, club_admi
     assert day["others"][0]["state_label"] == "Ready to review"
     assert build_session_day(club_admin, club, timezone.now())["mine"]["review_url"] is None
     assert build_session_day(player, club, timezone.now())["others"][0]["review_url"] is None
+
+
+def _guest_table_with_returned_update(club, player, game_master, note="Add the loot"):
+    from play_sessions.models import TableUpdate
+    from play_sessions.table_updates import send_back_update
+
+    table = SessionTable.objects.create(session=_session(club, -1), gm=player, gm_is_guest=True)
+    update = TableUpdate.objects.create(
+        table=table, source=TableUpdate.Source.GUEST, proposed_by=player, payload={}
+    )
+    send_back_update(update, game_master, note)
+    return table
+
+
+def test_sent_back_update_shows_badge_and_note(club, player, character, game_master, login):
+    _guest_table_with_returned_update(club, player, game_master)
+    url = reverse("accounts:player_dashboard", args=[club.slug])
+    body = login(player).get(url).content.decode()
+    assert "Sent back" in body
+    assert "Game master note: Add the loot" in body
+    assert "Not done" not in body.split("Wrap up")[1].split("</li>")[0]
+
+
+def test_sent_again_clears_sent_back(club, player, character, game_master, login):
+    from play_sessions.models import TableUpdate
+
+    table = _guest_table_with_returned_update(club, player, game_master)
+    TableUpdate.objects.create(
+        table=table, source=TableUpdate.Source.GUEST, proposed_by=player, payload={}
+    )
+    url = reverse("accounts:player_dashboard", args=[club.slug])
+    body = login(player).get(url).content.decode()
+    card = body.split('aria-label="Session day"')[1].split("</section>")[0]
+    assert "Wrap up" in card
+    assert "Sent back" not in card
+    assert "Game master note" not in card
+
+
+def test_approved_update_drops_sent_back(club, player, character, game_master, login):
+    table = _guest_table_with_returned_update(club, player, game_master)
+    _wrap(table, game_master)
+    url = reverse("accounts:player_dashboard", args=[club.slug])
+    assert "Sent back" not in login(player).get(url).content.decode()

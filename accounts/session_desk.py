@@ -73,6 +73,7 @@ def build_session_day(user, club, now, sessions=None):
         gm_line,
         my_table,
         pending_update,
+        sent_back_update,
         shown_tables,
         table_characters,
         table_link,
@@ -94,6 +95,7 @@ def build_session_day(user, club, now, sessions=None):
                     "play_sessions:table_update", args=[club.slug, session.pk, update.pk]
                 )
         if mine_table is not None and table.pk == mine_table.pk:
+            back = sent_back_update(table, user) if state != DONE else None
             steps = [
                 ("Take attendance", "attendance", table_characters(table).exists()),
                 ("Wrap up", "wrapup", state == DONE),
@@ -104,7 +106,13 @@ def build_session_day(user, club, now, sessions=None):
                 "state_label": state_label(user, table, state),
                 "review_url": review_url,
                 "steps": [
-                    {"label": label, "url": table_link(name, table), "done": done}
+                    {
+                        "label": label,
+                        "url": table_link(name, table),
+                        "done": done,
+                        "sent_back": bool(back and name == "wrapup"),
+                        "note": back.note if back and name == "wrapup" else "",
+                    }
                     for label, name, done in steps
                 ],
             }

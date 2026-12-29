@@ -13,8 +13,9 @@
     <li class="wm-session-desk__item">
       <a href="{{ step.url }}" class="wm-session-desk__link">
         <span>{{ step.label }}</span>
-        {% if step.done %}{% include "components/badge.html" with status="success" text="Done" %}{% else %}{% include "components/badge.html" with status="neutral" text="Not done" %}{% endif %}
+        {% if step.done %}{% include "components/badge.html" with status="success" text="Done" %}{% elif step.sent_back %}{% include "components/badge.html" with status="warning" text="Sent back" %}{% else %}{% include "components/badge.html" with status="neutral" text="Not done" %}{% endif %}
       </a>
+      {% if step.sent_back and step.note %}<small class="d-block text-muted">Game master note: {{ step.note }}</small>{% endif %}
     </li>
     {% endfor %}
   </ol>
