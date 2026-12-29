@@ -430,6 +430,16 @@ def test_summary_lists_the_proposal_and_the_form_is_closed(club, game_master, lo
 
 
 @pytest.mark.story("U2357")
+def test_summary_when_no_one_played(club, game_master, login, update):
+    update.payload = {"played": [], "characters": [], "recap": "Game canceled."}
+    update.save(update_fields=["payload"])
+    soup = _soup(login(game_master).get(url(club, update)))
+    summary = soup.select_one("[data-review-summary]")
+    assert "No one is marked as played." in summary.get_text()
+    assert "Game canceled." in summary.get_text()
+
+
+@pytest.mark.story("U2357")
 def test_guest_gm_own_character_gets_a_no_reward_line(club, game_master, login, update, chars):
     soup = _soup(login(game_master).get(url(club, update)))
     own = soup.select_one(f'[data-wrapup-row="{chars["gus"].pk}"]')

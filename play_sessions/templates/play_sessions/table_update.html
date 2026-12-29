@@ -26,7 +26,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="mb-2">No one is marked as played.</p>
+  {% include "components/empty_state.html" with compact=True text="No one is marked as played." %}
   {% endif %}
   {% if recap %}<p class="mb-2"><strong>Recap:</strong> {{ recap|linebreaksbr }}</p>{% endif %}
   <p class="mb-0 text-body-secondary">{{ give_text }}</p>
