@@ -16,11 +16,13 @@ from accounts.review_inbox import (
 )
 from ledger.coins import format_coins
 
+from .approvals import reviewable_changes
 from .change_kinds import (
     ChangeInvalid,
     ChangeNotApplicable,
     ChangeNotUndoable,
     ChangeStale,
+    can_decide,
     kind_feature_off,
 )
 from .change_kinds import get as get_kind
@@ -162,12 +164,14 @@ class ChangeSource:
 
     def visible(self, request):
         club = getattr(request, "club", None)
-        return club is not None and is_club_admin(request.user, club)
+        return club is not None and reviewable_changes(request.user, club) is not None
 
     def _pending(self, request):
+        changes = reviewable_changes(request.user, request.club)
+        if changes is None:
+            return ProposedChange.objects.none()
         return (
-            ProposedChange.objects.for_club(request.club)
-            .filter(status=ProposedChange.Status.PENDING, parent__isnull=True)
+            changes.filter(status=ProposedChange.Status.PENDING)
             .select_related("connection", "connection__user")
             .order_by("created", "pk")
         )
@@ -181,8 +185,6 @@ class ChangeSource:
         return kind_feature_off(change) is None
 
     def items(self, request):
-        if not self.visible(request):
-            return []
         out = []
         for c in self._pending(request):
             kind, name = row_label(c)
@@ -223,7 +225,7 @@ class ChangeSource:
 
     def decide(self, request, item_key, action, reason):
         change = _locked(ProposedChange, request, item_key, ProposedChange.Status.PENDING)
-        if change.parent_id is not None:
+        if change.parent_id is not None or not can_decide(request.user, request.club, change):
             raise InboxDecisionError(NOT_FOUND)
         try:
             if action == "approve":

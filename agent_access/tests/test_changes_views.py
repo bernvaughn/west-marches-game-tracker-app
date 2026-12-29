@@ -98,13 +98,14 @@ def test_list_status_filter(club_admin, club, login, make_fake_change):
 
 
 @pytest.mark.django_db
-def test_list_gm_403(game_master, club, login, make_fake_change):
-    """Game master gets 403 on the list page."""
+def test_list_gm_hides_admin_kinds(game_master, club, login, make_fake_change):
+    """A game master sees an empty list when only an admin can decide."""
     make_fake_change()
     client = login(game_master)
     url = reverse("agent_access:changes", args=[club.slug])
     response = client.get(url)
-    assert response.status_code == 403
+    assert response.status_code == 200
+    assert response.context["changes"] == []
 
 
 @pytest.mark.django_db
@@ -494,8 +495,8 @@ def test_pending_changes_provider_other_club(club_admin, club, other_club, rf, m
 
 
 @pytest.mark.django_db
-def test_pending_changes_provider_gm_none(game_master, club, rf):
-    """Game master who is not an admin gets None."""
+def test_pending_changes_provider_gm_empty(game_master, club, rf):
+    """A game master starts with zero pending proposals."""
     from agent_access.approvals import pending_changes
 
     request = rf.get("/")
@@ -503,7 +504,7 @@ def test_pending_changes_provider_gm_none(game_master, club, rf):
     request.club = club
     request.membership = game_master.memberships.filter(club=club).first()
     result = pending_changes(request)
-    assert result is None
+    assert result[1] == 0
 
 
 @pytest.mark.django_db

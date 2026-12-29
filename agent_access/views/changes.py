@@ -22,7 +22,14 @@ from accounts.scoping import club_get_object_or_404, club_queryset
 from items.models import Item
 from items.where_used import item_usage
 
-from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable, ChangeStale
+from ..approvals import reviewable_changes
+from ..change_kinds import (
+    ChangeInvalid,
+    ChangeNotApplicable,
+    ChangeNotUndoable,
+    ChangeStale,
+    can_decide,
+)
 from ..change_kinds import get as get_kind
 from ..change_kinds.item import _weight_lb, validate_weight_lb
 from ..field_help import field_help, field_label
@@ -153,6 +160,9 @@ def _payload_from_post(request, payload):
             try:
                 if isinstance(value, bool):
                     out[key] = request.POST.get(name) == "on"
+                elif key == "location_id" and value is None:
+                    raw = request.POST.get(name, "")
+                    out[key] = int(raw) if raw else None
                 elif isinstance(value, int):
                     raw = request.POST.get(name, "")
                     out[key] = int(raw) if raw != "" else value
@@ -418,18 +428,16 @@ def get_item_from_payload(club, payload, include_retired=False):
     return qs.filter(name__iexact=name).first()
 
 
-@club_admin_required
+@login_required
 def change_list(request, club_slug):
+    qs = reviewable_changes(request.user, request.club)
+    if qs is None:
+        raise PermissionDenied(REFUSAL_CLUB_ADMIN)
     status = request.GET.get("status", "pending")
     if status not in FILTERS:
         status = "pending"
     kind_filter = request.GET.get("kind", "")
-    qs = (
-        club_queryset(request, ProposedChange)
-        .select_related("connection", "connection__user")
-        .filter(parent__isnull=True)
-        .order_by("-created", "-pk")
-    )
+    qs = qs.select_related("connection", "connection__user").order_by("-created", "-pk")
     if status != "all":
         qs = qs.filter(status=status)
     if kind_filter:
@@ -453,7 +461,8 @@ def change_list(request, club_slug):
         change.feature_off_label = off_label
         changes.append(change)
         kinds[change.kind] = change.kind_label
-    bulk_result = BulkResult.from_session(request.session.pop(SESSION_KEY, None))
+    admin = is_club_admin(request.user, request.club)
+    bulk_result = BulkResult.from_session(request.session.pop(SESSION_KEY, None)) if admin else None
     return render(
         request,
         "agent_access/changes/list.html",
@@ -464,31 +473,40 @@ def change_list(request, club_slug):
             "kind_filter": kind_filter,
             "kinds": sorted(kinds.items()),
             "bulk_result": bulk_result,
+            "can_bulk": admin,
             "bulk_limit": BULK_APPROVE_LIMIT,
         },
     )
 
 
+def _decision_change(request, pk, *, allow_proposer=False):
+    if is_club_admin(request.user, request.club):
+        return club_get_object_or_404(request, ProposedChange, pk=pk)
+    # Give non-admins the same refusal for missing and restricted ids.
+    change = (
+        club_queryset(request, ProposedChange).select_related("connection").filter(pk=pk).first()
+    )
+    if change is not None:
+        if can_decide(request.user, request.club, change):
+            return change
+        if (
+            allow_proposer
+            and membership_in(request.user, request.club.pk)
+            and change.connection.user_id == request.user.pk
+        ):
+            return change
+    raise PermissionDenied(REFUSAL_CLUB_ADMIN)
+
+
 @login_required
 def change_detail(request, club_slug, pk):
-    if not is_club_admin(request.user, request.club):
-        # The proposer reads their own proposal, read only. Everyone else is refused,
-        # also for unknown ids, so ids do not leak.
-        if membership_in(request.user, request.club.pk) is None:
-            raise PermissionDenied(REFUSAL_CLUB_ADMIN)
-        change = (
-            club_queryset(request, ProposedChange)
-            .filter(pk=pk, connection__user=request.user)
-            .first()
-        )
-        if change is None:
-            raise PermissionDenied(REFUSAL_CLUB_ADMIN)
+    change = _decision_change(request, pk, allow_proposer=True)
+    if not can_decide(request.user, request.club, change):
         return render(
             request,
             "agent_access/changes/detail.html",
             _detail_context(request, change, read_only=True),
         )
-    change = club_get_object_or_404(request, ProposedChange, pk=pk)
     if change.kind == "bundle" or change.parent_id:
         target_pk = change.parent_id if change.parent_id else change.pk
         return redirect("agent_access:bundle_detail", club_slug=club_slug, pk=target_pk)
@@ -499,10 +517,10 @@ def change_detail(request, club_slug, pk):
     )
 
 
-@club_admin_required
+@login_required
 def change_edit(request, club_slug, pk):
     """Save edits to a pending change's payload (stored in edited_payload)."""
-    change = club_get_object_or_404(request, ProposedChange, pk=pk)
+    change = _decision_change(request, pk)
     if change.status != ProposedChange.Status.PENDING:
         messages.info(request, f"This proposal is already {change.status}.")
         return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
@@ -557,10 +575,10 @@ STALE_MESSAGE = (
 )
 
 
-@club_admin_required
+@login_required
 @require_POST
 def change_approve(request, club_slug, pk):
-    change = club_get_object_or_404(request, ProposedChange, pk=pk)
+    change = _decision_change(request, pk)
     expected = posted_revision(request)
     if change.status == ProposedChange.Status.PENDING and expected != change.revision:
         messages.error(request, STALE_MESSAGE)
@@ -610,10 +628,10 @@ def change_approve(request, club_slug, pk):
     return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
 
 
-@club_admin_required
+@login_required
 @require_POST
 def change_reject(request, club_slug, pk):
-    change = club_get_object_or_404(request, ProposedChange, pk=pk)
+    change = _decision_change(request, pk)
     try:
         reject(change, request.user, reason=request.POST.get("reason", ""))
         messages.success(request, "Proposal rejected.")
@@ -625,10 +643,10 @@ def change_reject(request, club_slug, pk):
     return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
 
 
-@club_admin_required
+@login_required
 @require_POST
 def change_undo(request, club_slug, pk):
-    change = club_get_object_or_404(request, ProposedChange, pk=pk)
+    change = _decision_change(request, pk)
     try:
         change = undo(change, request.user)
         note = (change.applied or {}).get("undo_note")

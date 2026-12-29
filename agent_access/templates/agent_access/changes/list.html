@@ -24,7 +24,7 @@
   {% endif %}
 </form>
 
-{% if status == "pending" and changes %}
+{% if can_bulk and status == "pending" and changes %}
 <form id="wm-bulk-form" method="post" action="{% url 'agent_access:change_bulk_confirm' club.slug %}" data-wm-bulk-limit="{{ bulk_limit }}">
   {% csrf_token %}
   <input type="hidden" name="revs" value="{% for change in changes %}{{ change.pk }}:{{ change.revision }}{% if not forloop.last %},{% endif %}{% endfor %}">
@@ -84,7 +84,7 @@
 </table></div>
 {% endif %}
 
-{% if status == "pending" and changes %}
+{% if can_bulk and status == "pending" and changes %}
 <script src="{% static 'js/check_all.js' %}" defer></script>
 <script src="{% static 'js/bulk_approve.js' %}" defer></script>
 {% endif %}
