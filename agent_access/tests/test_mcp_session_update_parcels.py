@@ -1,4 +1,4 @@
-"""U2377: a table update proposed through the connector may split a shared parcel."""
+"""U237601: a table update proposed through the connector may split a shared parcel."""
 
 import pytest
 from django.urls import reverse
@@ -16,7 +16,7 @@ from ledger.models import LootParcel
 from play_sessions.models import PlaySession, SessionTable, TableUpdate
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U2377")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U237601")]
 
 
 def _ctx(user, club):
