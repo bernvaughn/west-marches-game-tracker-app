@@ -7,7 +7,7 @@
   <p class="mb-2"><a href="{{ day.session_url }}">{{ day.session.title }}</a></p>
   {% if day.seating_url %}<p class="mb-2"><a href="{{ day.seating_url }}">Seat everyone</a></p>{% endif %}
   {% if day.mine %}
-  <h4 class="h6">{{ day.mine.table.label }} <span class="text-muted">· {{ day.mine.state_label }}</span></h4>
+  <h4 class="h6">{{ day.mine.table.label }} <span class="text-muted">· {% if day.mine.review_url %}<a href="{{ day.mine.review_url }}">{{ day.mine.state_label }}</a>{% else %}{{ day.mine.state_label }}{% endif %}</span></h4>
   <ol class="wm-session-desk__list list-unstyled mb-3">
     {% for step in day.mine.steps %}
     <li class="wm-session-desk__item">
@@ -26,7 +26,7 @@
   <h4 class="h6">Other tables</h4>
   <ul class="wm-session-desk__list list-unstyled mb-0">
     {% for other in day.others %}
-    <li class="wm-session-desk__item">{{ other.label }}{% if other.gm_name %} — {{ other.gm_name }}{% endif %} — {{ other.state_label }}</li>
+    <li class="wm-session-desk__item">{% if other.review_url %}<a href="{{ other.review_url }}">{% endif %}{{ other.label }}{% if other.gm_name %} — {{ other.gm_name }}{% endif %} — {{ other.state_label }}{% if other.review_url %}</a>{% endif %}</li>
     {% endfor %}
   </ul>
   {% endif %}

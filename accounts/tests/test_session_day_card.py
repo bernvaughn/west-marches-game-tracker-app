@@ -169,6 +169,25 @@ def test_fallback_skips_session_with_only_idle_club_table_left(club, game_master
     assert session_day_session(club, timezone.now()) is None
 
 
+@pytest.mark.story("U2357")
+def test_waiting_table_links_to_its_review_for_a_gm(club, game_master, club_admin, player):
+    from play_sessions.models import TableUpdate
+
+    session = _session(club, 0)
+    table = SessionTable.objects.create(
+        session=session, gm=club_admin, gm_is_guest=True, name="East ford"
+    )
+    update = TableUpdate.objects.create(
+        table=table, source=TableUpdate.Source.GUEST, proposed_by=club_admin, payload={}
+    )
+    review = reverse("play_sessions:table_update", args=[club.slug, session.pk, update.pk])
+    day = build_session_day(game_master, club, timezone.now())
+    assert day["others"][0]["review_url"] == review
+    assert day["others"][0]["state_label"] == "Ready to review"
+    assert build_session_day(club_admin, club, timezone.now())["mine"]["review_url"] is None
+    assert build_session_day(player, club, timezone.now())["others"][0]["review_url"] is None
+
+
 def _guest_table_with_returned_update(club, player, game_master, note="Add the loot"):
     from play_sessions.models import TableUpdate
     from play_sessions.table_updates import send_back_update

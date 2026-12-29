@@ -97,6 +97,50 @@ def _filled_form(update, session, club):
     return form
 
 
+def _own_ids(table, form):
+    """Pks of rows owned by the table's guest GM. They get no reward at their own table."""
+    if not table.gm_is_guest or table.gm_id is None:
+        return set()
+    return {
+        row.character.pk
+        for row in form.rows
+        if row.character.owner is not None and row.character.owner.user_id == table.gm_id
+    }
+
+
+def _summary(form, own_ids):
+    """One dict per played row: what the update proposes for that character."""
+    wanted = {
+        sub["item"].value()
+        for row in form.rows
+        if row.is_played
+        for sub in row.formset.forms
+        if sub["item"].value()
+    }
+    names = {str(i.pk): i.name for i in form.items.filter(pk__in=[w for w in wanted if w])}
+    out = []
+    for row in form.rows:
+        if not row.is_played:
+            continue
+        items = []
+        for sub in row.formset.forms:
+            pk = sub["item"].value()
+            if pk:
+                items.append((names.get(str(pk), "An item"), sub["quantity"].value() or 1))
+        out.append(
+            {
+                "name": row.character.name,
+                "player_name": row.player_name,
+                "no_reward": row.character.pk in own_ids,
+                "coins_text": row.coins_text,
+                "xp": row.xp.value() or 0,
+                "points": (row.points.value() or 0) if row.points else 0,
+                "items": items,
+            }
+        )
+    return out
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def table_update(request, club_slug, pk, update_pk):
@@ -193,9 +237,16 @@ def table_update(request, club_slug, pk, update_pk):
                 messages.success(request, done)
                 return redirect(back_url)
 
+    form_open = form is not None and bool(form.errors)
+    shown = _filled_form(update, session, club)
     if form is None:
-        form = _filled_form(update, session, club)
+        form = shown
+    own_ids = _own_ids(table, form)
     context.update(
+        summary=_summary(shown, own_ids),
+        own_ids=own_ids,
+        recap=update.payload.get("recap") or "",
+        form_open=form_open,
         form=form,
         note_form=note_form,
         skipped=_skipped(update, form, club),
