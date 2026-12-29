@@ -8,7 +8,7 @@ from django.urls import resolve, reverse
 from downtime import services
 from downtime.models import DowntimeEntry
 from downtime.views.play import ReplayView
-from downtime.wheel import COLOURS, _colour_indexes, label_font_size, wheel_payload
+from downtime.wheel import COLOURS, _colour_indexes, wheel_payload
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("D3")]
 
@@ -189,34 +189,57 @@ def test_result_modal_has_swatch_for_every_legend_item(login, club, player, char
         assert f".wm-wheel-swatch--{idx} {{" in css, f"no CSS rule for {classes[0]}"
 
 
-@pytest.mark.parametrize(
-    "n,expected",
-    [
-        (5, 6),
-        (12, 6),
-        (30, 5.84),
-        (60, 2.92),
-        (100, 1.75),
-    ],
-)
-def test_label_font_size(n, expected):
-    assert label_font_size(n) == expected
-
-
-def test_label_font_size_always_positive():
-    for n in range(1, 200):
-        assert label_font_size(n) > 0
-
-
-def test_wheel_payload_includes_label_size(character, action):
-    """The wheel payload includes label_size for use in the template."""
-    for i in range(12):
-        DowntimeEntry.objects.create(action=action, label=f"Outcome {i + 1}", weight=1, order=i)
+def _labels_for(login, club, player, character, action, specs):
+    for i, (label, weight, shown) in enumerate(specs):
+        DowntimeEntry.objects.create(
+            action=action, label=label, weight=weight, order=i, shown=shown
+        )
     services.award(character, 1)
-    result = services.spend(character, action, None)
-    p = wheel_payload(result)
-    assert "label_size" in p
-    assert p["label_size"] == 6  # 12 slices -> 6
+    url = reverse("downtime:spend", args=[club.slug, action.pk])
+    r = login(player).post(url, HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    soup = BeautifulSoup(r.content.decode(), "html.parser")
+    legend = soup.select(".wm-wheel-legend li")
+    return soup.select(".wm-wheel-label"), legend
+
+
+@pytest.mark.story("D3")
+def test_short_label_on_wide_slices_is_drawn(login, club, player, character, action):
+    labels, legend = _labels_for(
+        login, club, player, character, action, [("Wolf pelts", 1, True), ("Nothing", 1, True)]
+    )
+    assert [t.text for t in labels] == ["Wolf pelts", "Nothing"]
+    assert all(t["font-size"] == "10" for t in labels)
+    assert len(legend) == 2
+
+
+@pytest.mark.story("D3")
+def test_thin_slice_with_long_label_is_left_out(login, club, player, character, action):
+    specs = [
+        ("Wolf pelts", 49, True),
+        ("A rare silver locket of the north", 2, True),
+        ("Bread", 49, True),
+    ]
+    labels, legend = _labels_for(login, club, player, character, action, specs)
+    assert "A rare silver loc…" not in [t.text for t in labels]
+    assert len(labels) == 2
+    assert len(legend) == 3
+
+
+@pytest.mark.story("D3")
+def test_fifty_slice_wheel_draws_no_labels(login, club, player, character, action):
+    specs = [(f"Outcome {i}", 1, True) for i in range(50)]
+    labels, legend = _labels_for(login, club, player, character, action, specs)
+    assert labels == []
+    assert len(legend) == 50
+
+
+@pytest.mark.story("D3")
+def test_secret_thin_slice_still_draws_question_mark(login, club, player, character, action):
+    specs = [("Wolf pelts", 98, True), ("Hidden", 2, False)]
+    labels, legend = _labels_for(login, club, player, character, action, specs)
+    assert "?" in [t.text for t in labels]
+    assert len(legend) == 2
 
 
 def test_rendered_wheel_has_font_size_on_labels(login, club, player, character, action):
@@ -233,7 +256,7 @@ def test_rendered_wheel_has_font_size_on_labels(login, club, player, character, 
     assert len(labels) == 12
     for label in labels:
         assert label.has_attr("font-size")
-        assert label["font-size"] == "6"
+        assert label["font-size"] == "10"
 
 
 def test_base_html_includes_downtime_css(rf):

@@ -348,4 +348,6 @@ def test_wheel_legend_lists_every_slice_inside_the_fold(
     fold = soup.select_one("details.wm-wheel-legend-fold")
     assert fold is not None and fold.has_attr("open")
     assert fold.select_one("summary")
-    assert len(fold.select(".wm-wheel-legend li")) == len(soup.select(".wm-wheel-label"))
+    legend = len(fold.select(".wm-wheel-legend li"))
+    assert legend == len(entries)
+    assert legend >= len(soup.select(".wm-wheel-label"))
