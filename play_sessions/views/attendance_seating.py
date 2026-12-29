@@ -18,6 +18,7 @@ from ..services_attendance import (
     attendance_history,
     save_session_seating,
     seating_rows,
+    seating_saved_message,
 )
 from .attendance import add_member_from_post, forget_added, listed_maybe_ids
 
@@ -47,11 +48,7 @@ def seating(request, club_slug, pk):
                 messages.error(request, str(error))
             else:
                 forget_added(request, session)
-                message = "Seating saved."
-                note = all_on_one_note(session)
-                if note:
-                    message += f" {note}"
-                messages.success(request, message)
+                messages.success(request, seating_saved_message(session, form.to_club_table))
                 return redirect("play_sessions:session_detail", club_slug=club.slug, pk=session.pk)
         else:
             for error in form.non_field_errors():

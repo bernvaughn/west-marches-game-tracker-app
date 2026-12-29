@@ -1,0 +1,20 @@
+{% comment %}Value fields for one row of the table update review. Context: row.{% endcomment %}
+<div class="row g-2">
+  <div class="col-12 col-md-6">
+    <label class="form-label">Coins</label>
+    {{ row.coins }}{{ row.coins.errors }}
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="{{ row.xp.id_for_label }}">XP</label>
+    {{ row.xp }}{{ row.xp.errors }}
+  </div>
+  {% if row.points %}
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="{{ row.points.id_for_label }}">Points</label>
+    {{ row.points }}{{ row.points.errors }}
+  </div>
+  {% endif %}
+  <div class="col-12">
+    {% include "player_characters/characters/_item_rows.html" with formset=row.formset %}
+  </div>
+</div>

@@ -59,6 +59,25 @@ def finish(client, club, action, character, make_adventure, entries, gate=None):
     return run, choice, url, response
 
 
+@pytest.mark.story("U2362")
+def test_chalkboard_announces_the_reward_once(
+    client, club, action, character, item, make_adventure
+):
+    from bs4 import BeautifulSoup
+
+    entries = [{"label": "Supplies", "weight": 1, "items": [{"item": item, "quantity": 1}]}]
+    _, _, _, response = finish(client, club, action, character, make_adventure, entries)
+    page = BeautifulSoup(client.get(response["Location"]).content, "html.parser")
+    result = page.select_one("#downtime-result.wm-chalkboard .wm-chalk-modal [data-wheel-result]")
+    assert result["aria-live"] == "polite"
+    assert result.select_one("[data-wm-live]") is None
+    assert result.get_text().count("You earned:") == 1
+    assert "1 x Rope" in result.get_text()
+    assert "Spent: 1 downtime point" in result.get_text()
+    assert "Your path" in result.get_text()
+    assert "Enter – Go" in result.get_text()
+
+
 def test_earned_and_used_lines(client, club, action, character, item, make_adventure):
     record(character, "award", [Line(item=item, quantity=1)])
     entries = [
