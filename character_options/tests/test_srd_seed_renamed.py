@@ -1,4 +1,4 @@
-"""A reseed keeps a renamed or moved SRD row and adds no second copy (UPRNUM)."""
+"""A reseed keeps a renamed or moved SRD row and adds no second copy (U2379)."""
 
 from io import StringIO
 
@@ -10,7 +10,7 @@ from character_options.models import Feat, OptionFeature, Subclass
 from character_options.srd_edits import note_srd_edit
 from character_options.srd_seed import seed_srd_features
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("UPRNUM")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2379")]
 
 
 @pytest.fixture
