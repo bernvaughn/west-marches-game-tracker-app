@@ -7,6 +7,7 @@ from accounts.scoping import club_get_object_or_404
 from downtime.ev import item_value_cp
 from items.models import Item
 from items.widgets import ItemPickerWidget
+from map.models import Location
 
 from .coins import CoinsField
 from .models import LootParcel, LootParcelLine
@@ -22,7 +23,7 @@ class ParcelForm(ModelForm):
 
     class Meta:
         model = LootParcel
-        fields = ["kind", "name", "coins", "one_time"]
+        fields = ["kind", "name", "coins", "one_time", "location"]
         widgets = {"kind": forms.RadioSelect}
 
     def __init__(self, *args, club=None, **kwargs):
@@ -34,6 +35,23 @@ class ParcelForm(ModelForm):
             self.data = self.data.copy()
             self.data["kind"] = self.instance.kind
             self.data["one_time"] = self.instance.one_time
+        if self.is_bound and "location" not in self.data:
+            self.data = self.data.copy()
+            self.data["location"] = self.instance.location_id or ""
+        locations = (
+            Location.objects.for_club(club).select_related("tile__map")
+            if club is not None
+            else Location.objects.none()
+        )
+        field = self.fields["location"]
+        field.queryset = locations.order_by("tile__map__name", "name")
+        field.label = "Found at"
+        field.empty_label = "Not placed"
+        field.label_from_instance = lambda loc: f"{loc.tile.map.name}: {loc.name}"
+        field.help_text = (
+            "Players never see this. At wrap-up, the GM who credits this location "
+            "is offered the parcel."
+        )
         if self["kind"].value() == LootParcel.Kind.SHARED:
             self.fields["coins"].label = "Coins for the table"
 
@@ -110,6 +128,16 @@ def shared_parcels_for(club):
     return (
         LootParcel.objects.for_club(club)
         .filter(kind=LootParcel.Kind.SHARED, given_out_wrapup=None)
+        .prefetch_related("lines__item")
+    )
+
+
+def placed_parcels_for(club):
+    """Parcels with a map location that no wrap-up has given out yet."""
+    return (
+        LootParcel.objects.for_club(club)
+        .filter(location__isnull=False, given_out_wrapup=None)
+        .select_related("location")
         .prefetch_related("lines__item")
     )
 

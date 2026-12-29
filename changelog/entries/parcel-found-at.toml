@@ -1,0 +1,3 @@
+summary = "You can now set where a loot parcel is found on the map, and filter the parcel list by place."
+audience = "gm"
+stories = ["U2370"]

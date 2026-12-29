@@ -129,6 +129,15 @@ class LootParcel(models.Model):
         related_name="given_out_parcels",
     )
 
+    location = models.ForeignKey(
+        "map.Location",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="loot_parcels",
+        verbose_name="Found at",
+    )
+
     club_path = "club"
 
     club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="loot_parcels")

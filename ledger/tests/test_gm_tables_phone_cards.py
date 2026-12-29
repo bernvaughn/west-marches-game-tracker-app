@@ -55,6 +55,7 @@ def test_parcels_stack_on_a_phone(club, game_master, login, item):
         cells = row.find_all("td")
         assert [c.get("data-label") for c in cells] == [
             "Kind",
+            "Found at",
             "Coins per character",
             "Items",
             "Total value",
@@ -62,9 +63,9 @@ def test_parcels_stack_on_a_phone(club, game_master, login, item):
             "Updated",
         ]
     assert all(
-        "wm-stack-blank" not in (c.get("class") or []) for c in rows["Full"].find_all("td")[1:3]
+        "wm-stack-blank" not in (c.get("class") or []) for c in rows["Full"].find_all("td")[2:4]
     )
-    assert all("wm-stack-blank" in c["class"] for c in rows["Bare"].find_all("td")[1:3])
+    assert all("wm-stack-blank" in c["class"] for c in rows["Bare"].find_all("td")[2:4])
 
 
 @pytest.mark.parametrize(
