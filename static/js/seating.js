@@ -8,10 +8,11 @@
     table.addEventListener("change", () => {
       if (table.value && !came.checked) {
         came.checked = true;
-        status.textContent = `${table.dataset.name} marked as came.`;
+        status.textContent = `${table.dataset.name} marked present.`;
       }
     });
     came.addEventListener("change", () => {
+      status.textContent = "";
       if (!came.checked && table.value) {
         table.value = "";
         status.textContent = `${table.dataset.name} marked absent. Table cleared.`;

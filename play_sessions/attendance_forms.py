@@ -99,12 +99,15 @@ class SeatingForm(AddMemberForm):
     def __init__(self, club, session, *args, rows, also_member_ids=(), **kwargs):
         super().__init__(club, session, *args, also_member_ids=also_member_ids, **kwargs)
         self.characters = {}
+        self.table_choices = {}
+        self.to_club_table = []
         for row in rows:
             for cr in row["characters"]:
                 if cr["locked"]:
                     continue
                 char = cr["character"]
                 self.characters[char.pk] = char
+                self.table_choices[char.pk] = cr["choices"]
                 self.fields[f"table-{char.pk}"] = forms.ModelChoiceField(
                     queryset=SessionTable.objects.filter(pk__in=[t.pk for t in cr["choices"]]),
                     required=False,
@@ -117,21 +120,26 @@ class SeatingForm(AddMemberForm):
     def clean(self):
         cleaned = super().clean()
         came = set(cleaned.get("came") or [])
-        for pk_text in came:
-            name = f"table-{pk_text}"
+        for pk, choices in self.table_choices.items():
+            name = f"table-{pk}"
             if name in self.errors:
                 continue
-            if cleaned.get(name) is None:
-                self.add_error(None, f"Choose a table for {self.characters[int(pk_text)].name}.")
+            if str(pk) not in came:
+                # A single choice posts a hidden table even for absent characters.
+                if len(choices) == 1:
+                    cleaned[name] = None
+            elif cleaned.get(name) is None:
+                default = next((table for table in choices if table.is_default), None)
+                if default is None:
+                    self.add_error(None, f"Choose a table for {self.characters[pk].name}.")
+                else:
+                    cleaned[name] = default
+                    self.to_club_table.append(self.characters[pk].name)
         return cleaned
 
     def seats(self):
         """Return {character pk: table or None} for the service."""
-        came = set(self.cleaned_data.get("came") or [])
-        return {
-            pk: (self.cleaned_data.get(f"table-{pk}") if str(pk) in came else None)
-            for pk in self.characters
-        }
+        return {pk: self.cleaned_data[f"table-{pk}"] for pk in self.characters}
 
 
 class RsvpForMemberForm(forms.Form):
