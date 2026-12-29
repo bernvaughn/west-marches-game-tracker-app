@@ -379,6 +379,8 @@ def test_validate_covers_every_kind(gm_connection, club, kind_obj):
 VALID_SAMPLES = {
     "goal_create": {"name": "Rebuild the bridge", "coins_needed": 500},
     "goal_update": {"goal_id": 1, "name": "Renamed"},
+    "parcel_create": {"name": "Cave treasure", "coins": 50},
+    "parcel_update": {"parcel_id": 1, "coins": 75},
     "character_option_create": {"option_type": "species", "name": "Placeholder"},
     "character_option_update": {"option_type": "species", "option_id": 1, "name": "Placeholder"},
     "downtime_action_create": VALID_PAYLOADS["downtime_action_create"],
@@ -529,6 +531,11 @@ def _setup_for_kind(club, kind_key):
 
         goal = ClubGoal.objects.create(club=club, name="Old goal", coins_needed=100)
         return {"goal_id": goal.pk, "name": "Renamed"}
+    if kind_key == "parcel_update":
+        from ledger.models import LootParcel
+
+        parcel = LootParcel.objects.create(club=club, name="Cave treasure", coins=50)
+        return {**VALID_SAMPLES[kind_key], "parcel_id": parcel.pk}
     if kind_key == "downtime_action_update":
         DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
     elif kind_key == "downtime_action_retire":
@@ -704,6 +711,7 @@ def _setup_starting_kind(club, kind_key):
 _PAYLOAD_FROM_SETUP_KINDS = {
     "map_terrain",
     "goal_update",
+    "parcel_update",
     "shop_stock_update",
     "quest_create",
     "rotation_create",
