@@ -107,3 +107,16 @@ def test_option_keys_match_allowed_values(club, character, cls):
     allowed = choices.allowed_values(character, f, slot=0)
     assert [o.key for o in options] == [a.key for a in allowed]
     assert {o.plain_line for o in options} == {"Does a thing."}
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2377")
+def test_edited_srd_option_card(club, character, cls):
+    from django.template.loader import render_to_string
+
+    feature = _feature(club, cls, name="Style", choice_kind="option", choice_count=1)
+    FeatureOption.objects.create(feature=feature, name="Defense", is_srd=True, srd_edited=True)
+    (option,) = card_options(character, _card(character, feature))
+    assert option.is_srd and option.srd_edited
+    html = render_to_string("character_build/_pick_hand.html", {"hand_options": [(option, False)]})
+    assert "SRD, edited" in html

@@ -23,7 +23,7 @@ holds the old seeded count (see `PREVIOUS_SRD_CHOICE`).
 
 It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
 when its list is empty, or when it holds the SRD list without its armor training (the list
-an earlier release seeded). Options have no edit flag, so we keep and report an option
+an earlier release seeded). We also protect options edited before the flag existed
 with a changed description or an effects list that is not an earlier SRD list. Each fill is
 checked with
 `effect_errors` first. A bad list is a conflict and writes nothing.
@@ -88,6 +88,7 @@ class SeedReport:
     lines: list = field(default_factory=list)
     marked_first: int = 0
     filled: int = 0
+    marked_options: int = 0
     filled_effects: int = 0
     filled_help: int = 0
     filled_hit_dice: int = 0
@@ -421,7 +422,7 @@ def _fill_effects(rows, srd_effects, source_kind, report, label, name, choice_ki
 
 
 def _fill_feature_effects(existing, srd, edition, report, label):
-    """Fill effects on matching SRD feature rows and on their options."""
+    """Mark matching options and fill missing effects on features and options."""
     rows = [
         f
         for f in existing
@@ -430,14 +431,28 @@ def _fill_feature_effects(existing, srd, edition, report, label):
     if not rows:
         return
     _fill_effects(rows, srd.effects, "feature", report, label, srd.name, srd.choice_kind)
-    existing_options = FeatureOption.objects.filter(feature__in=rows)
+    if not srd.options:
+        return
+    existing_options = list(FeatureOption.objects.filter(feature__in=rows))
+    names = {option.name.lower() for option in srd.options}
+    unmarked = [o for o in existing_options if not o.is_srd and o.name.lower() in names]
+    if unmarked:
+        report.marked_options += FeatureOption.objects.filter(
+            pk__in=[o.pk for o in unmarked]
+        ).update(is_srd=True)
+        for row in unmarked:
+            report.lines.append(f"  {label}: marked SRD option {row.name}")
+    for row in existing_options:
+        if row.srd_edited:
+            report.kept_edited.append(f"{label} / {srd.name} / {row.name}")
+            report.lines.append(f"  {label}: kept edited option {row.name}")
     for option in srd.options:
         if not option.effects:
             continue
         matches = []
         expected = normalize(list(option.effects))
         for row in existing_options:
-            if row.name.lower() != option.name.lower():
+            if row.srd_edited or row.name.lower() != option.name.lower():
                 continue
             if row.effects == expected:
                 continue
@@ -604,6 +619,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
         for j, option in enumerate(srd.options):
             feature_options.append(
                 FeatureOption(
+                    is_srd=True,
                     name=option.name,
                     description=option.description,
                     effects=normalize(list(option.effects)),

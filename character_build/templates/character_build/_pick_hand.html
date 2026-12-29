@@ -36,7 +36,7 @@
     {% include "character_build/_pick_stacks.html" %}
     {% else %}
     {% for option, checked in hand_options %}
-    {% include "components/option_card.html" with type=input_type name=field_name value=option.key label=option.name line=option.plain_line rule=option.rule_label good_first=option.good_first_pick srd=option.is_srd checked=checked %}
+    {% include "components/option_card.html" with type=input_type name=field_name value=option.key label=option.name line=option.plain_line rule=option.rule_label good_first=option.good_first_pick srd=option.is_srd srd_edited=option.srd_edited checked=checked %}
     {% endfor %}
     {% endif %}
   </fieldset>
