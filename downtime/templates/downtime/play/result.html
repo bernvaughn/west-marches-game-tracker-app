@@ -4,15 +4,15 @@
 {% block content %}
 {% url 'downtime:play' club.slug as back_to_downtime %}
 {% include "components/page_header.html" with title=result.action.name subtitle="Downtime result" back_url=back_to_downtime back_label="Back to Downtime" %}
-<section class="card mb-3" id="downtime-result">
-  <div class="card-body">
+<section class="wm-chalkboard mb-3" id="downtime-result">
+  <div class="wm-chalk-modal">
     {% include "player_characters/characters/_fanfare_assets.html" %}
     {% if wheel %}
     <script src="{% static 'js/downtime_wheel.js' %}" defer></script>
     {% include "downtime/play/_wheel.html" with json_id="downtime-wheel-data-page" %}
     {% endif %}
     {% include "downtime/play/_result_body.html" %}
+    <a class="btn wm-chalk-button" href="{{ back_to_downtime }}">Back to Downtime</a>
   </div>
 </section>
-<a class="btn btn-outline-secondary" href="{% url 'downtime:play' club.slug %}">Back to Downtime</a>
 {% endblock %}
