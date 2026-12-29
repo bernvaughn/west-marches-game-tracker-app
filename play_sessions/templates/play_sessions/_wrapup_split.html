@@ -1,0 +1,46 @@
+{# Split shared parcels between the characters who played. Works as a plain form; wrapup_split.js adds tap-to-move. #}
+<section class="mb-4" aria-labelledby="split-heading" data-wrapup-split>
+  <h2 class="h5" id="split-heading">Split a shared parcel</h2>
+  {% for parcel in form.split_parcels %}<input type="hidden" name="splits" value="{{ parcel.pk }}">{% endfor %}
+  {% if leftover_ask %}<input type="hidden" name="split_leftovers_ok" value="1">{% else %}<input type="hidden" name="split_leftovers_ok" value="" data-split-ok>{% endif %}
+  {% if shared_parcels %}
+  <div class="row g-2 align-items-end mb-3">
+    <div class="col-8 col-md-6">
+      <label class="form-label" for="split-add">Use a parcel</label>
+      <select id="split-add" name="split_add" class="form-select">
+        <option value="">Choose a parcel</option>
+        {% for parcel in shared_parcels %}<option value="{{ parcel.pk }}">{{ parcel.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-4 col-md-3">
+      <button type="submit" name="split_do" value="add" class="btn btn-outline-secondary w-100" formnovalidate>Add</button>
+    </div>
+  </div>
+  {% elif not form.split_parcels %}
+  <p class="text-body-secondary">No shared parcels are available.</p>
+  {% endif %}
+  {% for block in form.split_blocks %}
+  <div class="card mb-3" data-split-block="{{ block.parcel.pk }}">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h3 class="h6 mb-0">{{ block.parcel.name }}{% if block.parcel.one_time %} <small class="text-body-secondary">(one-time)</small>{% endif %}</h3>
+        <div class="d-flex gap-2">
+          <button type="submit" name="split_reset" value="{{ block.parcel.pk }}" class="btn btn-sm btn-outline-secondary" formnovalidate>Split evenly</button>
+          <button type="submit" name="split_remove" value="{{ block.parcel.pk }}" class="btn btn-sm btn-outline-danger" formnovalidate>Remove<span class="visually-hidden"> {{ block.parcel.name }}</span></button>
+        </div>
+      </div>
+      <ul class="list-unstyled mb-2">
+        {% for p in block.piece_rows %}<li data-split-piece="{{ p.piece.key }}" data-total="{{ p.piece.total }}" data-name="{{ p.piece.name }}">{{ p.text }}: <span data-split-left>{{ p.left }}</span> not assigned</li>{% endfor %}
+      </ul>
+      <p class="fw-semibold mb-2" role="status" aria-live="polite" data-split-unassigned>Unassigned: {{ block.unassigned_text }}</p>
+      <div class="d-flex flex-wrap gap-2 mb-2" data-split-chips hidden></div>
+      <div class="d-flex flex-wrap gap-2" data-split-targets hidden>
+        <span class="align-self-center">Move to:</span>
+        {% for row in form.rows %}{% if row.split_target %}<button type="button" class="btn btn-sm btn-outline-primary" data-split-target="{{ row.character.pk }}" disabled>{{ row.character.name }}</button>{% endif %}{% endfor %}
+        <button type="button" class="btn btn-sm btn-outline-primary" data-split-target="u" disabled>Unassigned</button>
+      </div>
+      <p class="form-text mb-0">Use the number boxes in each character's section below, or pick an amount and then a character.</p>
+    </div>
+  </div>
+  {% endfor %}
+</section>

@@ -13,7 +13,7 @@ from accounts.scoping import club_get_object_or_404
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from downtime.services import DowntimeError, InsufficientPoints
 from ledger.lines import merged_items
-from ledger.parcels import parcel_from_query, parcels_for
+from ledger.parcels import parcel_from_query, parcels_for, shared_parcels_for
 from ledger.services import LedgerError
 from player_characters.access import owns_character
 from player_characters.xp_levels import level_for_xp
@@ -96,6 +96,24 @@ def _request_flags(form, requests, ticked):
             for row in form.rows:
                 if row.character.pk == req.character_id:
                     row.has_request = True
+
+
+def _split_change(post):
+    """Read the split buttons. Gives the parcel ids to keep, the ones to reset and a flag.
+
+    The flag is true when the post only changed the split, so the page shows again unsaved.
+    """
+    ids = list(dict.fromkeys(post.getlist("splits")))
+    if post.get("split_do") == "add":
+        new = post.get("split_add", "")
+        if new.isdigit() and new not in ids:
+            return ids + [new], [new], True
+        return ids, [], True
+    if post.get("split_remove"):
+        return [i for i in ids if i != post.get("split_remove")], [], True
+    if post.get("split_reset"):
+        return ids, [post.get("split_reset")], True
+    return ids, [], False
 
 
 def _payload_from_data(data):
@@ -201,10 +219,26 @@ def wrapup(request, club_slug, pk):
         "allow_one_time": allow_one_time,
     }
     ticked = ()
+    split_ids, resets, split_only = [], [], False
+    leftover_ask = ""
     if request.method == "POST":
-        form = WrapupForm(request.POST, **kwargs)
+        data = request.POST
+        if mode == "gm":
+            split_ids, resets, split_only = _split_change(request.POST)
+            data = request.POST.copy()
+            data.setlist("splits", split_ids)
+        form = WrapupForm(data, split_ids=split_ids, **kwargs)
+        if resets:
+            for name, value in form.even_split_data(resets).items():
+                data[name] = value
+            form = WrapupForm(data, split_ids=split_ids, **kwargs)
         ticked = ticked_pks(request.POST) if mode == "gm" else ()
-        if form.is_valid() and mode == "guest":
+        if mode == "gm" and not split_only and form.is_valid():
+            if not request.POST.get("split_leftovers_ok"):
+                leftover_ask = form.leftovers_sentence()
+        if split_only or leftover_ask:
+            pass
+        elif form.is_valid() and mode == "guest":
             odd = form.odd_amounts()
             try:
                 with transaction.atomic():
@@ -260,7 +294,8 @@ def wrapup(request, club_slug, pk):
                     messages.warning(request, sentence)
                 return redirect(here)
     else:
-        form = WrapupForm(parcel=parcel, **kwargs)
+        split_ids = request.GET.getlist("split") if mode == "gm" else []
+        form = WrapupForm(parcel=parcel, split_ids=split_ids, **kwargs)
         if sent_back is not None:
             form.initial_from_payload(sent_back.payload)
 
@@ -276,6 +311,12 @@ def wrapup(request, club_slug, pk):
         form=form,
         here=here,
         parcels=parcels_for(club, one_time=allow_one_time),
+        shared_parcels=(
+            [p for p in shared_parcels_for(club) if p not in form.split_parcels]
+            if mode == "gm"
+            else []
+        ),
+        leftover_ask=leftover_ask,
         selected_parcel=parcel,
         award_points=award_points,
         give_text=form.give_text(),

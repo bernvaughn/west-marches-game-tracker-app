@@ -64,6 +64,7 @@
 
 <form method="post" class="wm-form" data-submit-once data-wm-draft-key="wrapup:{{ table.pk }}:{{ request.user.pk }}">
   {% csrf_token %}{% once_token %}
+  {% if mode == "gm" and form.marked %}<button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Save wrap-up</button>{% endif %}
   <input type="hidden" name="table" value="{{ table.pk }}">
   {{ form.parcel }}{{ form.parcel.errors }}
   {% with parcel=form.one_time_parcel %}
@@ -71,6 +72,7 @@
   {% endwith %}
   {% if mode == "guest" %}<p class="text-body-secondary">A GM checks your wrap-up before anyone gets loot, points or XP. Your own character is not rewarded at a table you run as a guest.</p>{% endif %}
   {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% if leftover_ask %}<div class="alert alert-warning" role="alert" data-split-ask>{{ leftover_ask }} Press Save wrap-up again to save without them.</div>{% endif %}
   <fieldset {% if not form.marked %}disabled{% endif %}>
 
   <div class="row g-2 mb-3">
@@ -92,6 +94,8 @@
     </div>
     {% endif %}
   </div>
+
+  {% if mode == "gm" and form.marked %}{% include "play_sessions/_wrapup_split.html" %}{% endif %}
 
   {% for row in form.rows %}
   {% if not row.is_played %}{{ row.formset.management_form }}{% else %}
@@ -119,6 +123,16 @@
           {{ row.points }}{{ row.points.errors }}
         </div>
         {% endif %}
+        {% for group in row.split_groups %}
+        <div class="col-12" data-wm-nodraft>
+          <fieldset class="border rounded p-2">
+            <legend class="fs-6">From {{ group.block.parcel.name }}</legend>
+            <div class="d-flex flex-wrap gap-2">
+              {% for inp in group.inputs %}<div><label class="form-label mb-1" for="{{ inp.bound.id_for_label }}">{{ inp.label }}</label>{{ inp.bound }}{{ inp.bound.errors }}</div>{% endfor %}
+            </div>
+          </fieldset>
+        </div>
+        {% endfor %}
         <div class="col-12">
           {% include "player_characters/characters/_item_rows.html" with formset=row.formset %}
           <template data-wrapup-item-template>
@@ -169,6 +183,7 @@
   </fieldset>
 </form>
 <script src="{% static 'js/wrapup_summary.js' %}" defer></script>
+{% if mode == "gm" and form.marked %}<script src="{% static 'js/wrapup_split.js' %}" defer></script>{% endif %}
 {% endif %}
 <script src="{% static 'js/form_draft.js' %}" defer></script>
 {% endblock %}
