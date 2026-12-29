@@ -39,7 +39,7 @@ def _setup(club, player, make=make_adventure):
             ],
         },
     )
-    services.award(character, 1)
+    services.award(character, 2)
     client = Client()
     client.force_login(player)
     client.post(reverse("downtime:adventure_start", args=[club.slug, action.pk]), data={})
@@ -47,17 +47,20 @@ def _setup(club, player, make=make_adventure):
 
 
 @pytest.mark.browser
+@pytest.mark.story("U2362")
 @pytest.mark.parametrize(
     ("width", "options"),
     [
         (1280, {}),
-        (390, {}),
-        (390, {"reduced_motion": "reduce"}),
-        (390, {"java_script_enabled": False}),
+        (375, {}),
+        (375, {"reduced_motion": "reduce"}),
+        (375, {"java_script_enabled": False}),
     ],
 )
-def test_result_page_shows_wheel_then_result(transactional_db, live_server, club, width, options):
-    from playwright.sync_api import sync_playwright
+def test_result_page_shows_wheel_then_result(
+    transactional_db, live_server, club, entries, width, options
+):
+    from playwright.sync_api import expect, sync_playwright
 
     from downtime.models import AdventureRun, DowntimeResult
 
@@ -84,12 +87,24 @@ def test_result_page_shows_wheel_then_result(transactional_db, live_server, club
         page = context.new_page()
         try:
             page.goto(f"{live_server.url}{path}")
-            page.wait_for_load_state("networkidle")
-            body = page.locator("[data-wheel-result]")
-            body.wait_for(state="visible", timeout=15000)
+            board = page.locator("#downtime-result")
+            expect(board).to_have_css("background-color", "rgb(38, 53, 48)")
+            body = board.locator("[data-wheel-result]")
+            if options.get("java_script_enabled", True):
+                if options.get("reduced_motion"):
+                    expect(board.locator(".wm-wheel--instant")).to_be_visible()
+                else:
+                    expect(body.get_by_role("switch", name="Sound")).to_be_visible(timeout=15000)
+                    expect(body.get_by_role("button", name="Replay")).to_be_visible()
+                expect(body).to_be_focused()
+                expect(body).to_have_css("outline-style", "none")
+                expect(board.locator(".wm-next-job-inline")).to_be_visible()
+            expect(body).to_be_visible()
             assert label in body.inner_text()
-            assert "You earned:" in body.inner_text()
+            text = board.text_content()
+            assert text.count("You earned:") == 1
+            assert "You received:" not in text
+            assert "Your path" in body.inner_text()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-            page.screenshot(path=f"/tmp/d15-{width}-{'-'.join(options) or 'default'}.png")
         finally:
             browser.close()

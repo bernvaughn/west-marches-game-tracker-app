@@ -6,7 +6,7 @@ from accounts import activity
 from accounts.models import Membership
 from player_characters.models import Character
 
-from .models import PlayerRSVP
+from .models import PlayerRSVP, SessionTable
 from .services_attendance import _seated_elsewhere, active_characters, attendance_rows
 
 
@@ -120,6 +120,7 @@ class SeatingForm(AddMemberForm):
         self.tables = {str(t.pk): t for t in open_tables}
         self.characters = {}
         self.by_table = {key: [] for key in self.tables}
+        self.to_club_table = []
         for row in rows:
             for cr in row["characters"]:
                 if cr["locked"]:
@@ -128,8 +129,8 @@ class SeatingForm(AddMemberForm):
                 self.characters[char.pk] = cr
                 for table in cr["choices"]:
                     self.by_table[str(table.pk)].append((row["player_name"], cr))
-                self.fields[f"table-{char.pk}"] = forms.ChoiceField(
-                    choices=[(str(t.pk), t.label) for t in cr["choices"]],
+                self.fields[f"table-{char.pk}"] = forms.ModelChoiceField(
+                    queryset=SessionTable.objects.filter(pk__in=[t.pk for t in cr["choices"]]),
                     required=False,
                 )
         self.fields["came"].choices = [
@@ -144,14 +145,29 @@ class SeatingForm(AddMemberForm):
     def clean(self):
         cleaned = super().clean()
         self.picks = {}
+        self.to_club_table = []
+        self._seats = dict.fromkeys(self.characters)
         by_table = cleaned.get("layout") == "table"
-        came = set(cleaned.get("came", []))
-        for pk in self.characters:
+        came = set(cleaned.get("came") or [])
+        for pk, cr in self.characters.items():
+            name = f"table-{pk}"
             checked = str(pk) in came
-            key = cleaned.get(f"table-{pk}")
+            chosen = cleaned.get(name)
+            key = str(chosen.pk) if chosen else ""
             # In table mode only preserve unfinished player edits from hidden inputs.
             if not by_table or checked != bool(key):
                 self.picks[pk] = (checked, key)
+            if by_table or name in self.errors:
+                continue
+            if not checked:
+                # A single choice posts a hidden table even for absent characters.
+                if len(cr["choices"]) == 1:
+                    chosen = None
+            elif chosen is None:
+                chosen = next((t for t in cr["choices"] if t.is_default), None)
+                if chosen:
+                    self.to_club_table.append(cr["character"].name)
+            self._seats[pk] = chosen
         if by_table:
             assigned = set()
             for key, table in self.tables.items():
@@ -165,15 +181,12 @@ class SeatingForm(AddMemberForm):
                         self.add_error(None, f"{char.name} is ticked at two tables.")
                     assigned.add(pk)
                     self.picks[pk] = (True, key)
+                    self._seats[pk] = table
         return cleaned
 
     def seats(self):
-        """A tick without a table counts as absent."""
-        seats = dict.fromkeys(self.characters)
-        for pk, (checked, key) in self.picks.items():
-            if checked and key:
-                seats[pk] = self.tables[key]
-        return seats
+        """Return {character pk: table or None}. A character with no table is absent."""
+        return self._seats
 
 
 class RsvpForMemberForm(forms.Form):

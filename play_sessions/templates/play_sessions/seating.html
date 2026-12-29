@@ -18,6 +18,7 @@
 
 <form method="post" id="seating-form" class="mb-4">
   {% csrf_token %}
+  <div id="seating-status" class="visually-hidden" role="status" aria-live="polite"></div>
   <input type="hidden" name="layout" value="{{ layout }}">
   <div class="btn-group mb-3" role="group" aria-label="Seating layout">
     {% for key, label in form.fields.layout.choices %}
@@ -103,7 +104,7 @@
             </div>
           {% else %}
             <label class="wm-attendance-tap">
-              <input type="checkbox" name="came" value="{{ char.pk }}" {% if cr.checked %}checked{% endif %}
+              <input type="checkbox" name="came" data-seating-came data-char="{{ char.pk }}" value="{{ char.pk }}" {% if cr.checked %}checked{% endif %}
                      class="form-check-input wm-attendance-checkbox" aria-label="{{ char.name }} came">
               {% include "components/portrait.html" with character=char size="md" %}
               <span class="wm-attendance-name">
@@ -122,7 +123,8 @@
               <span class="small text-muted w-100 w-sm-auto">{{ cr.choices.0.label }}</span>
             {% else %}
               <label class="visually-hidden" for="id_table_{{ char.pk }}">Table for {{ char.name }}</label>
-              <select name="table-{{ char.pk }}" id="id_table_{{ char.pk }}" class="form-select w-100 mb-2">
+              <select data-seating-table data-char="{{ char.pk }}" data-name="{{ char.name }}"
+                      name="table-{{ char.pk }}" id="id_table_{{ char.pk }}" class="form-select w-100 mb-2">
                 <option value="">Choose a table</option>
                 {% for t in cr.choices %}
                   <option value="{{ t.pk }}"{% if cr.picked == t.pk|stringformat:"s" %} selected{% endif %}>{{ t.label }}</option>
@@ -160,7 +162,7 @@
       {% endif %}
     </section>
   {% endif %}
-  <p class="small text-muted">Anyone left without a table counts as absent.</p>
+  <p class="small text-muted">Anyone left without a table counts as did not come.</p>
   <button type="submit" class="btn btn-primary">Save seating</button>
 </form>
 
@@ -189,6 +191,7 @@
     </table>
   </div>
 {% endif %}
+<script src="{% static 'js/seating.js' %}" defer></script>
 {% endblock %}
 
 {% block extra_scripts %}
