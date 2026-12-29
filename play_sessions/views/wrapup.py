@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.permissions import can_see_gm_details, is_club_admin, is_game_master
@@ -13,7 +14,12 @@ from accounts.scoping import club_get_object_or_404
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from downtime.services import DowntimeError, InsufficientPoints
 from ledger.lines import merged_items
-from ledger.parcels import parcel_from_query, parcels_for, shared_parcels_for
+from ledger.parcels import (
+    parcel_from_query,
+    parcels_for,
+    placed_parcels_for,
+    shared_parcels_for,
+)
 from ledger.services import LedgerError
 from player_characters.access import owns_character
 from player_characters.xp_levels import level_for_xp
@@ -104,6 +110,11 @@ def _split_change(post):
     The flag is true when the post only changed the split, so the page shows again unsaved.
     """
     ids = list(dict.fromkeys(post.getlist("splits")))
+    if post.get("split_use", "").isdigit():
+        new = post["split_use"]
+        if new in ids:
+            return ids, [], True
+        return ids + [new], [new], True
     if post.get("split_do") == "add":
         new = post.get("split_add", "")
         if new.isdigit() and new not in ids:
@@ -114,6 +125,43 @@ def _split_change(post):
     if post.get("split_reset"):
         return ids, [post.get("split_reset")], True
     return ids, [], False
+
+
+def _ticked_location_ids(form):
+    """The pks of the ticked locations: bound data on a post, the initial on a get."""
+    value = form["locations"].value() or []
+    ids = []
+    for v in value:
+        pk = getattr(v, "pk", v)
+        if str(pk).isdigit():
+            ids.append(int(pk))
+    return ids
+
+
+def _location_offers(club, form, selected_parcel):
+    """Placed parcels the GM may use now. Leaves out those already in use on this page."""
+    in_split = {p.pk for p in form.split_parcels}
+    offers = []
+    for parcel in placed_parcels_for(club):
+        if parcel.pk in in_split:
+            continue
+        if selected_parcel is not None and parcel.pk == selected_parcel.pk:
+            continue
+        offers.append({"location": parcel.location, "parcel": parcel})
+    offers.sort(key=lambda o: (o["location"].name.lower(), o["parcel"].name.lower()))
+    return offers
+
+
+def _add_offer_urls(here, offers, form, location_ids):
+    """Per-character offers reload the page: the split and ticked locations stay in the link."""
+    base = [("split", p.pk) for p in form.split_parcels]
+    base += [("location", pk) for pk in location_ids]
+    sep = "&" if "?" in here else "?"
+    for offer in offers:
+        parcel = offer["parcel"]
+        if parcel.is_shared:
+            continue
+        offer["url"] = here + sep + urlencode([*base, ("parcel", parcel.pk)])
 
 
 def _payload_from_data(form):
@@ -302,7 +350,12 @@ def wrapup(request, club_slug, pk):
         split_ids = request.GET.getlist("split")
         if sent_back is not None and not split_ids:
             split_ids = split_ids_from_payload(sent_back.payload)
-        form = WrapupForm(parcel=parcel, split_ids=split_ids, **kwargs)
+        form = WrapupForm(
+            parcel=parcel,
+            split_ids=split_ids,
+            location_ids=request.GET.getlist("location"),
+            **kwargs,
+        )
         if sent_back is not None:
             form.initial_from_payload(sent_back.payload)
 
@@ -314,7 +367,14 @@ def wrapup(request, club_slug, pk):
     requests = open_requests(session, table) if mode == "gm" else []
     wrapup_ticked = set(ticked) if request.method == "POST" else None
     _request_flags(form, requests, wrapup_ticked)
+    offers, offer_location_ids = [], []
+    if mode == "gm" and "locations" in form.fields:
+        offer_location_ids = _ticked_location_ids(form)
+        offers = _location_offers(club, form, parcel)
+        _add_offer_urls(here, offers, form, offer_location_ids)
     context.update(
+        location_offers=offers,
+        offer_location_ids=offer_location_ids,
         form=form,
         here=here,
         parcels=parcels_for(club, one_time=True),
