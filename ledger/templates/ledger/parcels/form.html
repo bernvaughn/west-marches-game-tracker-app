@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static coins %}
+{% load static coins club_time %}
 
 {% block extra_scripts %}
 <script src="{% static 'js/parcel_kind.js' %}" defer></script>
@@ -44,7 +44,7 @@
     <p>Saved total value {{ total_cp|coins }}</p>
     {% if parcel.is_given_out %}
       {% with use=parcel.given_out_wrapup %}
-        <p>Given out in {{ use.session.title }} at {{ use.table.label }} on {{ use.created|date:"SHORT_DATETIME_FORMAT" }} by {{ use.created_by }}. Undo that wrap-up to offer it again.</p>
+        <p>Given out in {{ use.session.title }} at {{ use.table.label }} on {{ use.created|club_datetime:club }} by {{ use.created_by }}. Undo that wrap-up to offer it again.</p>
       {% endwith %}
     {% elif parcel.one_time %}<p>Available</p>{% endif %}
   {% endif %}

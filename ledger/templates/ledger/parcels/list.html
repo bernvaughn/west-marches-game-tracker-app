@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins %}
+{% load coins club_time %}
 
 {% block title %}Loot parcels{% endblock %}
 
@@ -29,7 +29,7 @@
           {% if parcel.is_given_out %}
             {% with use=parcel.given_out_wrapup %}
               <strong>Given out</strong><br>{{ use.session.title }} · {{ use.table.label }}<br>
-              {{ use.created|date:"SHORT_DATETIME_FORMAT" }} by {{ use.created_by }}
+              {{ use.created|club_datetime:club }} by {{ use.created_by }}
             {% endwith %}
           {% elif parcel.one_time %}Available{% else %}—{% endif %}
         </td>
