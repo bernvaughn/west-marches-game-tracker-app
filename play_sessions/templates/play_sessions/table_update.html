@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load once %}
+{% load once static %}
 {% block title %}Review a table update - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Review a table update" back_url=back_url back_label="Back to "|add:session.title %}
@@ -15,10 +15,37 @@
 {% else %}
 <p>Nothing reaches a character until you approve it.</p>
 
+<section class="wm-card p-3 mb-3" aria-label="What {{ proposer }} proposed" data-review-summary>
+  <h2 class="h5">What {{ proposer }} proposed</h2>
+  {% if summary %}
+  <ul class="list-unstyled mb-2">
+    {% for line in summary %}
+    <li class="mb-1"><strong>{{ line.name }}</strong> <span class="text-muted">({{ line.player_name }})</span>:
+      {% if line.no_reward %}no reward at a table their player runs as a guest.{% else %}{% if line.coins_text %}+{{ line.coins_text }}, {% endif %}{% if line.xp %}+{{ line.xp }} XP, {% endif %}{% if line.points %}+{{ line.points }} point{{ line.points|pluralize }}, {% endif %}{% for name, qty in line.items %}{{ qty }} &times; {{ name }}{% if not forloop.last %}, {% endif %}{% empty %}{% if not line.coins_text and not line.xp and not line.points %}no extras{% endif %}{% endfor %}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  {% include "components/empty_state.html" with compact=True text="No one is marked as played." %}
+  {% endif %}
+  {% if recap %}<p class="mb-2"><strong>Recap:</strong> {{ recap|linebreaksbr }}</p>{% endif %}
+  <p class="mb-0 text-body-secondary">{{ give_text }}</p>
+</section>
+
+{% if skipped %}
+<div class="alert alert-warning" role="alert">
+  <p class="mb-1">These characters are in the update but cannot get anything from it:</p>
+  <ul class="mb-0">{% for name, reason in skipped %}<li>{{ name }} {{ reason }}.</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
 <form method="post" class="wm-form" data-submit-once>
   {% csrf_token %}{% once_token %}
   {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
+  <details class="mb-3" data-review-change{% if form_open %} open{% endif %}>
+  <summary class="btn btn-outline-secondary">Change something</summary>
+  <div class="pt-3">
   <div class="row g-2 mb-3">
     <div class="col-12 col-md-4">
       <label class="form-label" for="{{ form.xp_all.id_for_label }}">{{ form.xp_all.label }}</label>
@@ -42,42 +69,38 @@
   </div>
   {% endif %}
 
-  {% if skipped %}
-  <div class="alert alert-warning" role="alert">
-    <p class="mb-1">These characters are in the update but cannot get anything from it:</p>
-    <ul class="mb-0">{% for name, reason in skipped %}<li>{{ name }} {{ reason }}.</li>{% endfor %}</ul>
-  </div>
-  {% endif %}
-
   {% for row in form.rows %}
-  <fieldset class="mb-4" data-wrapup-row="{{ row.character.pk }}">
-    <legend class="h6">{{ row.character.name }} <span class="text-muted">({{ row.player_name }})</span>{% if row.not_yes %} <span class="wm-badge wm-badge--warning">Did not say yes</span>{% endif %}</legend>
-    <div class="row g-2">
-      <div class="col-12">
-        <div class="form-check wm-played-check">
-          {{ row.played }}
-          <label class="form-check-label" for="{{ row.played.id_for_label }}">Played</label>
-        </div>
-      </div>
-      <div class="col-12 col-md-6">
-        <label class="form-label">Coins</label>
-        {{ row.coins }}{{ row.coins.errors }}
-      </div>
-      <div class="col-6 col-md-3">
-        <label class="form-label" for="{{ row.xp.id_for_label }}">XP</label>
-        {{ row.xp }}{{ row.xp.errors }}
-      </div>
-      {% if row.points %}
-      <div class="col-6 col-md-3">
-        <label class="form-label" for="{{ row.points.id_for_label }}">Points</label>
-        {{ row.points }}{{ row.points.errors }}
-      </div>
-      {% endif %}
-      <div class="col-12">
-        {% include "player_characters/characters/_item_rows.html" with formset=row.formset %}
-      </div>
+  {% if row.character.pk in own_ids %}
+  <div class="mb-3" data-wrapup-row="{{ row.character.pk }}" data-review-own>
+    {% if row.is_played %}{{ row.played.as_hidden }}{% endif %}
+    {{ row.formset.management_form }}
+    <p class="mb-0"><strong>{{ row.character.name }}</strong> <span class="text-muted">({{ row.player_name }})</span> gets no reward: their player runs this table as a guest.{% if row.not_yes %} <span class="wm-badge wm-badge--warning">Did not say yes</span>{% endif %}</p>
+  </div>
+  {% elif not row.is_played %}
+  <fieldset class="mb-3 position-relative" data-wrapup-row="{{ row.character.pk }}" data-wrapup-name="{{ row.character.name }}" data-review-not-played>
+    <legend class="visually-hidden">{{ row.character.name }}</legend>
+    <div class="form-check wm-played-check wm-wrapup-played">
+      {{ row.played }}
+      <label class="form-check-label" for="{{ row.played.id_for_label }}">Played</label>
     </div>
+    <details class="wm-wrapup-fold" data-wrapup-fold{% if row.has_errors %} open{% endif %}>
+      <summary><span class="h6">{{ row.character.name }}</span> <span class="text-muted">({{ row.player_name }})</span><br><small class="text-body-secondary">Did not play</small></summary>
+      {% include "play_sessions/_review_row_fields.html" %}
+    </details>
   </fieldset>
+  {% else %}
+  <fieldset class="mb-3 position-relative" data-wrapup-row="{{ row.character.pk }}" data-wrapup-name="{{ row.character.name }}" data-wrapup-two-levels="{{ row.two_level_xp|default_if_none:'' }}">
+    <legend class="visually-hidden">{{ row.character.name }}</legend>
+    <div class="form-check wm-played-check wm-wrapup-played">
+      {{ row.played }}
+      <label class="form-check-label" for="{{ row.played.id_for_label }}">Played</label>{% if row.not_yes %} <span class="wm-badge wm-badge--warning">Did not say yes</span>{% endif %}
+    </div>
+    <details class="wm-wrapup-fold" data-wrapup-fold{% if row.has_errors %} open{% endif %}>
+      <summary><span class="h6">{{ row.character.name }}</span> <span class="text-muted">({{ row.player_name }})</span><br><small class="text-body-secondary" data-wrapup-extras>{{ row.extras_text }}</small></summary>
+      {% include "play_sessions/_review_row_fields.html" %}
+    </details>
+  </fieldset>
+  {% endif %}
   {% endfor %}
 
   <div class="mb-3">
@@ -100,7 +123,9 @@
   </div>
   {% endif %}
 
-  <div class="alert alert-info" aria-live="polite">{{ give_text }}</div>
+  <div class="alert alert-info" aria-live="polite" data-wrapup-give>{{ give_text }}</div>
+  </div>
+  </details>
 
   {% include "components/save_bar_open.html" %}
     <div class="wm-save-bar-note">
@@ -113,5 +138,6 @@
     <button class="btn btn-outline-danger" type="submit" name="action" value="reject">Reject</button>
   {% include "components/save_bar_close.html" %}
 </form>
+<script src="{% static 'js/wrapup_summary.js' %}" defer></script>
 {% endif %}
 {% endblock %}
