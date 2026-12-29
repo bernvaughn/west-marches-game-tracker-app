@@ -16,8 +16,9 @@ def seed(club):
 
 
 PARCELS = {
-    "Goblin hoard": (1500, [("Healing potion", 1), ("Torch", 2)]),
-    "Wolf den spoils": (200, [("Wolf pelt", 2)]),
+    "Dragon's hoard": ("shared", True, 5000, [("Healing potion", 2)]),
+    "Goblin hoard": ("each", False, 1500, [("Healing potion", 1), ("Torch", 2)]),
+    "Wolf den spoils": ("each", False, 200, [("Wolf pelt", 2)]),
 }
 
 
@@ -27,9 +28,11 @@ def seed_parcels(club):
     from .models import LootParcel, LootParcelLine
 
     gm = User.objects.get(email="gm@example.com")
-    for name, (coins, lines) in PARCELS.items():
+    for name, (kind, one_time, coins, lines) in PARCELS.items():
         parcel, created = LootParcel.objects.get_or_create(
-            club=club, name=name, defaults={"coins": coins, "created_by": gm}
+            club=club,
+            name=name,
+            defaults={"kind": kind, "one_time": one_time, "coins": coins, "created_by": gm},
         )
         if not created:
             continue

@@ -191,8 +191,15 @@ def wrapup(request, club_slug, pk):
             return redirect(here)
         return render(request, "play_sessions/wrapup.html", context)
 
-    parcel = parcel_from_query(request) if request.method == "GET" else None
-    kwargs = {"session": session, "club": club, "table": table, "blank_rows": 1}
+    allow_one_time = mode == "gm"
+    parcel = parcel_from_query(request, one_time=allow_one_time)
+    kwargs = {
+        "session": session,
+        "club": club,
+        "table": table,
+        "blank_rows": 1,
+        "allow_one_time": allow_one_time,
+    }
     ticked = ()
     if request.method == "POST":
         form = WrapupForm(request.POST, **kwargs)
@@ -268,8 +275,8 @@ def wrapup(request, club_slug, pk):
     context.update(
         form=form,
         here=here,
-        parcels=parcels_for(club),
-        selected_parcel=parcel_from_query(request),
+        parcels=parcels_for(club, one_time=allow_one_time),
+        selected_parcel=parcel,
         award_points=award_points,
         give_text=form.give_text(),
         wrapup_requests=requests,

@@ -7,13 +7,23 @@ from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
 
 from .models import LootParcel
-from .parcels import DUPLICATE_NAME, ParcelForm, ParcelLineFormSet, check_not_empty, parcels_for
+from .parcels import DUPLICATE_NAME, ParcelForm, ParcelLineFormSet, check_not_empty, parcel_total_cp
 
 
 @admin_or_gm_required
 def parcel_list(request, club_slug):
     """List all loot parcels for a club."""
-    parcels = parcels_for(request.club).prefetch_related("lines__item")
+    parcels = (
+        LootParcel.objects.for_club(request.club)
+        .select_related(
+            "given_out_wrapup__session",
+            "given_out_wrapup__table__gm",
+            "given_out_wrapup__created_by",
+        )
+        .prefetch_related("lines__item")
+    )
+    for parcel in parcels:
+        parcel.total_cp = parcel_total_cp(parcel)
     return render(request, "ledger/parcels/list.html", {"parcels": parcels, "club": request.club})
 
 
@@ -40,9 +50,12 @@ def parcel_delete(request, club_slug, pk):
     return redirect("ledger:parcels", club_slug=request.club.slug)
 
 
+@transaction.atomic
 def _form_view(request, parcel):
     club = request.club
     if request.method == "POST":
+        if parcel:
+            parcel = LootParcel.objects.select_for_update().get(pk=parcel.pk)
         form = ParcelForm(request.POST, instance=parcel, club=club)
         formset = ParcelLineFormSet(
             request.POST, instance=parcel, prefix="line", form_kwargs={"club": club}
@@ -56,6 +69,8 @@ def _form_view(request, parcel):
                         if parcel is None:
                             saved.club = club
                             saved.created_by = request.user
+                        if not saved.one_time:
+                            saved.given_out_wrapup = None
                         saved.save()
                         formset.instance = saved
                         formset.save()
@@ -76,6 +91,7 @@ def _form_view(request, parcel):
     more = spares[1:]
     context = {
         "form": form,
+        "total_cp": parcel_total_cp(parcel) if parcel else 0,
         "formset": formset,
         "club": club,
         "parcel": parcel,

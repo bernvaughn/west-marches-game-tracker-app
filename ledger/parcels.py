@@ -4,6 +4,7 @@ from django.db.models import Q
 from django.forms import BaseInlineFormSet, ModelForm, inlineformset_factory
 
 from accounts.scoping import club_get_object_or_404
+from downtime.ev import item_value_cp
 from items.models import Item
 from items.widgets import ItemPickerWidget
 
@@ -21,11 +22,20 @@ class ParcelForm(ModelForm):
 
     class Meta:
         model = LootParcel
-        fields = ["name", "coins"]
+        fields = ["kind", "name", "coins", "one_time"]
+        widgets = {"kind": forms.RadioSelect}
 
     def __init__(self, *args, club=None, **kwargs):
         self.club = club
         super().__init__(*args, **kwargs)
+
+        if self.is_bound and "kind" not in self.data:
+            # Older clients post only the name, coins and lines.
+            self.data = self.data.copy()
+            self.data["kind"] = self.instance.kind
+            self.data["one_time"] = self.instance.one_time
+        if self["kind"].value() == LootParcel.Kind.SHARED:
+            self.fields["coins"].label = "Coins for the table"
 
     def clean_name(self):
         name = (self.cleaned_data.get("name") or "").strip()
@@ -81,9 +91,18 @@ def check_not_empty(form, formset):
         form.add_error(None, NOT_EMPTY)
 
 
-def parcels_for(club):
-    """Return all loot parcels for a club, ordered by name and ID."""
-    return LootParcel.objects.for_club(club).order_by("name", "id")
+def parcel_total_cp(parcel):
+    return parcel.coins + sum(
+        item_value_cp(line.item, line.quantity) for line in parcel.lines.all()
+    )
+
+
+def parcels_for(club, *, one_time=False):
+    """Only a GM wrap-up can record a one-time use."""
+    parcels = LootParcel.objects.for_club(club).filter(
+        kind=LootParcel.Kind.EACH, given_out_wrapup=None
+    )
+    return parcels if one_time else parcels.filter(one_time=False)
 
 
 def parcel_prefill(parcel):
@@ -96,12 +115,15 @@ def parcel_prefill(parcel):
     return {"coins": parcel.coins, "lines": lines}
 
 
-def parcel_from_query(request):
+def parcel_from_query(request, *, one_time=False):
     """Return the club's parcel named by ?parcel=, None when absent, 404 when not the club's."""
     parcel_id = request.GET.get("parcel", "")
     if not parcel_id.isdigit():
         return None
-    return club_get_object_or_404(request, LootParcel, pk=int(parcel_id))
+    parcel = club_get_object_or_404(request, LootParcel, pk=int(parcel_id))
+    if parcel.is_shared or parcel.is_given_out or (parcel.one_time and not one_time):
+        return None
+    return parcel
 
 
 ParcelLineFormSet = inlineformset_factory(
