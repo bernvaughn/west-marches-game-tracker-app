@@ -36,9 +36,9 @@ def test_retired_tag_gate_still_matches_owned_items(character, action, item, mak
     tag = ItemTag.objects.create(club=action.club, name="light", retired=True)
     choice = make_choice(make_adventure, action, {"tag": tag})
     record(character, "award", [Line(item=item, quantity=1)])
-    assert gate_state(character, choice) == (LOCKED, "Needs an item tagged light")
+    assert gate_state(character, choice) == (LOCKED, "Needs a light item")
     item.tags.add(tag)
-    assert gate_state(character, choice) == (OPEN, "Needs an item tagged light")
+    assert gate_state(character, choice) == (OPEN, "Needs a light item")
 
 
 @pytest.mark.parametrize(("score", "state"), [(None, HIDDEN), (11, HIDDEN), (12, OPEN), (30, OPEN)])
@@ -46,3 +46,11 @@ def test_ability_gate_uses_current_score(character, action, make_adventure, scor
     character.strength = score
     choice = make_choice(make_adventure, action, {"ability": "strength", "min": 12})
     assert gate_state(character, choice) == (state, "Needs Strength 12 or more")
+
+
+def test_tag_item_phrase_uses_an_before_a_vowel():
+    from downtime.adventure.gates import tag_item_phrase
+
+    assert tag_item_phrase("metal") == "a metal item"
+    assert tag_item_phrase("iron") == "an iron item"
+    assert tag_item_phrase("Orc") == "an Orc item"

@@ -369,7 +369,7 @@ def test_retired_tag_gate_still_matches_held_item(club, item, player):
 
     state = gate_state(character, choice)
     assert state.state == "open"
-    assert state.requirement == f"Needs an item tagged {tag.name}"
+    assert state.requirement == f"Needs a {tag.name} item"
 
 
 def test_tag_list_warns_about_retired_gated_tag(club, item):

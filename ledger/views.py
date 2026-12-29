@@ -15,6 +15,7 @@ from player_characters.selection import selected_character
 from rewards.models import RewardGrant
 
 from .filters import LedgerFilterForm
+from .lines import merge_item_lines
 from .models import LedgerEntry, LedgerLine
 
 PAGE_SIZE = 50
@@ -315,7 +316,7 @@ def character_history(request, club_slug, pk):
                 "kind_display": kind_display,
                 "reverses_id": e.reverses_id,
                 "entry": e,
-                "lines": list(e.lines.all()),
+                "lines": merge_item_lines(e.lines.all()),
                 "created_by": e.created_by,
                 "via_agent": e.via_agent,
             }

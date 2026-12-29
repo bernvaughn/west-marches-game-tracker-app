@@ -70,7 +70,7 @@ def test_two_waiting_on_sheet_and_downtime(club, character, player, login, setup
     assert done in sheet
     assert "#choices-waiting" not in sheet
     down = _downtime(login(player), club)
-    assert "2 choices waiting" in down
+    assert "2 level choices to decide later" in down
     assert url in down
     assert "#choices-waiting" not in down
 
@@ -82,7 +82,7 @@ def test_sheet_notice_counts_open_only(club, character, player, login, setup):
     sheet = _sheet(login(player), club, character)
     assert "You have 1 choice to make" in sheet
     assert "1 choice waiting" in sheet
-    assert "1 choice to make · 1 choice waiting" in _downtime(login(player), club)
+    assert "1 level choice to make · 1 to decide later" in _downtime(login(player), club)
 
 
 @pytest.mark.django_db

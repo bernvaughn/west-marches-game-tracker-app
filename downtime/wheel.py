@@ -18,6 +18,10 @@ COLOURS = [
 RADIUS = 100
 SHORT_MAX = 12
 LABEL_RADIUS = 62
+LABEL_MIN = 6
+LABEL_MAX = 10
+LABEL_CHARS = 18
+LABEL_FIT = 76
 NEUTRAL = "var(--wm-neutral)"
 RARE_PERCENT = 10
 CLOSE_FRACTION = 0.15
@@ -25,17 +29,18 @@ EDGE_MARGIN = 0.02
 SECRET_NEIGHBOUR = "something better"
 
 
-def label_font_size(n):
-    """Return the label font size in SVG user units for n slices.
+def _label_text(label, secret):
+    """Return the label as drawn: "?" when secret, else cut to 18 characters."""
+    if secret:
+        return "?"
+    return label if len(label) <= LABEL_CHARS else label[: LABEL_CHARS - 1].rstrip() + "…"
 
-    The SVG viewBox is -110 -110 220 220, so 1 unit = 1/220 of the drawn
-    wheel width. The circumference at the label radius is 2 * pi * 62.
-    Target ~0.45 units per slice; clamp at 6 (the original fixed size).
-    """
-    if n <= 0:
-        return 6
-    size = round(0.45 * 2 * math.pi * LABEL_RADIUS / n, 2)
-    return min(6, max(1, size))
+
+def _label_size(text, angle):
+    """Return the font size in SVG units that fits `text` in a slice of `angle` degrees."""
+    arc = math.radians(angle) * LABEL_RADIUS
+    size = min(LABEL_MAX, 0.6 * arc, LABEL_FIT / (0.6 * len(text)))
+    return round(size, 2)
 
 
 def _point(angle):
@@ -99,6 +104,8 @@ def wheel_payload(result):
         end = 360.0 if i == len(entries) - 1 else start + angle
         mid = math.radians((start + end) / 2)
         secret = not e.shown
+        label_text = _label_text(e.label, secret)
+        label_size = _label_size(label_text, angle)
         slices.append(
             {
                 "label": "?" if secret else e.label,
@@ -112,6 +119,9 @@ def wheel_payload(result):
                 "colour": NEUTRAL if secret else COLOURS[colour_indexes[i]],
                 "secret": secret,
                 "path": _path(start, end),
+                "label_text": label_text,
+                "label_size": max(label_size, 4) if secret else label_size,
+                "show_label": secret or label_size >= LABEL_MIN,
                 "label_x": round(62 * math.sin(mid), 2),
                 "label_y": round(-62 * math.cos(mid), 2),
                 "label_rotate": round((start + end) / 2 - 90, 2),
@@ -119,7 +129,6 @@ def wheel_payload(result):
         )
         start = end
     chosen = ids.index(result.entry_id)
-    n = len(slices)
     s = slices[chosen]
     landing = None
     if result.roll is not None and s["start"] <= result.roll * 360 < s["end"]:
@@ -136,7 +145,6 @@ def wheel_payload(result):
         "slices": slices,
         "has_roll": landing is not None,
         "close": _close(entries, slices, chosen, landing),
-        "label_size": label_font_size(n),
         "rare_win": s["percent"] <= RARE_PERCENT,
     }
 

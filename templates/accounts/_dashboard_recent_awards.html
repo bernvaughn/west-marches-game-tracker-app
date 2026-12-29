@@ -18,10 +18,7 @@
       {% for award in recent_awards|slice:":2" %}
       <li class="list-group-item py-2">
         <div class="fw-medium small wm-award-lines">
-          {% if award.points %}+{{ award.points }} downtime points{% endif %}
-          {% if award.coins %}{% if award.points %}, {% endif %}{{ award.coins|coins }}{% endif %}
-          {% for name, qty in award.items %}{% if award.points or award.coins or not forloop.first %}, {% endif %}{{ qty }} x {{ name }}{% endfor %}
-          {% if not award.points and not award.coins and not award.items %}—{% endif %}
+          {% if award.points %}+{{ award.points }} downtime points{% endif %}{% if award.coins %}{% if award.points %}, {% endif %}{{ award.coins|coins }}{% endif %}{% for name, qty in award.items %}{% if award.points or award.coins or not forloop.first %}, {% endif %}{{ qty }} x {{ name }}{% endfor %}{% if not award.points and not award.coins and not award.items %}—{% endif %}
         </div>
         <div class="text-muted small mt-1">
           <span class="wm-dashboard-date">{{ award.date }}</span>
