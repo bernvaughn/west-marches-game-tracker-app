@@ -1,4 +1,4 @@
-"""A loot parcel can be found at a map location (U2369)."""
+"""A loot parcel can be found at a map location (U2370)."""
 
 import os
 import subprocess
@@ -13,7 +13,7 @@ from ledger.models import LootParcel
 from ledger.parcels import ParcelForm, placed_parcels_for
 from map.models import HexMap, Location, Tile
 
-pytestmark = pytest.mark.story("U2369")
+pytestmark = pytest.mark.story("U2370")
 
 
 def _location(club, name="Ruin", map_name="Map A"):
