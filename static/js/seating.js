@@ -1,4 +1,5 @@
 (() => {
+  const setup = () => {
   const form = document.getElementById("seating-form");
   if (!form) return;
 
@@ -19,4 +20,7 @@
       }
     });
   }
+  };
+  setup();
+  document.addEventListener("htmx:afterSwap", setup);
 })();

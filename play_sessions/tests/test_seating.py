@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Membership, User
-from play_sessions import core, tables
+from play_sessions import core, hooks_attendance, tables
 from play_sessions.models import (
     AttendanceChange,
     PlayerRSVP,
@@ -59,7 +59,9 @@ def _post(client, club, session, seats):
     return client.post(_url(club, session), data)
 
 
+@pytest.mark.story("U2365")
 def test_access(club, session, game_master, club_admin, player, login, table_a):
+    assert login(player).post(_url(club, session), {"add_all": "1"}).status_code == 403
     assert login(game_master).get(_url(club, session)).status_code == 200
     assert login(club_admin).get(_url(club, session)).status_code == 200
     assert login(player).get(_url(club, session)).status_code == 403
@@ -159,17 +161,18 @@ def test_tick_without_table_uses_club_table(club, session, game_master, login, t
     assert "Aria and Bram sit at Club table" in response.content.decode()
 
 
-@pytest.mark.story("U2363")
+@pytest.mark.story("U2365")
 def test_tick_without_table_when_club_table_locked(
     club, session, game_master, login, table_a, table_b
 ):
-    _, (a,) = _player(club, session, "p@example.com", "Aria")
+    member, (a,) = _player(club, session, "p@example.com", "Aria")
     SessionWrapup.objects.create(
         session=session, table=tables.default_table(session), created_by=game_master
     )
-    response = login(game_master).post(_url(club, session), {"came": [a.pk]}, follow=True)
-    assert "Choose a table for Aria." in response.content.decode()
-    assert not SessionAttendance.objects.exists()
+    response = login(game_master).post(_url(club, session), {"came": [a.pk]})
+    assert response.status_code == 302
+    assert not SessionAttendance.objects.get(character=a).played
+    assert member in hooks_attendance.no_shows(session)
 
 
 def test_note_when_all_on_one_table(club, session, game_master, login, table_a, table_b):
@@ -201,6 +204,7 @@ def test_no_note_when_only_club_table_is_empty(club, session, game_master, login
     assert all_on_one_note(session) == ""
 
 
+@pytest.mark.story("U2365")
 def test_guest_gms_own_character_cannot_sit_at_their_table(club, session, game_master, login):
     guest = User.objects.create_user("guest@example.com", password="pw", display_name="Guest")
     member = Membership.objects.create(user=guest, club=club)
@@ -212,20 +216,118 @@ def test_guest_gms_own_character_cannot_sit_at_their_table(club, session, game_m
     html = client.get(_url(club, session)).content.decode()
     assert f">{other.label}</option>" in html
     assert f">{own.label}</option>" not in html
+    response = client.post(_url(club, session), {"switch": "table"})
+    assert not response.context["form"].by_table[str(own.pk)]
+    response = client.post(_url(club, session), {"layout": "table", f"at-{own.pk}": [mine.pk]})
+    assert "cannot sit at Cellar" in response.content.decode()
+    assert not SessionAttendance.objects.exists()
     _post(client, club, session, [(mine, own)])
     assert not SessionAttendance.objects.filter(character=mine, played=True).exists()
 
 
-def test_add_member_returns_to_seating(club, session, game_master, login, table_a):
-    user = User.objects.create_user("late@example.com", password="pw", display_name="Late")
-    member = Membership.objects.create(user=user, club=club)
-    response = login(game_master).post(_url(club, session), {"add_member": member.pk})
-    assert response.status_code == 302
-    assert response.url == _url(club, session)
-    assert PlayerRSVP.objects.filter(session=session, member=member, answer="yes").exists()
+@pytest.mark.story("U2365")
+def test_add_members_keeps_picks(club, session, game_master, login, table_a, table_b):
+    _, (a,) = _player(club, session, "a@example.com", "Aria")
+    members = [_player(club, session, f"p{i}@example.com", f"Hero{i}")[0] for i in range(3)]
+    PlayerRSVP.objects.filter(member__in=members).delete()
+    PlayerRSVP.objects.create(session=session, member=members[2], answer="maybe")
+    response = login(game_master).post(
+        _url(club, session),
+        {
+            "add": "1",
+            "add_members": [m.pk for m in members],
+            "came": [a.pk],
+            f"table-{a.pk}": table_b.pk,
+        },
+        HTTP_HX_REQUEST="true",
+    )
+    assert response.status_code == 200
+    assert "toast" in response["HX-Trigger"]
+    assert 'id="seating-form"' in response.content.decode()
+    assert PlayerRSVP.objects.filter(session=session, answer="yes").count() == 3
+    assert PlayerRSVP.objects.get(member=members[2]).answer == "maybe"
+    assert len(response.context["rows"]) == 4
+    cr = response.context["form"].characters[a.pk]
+    assert cr["checked"] and cr["picked"] == str(table_b.pk)
+    assert not SessionAttendance.objects.exists()
 
 
 def test_tables_section_link(club, session, game_master, player, login, table_a):
     page = reverse("play_sessions:session_detail", args=[club.slug, session.pk])
     assert "Seat everyone" in login(game_master).get(page).content.decode()
     assert "Seat everyone" not in login(player).get(page).content.decode()
+
+
+@pytest.mark.story("U2365")
+def test_seat_twelve_at_three_tables(club, session, game_master, login, table_a, table_b):
+    players = [_player(club, session, f"user{i}@example.com", f"Hero{i}") for i in range(12)]
+    late = [member.pk for member, _ in players[3:]]
+    PlayerRSVP.objects.filter(member_id__in=late).delete()
+    client = login(game_master)
+    url = _url(club, session)
+    response = client.post(url, {"layout": "table", "add_members": late, "add": "1"})
+    assert response.status_code == 200
+    assert response.content.count(b"Who played here?") == 3
+    assert len(response.context["rows"]) == 12
+    chars = [char.pk for _, (char,) in players]
+    data = {"layout": "table"}
+    for i, table in enumerate((tables.default_table(session), table_a, table_b)):
+        data[f"at-{table.pk}"] = chars[4 * i : 4 * i + 4]
+    response = client.post(url, data)
+    assert response.status_code == 302
+    assert SessionAttendance.objects.filter(played=True).count() == 12
+    for table in (table_a, table_b):
+        assert set(
+            SessionAttendance.objects.filter(table=table).values_list("character_id", flat=True)
+        ) == set(data[f"at-{table.pk}"])
+
+
+@pytest.mark.story("U2365")
+def test_add_all_skips_members_without_characters(
+    club, session, game_master, login, table_a, player, character
+):
+    client = login(game_master)
+    response = client.post(_url(club, session), {"add_all": "1"})
+    assert response.status_code == 200
+    assert PlayerRSVP.objects.get(session=session).member.user == player
+    assert not response.context["form"].characters[character.pk]["checked"]
+
+
+@pytest.mark.story("U2365")
+def test_table_picks_survive_add_and_switch(club, session, game_master, login, table_a, table_b):
+    _, (a, b) = _player(club, session, "a@example.com", "Aria", "Bea")
+    member, _ = _player(club, session, "b@example.com", "Cam")
+    PlayerRSVP.objects.filter(member=member).delete()
+    client = login(game_master)
+    url = _url(club, session)
+    data = {"layout": "table", f"at-{table_a.pk}": [a.pk], f"at-{table_b.pk}": [b.pk]}
+    for action in ({"add": "1", "add_members": [member.pk]}, {"switch": "player"}):
+        response = client.post(url, data | action)
+        assert response.context["form"].picks == {
+            a.pk: (True, str(table_a.pk)),
+            b.pk: (True, str(table_b.pk)),
+        }
+    assert response.context["layout"] == "player"
+    assert not SessionAttendance.objects.exists()
+    assert client.post(url, data).status_code == 302
+    before = set(SessionAttendance.objects.values_list("pk", "character_id", "table_id", "played"))
+    _post(client, club, session, [(a, table_a), (b, table_b)])
+    assert (
+        set(SessionAttendance.objects.values_list("pk", "character_id", "table_id", "played"))
+        == before
+    )
+
+
+@pytest.mark.story("U2365")
+def test_two_tables_rejected(club, session, game_master, login, table_a, table_b):
+    _, (a,) = _player(club, session, "a@example.com", "Aria")
+    response = login(game_master).post(
+        _url(club, session),
+        {
+            "layout": "table",
+            f"at-{table_a.pk}": [a.pk],
+            f"at-{table_b.pk}": [a.pk],
+        },
+    )
+    assert "Aria is ticked at two tables." in response.content.decode()
+    assert not SessionAttendance.objects.exists()
