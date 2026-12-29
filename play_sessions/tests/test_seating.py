@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.utils import timezone
 
@@ -73,10 +74,14 @@ def test_guest_gm_gets_403_but_keeps_table_page(club, session, login, table_a):
     assert client.get(tables.table_link("attendance", own)).status_code == 200
 
 
+@pytest.mark.story("U2363")
 def test_one_post_seats_two_tables(club, session, game_master, login, table_a, table_b):
     _, (a, b) = _player(club, session, "p@example.com", "Aria", "Bram")
     response = _post(login(game_master), club, session, [(a, table_a), (b, table_b)])
     assert response.status_code == 302
+    assert "Seating saved: 2 characters at 2 tables." in [
+        str(m) for m in get_messages(response.wsgi_request)
+    ]
     assert SessionAttendance.objects.get(character=a).table == table_a
     assert SessionAttendance.objects.get(character=b).table == table_b
     assert SessionAttendance.objects.filter(played=True).count() == 2
@@ -122,8 +127,46 @@ def test_locked_tables_are_read_only(club, session, game_master, login, table_a,
     assert not SessionAttendance.objects.filter(character=c, played=True).exists()
 
 
-def test_tick_without_table_is_an_error(club, session, game_master, login, table_a, table_b):
+@pytest.mark.story("U2363")
+def test_table_without_tick_counts_as_came(club, session, game_master, login, table_a):
     _, (a,) = _player(club, session, "p@example.com", "Aria")
+    response = login(game_master).post(
+        _url(club, session), {f"table-{a.pk}": table_a.pk}, follow=True
+    )
+    assert SessionAttendance.objects.get(character=a, played=True).table == table_a
+    assert "Seating saved: 1 character at 1 table." in response.content.decode()
+
+
+@pytest.mark.story("U2363")
+def test_hidden_table_without_tick_does_not_seat_anyone(club, session, game_master, login):
+    _, (a,) = _player(club, session, "p@example.com", "Aria")
+    table = tables.default_table(session)
+    response = login(game_master).post(
+        _url(club, session), {f"table-{a.pk}": table.pk}, follow=True
+    )
+    assert not SessionAttendance.objects.filter(played=True).exists()
+    assert "Seating saved: no one is seated." in response.content.decode()
+
+
+@pytest.mark.story("U2363")
+def test_tick_without_table_uses_club_table(club, session, game_master, login, table_a):
+    _, (a, b) = _player(club, session, "p@example.com", "Aria", "Bram")
+    response = login(game_master).post(_url(club, session), {"came": [a.pk, b.pk]}, follow=True)
+    assert (
+        SessionAttendance.objects.filter(played=True, table=tables.default_table(session)).count()
+        == 2
+    )
+    assert "Aria and Bram sit at Club table" in response.content.decode()
+
+
+@pytest.mark.story("U2363")
+def test_tick_without_table_when_club_table_locked(
+    club, session, game_master, login, table_a, table_b
+):
+    _, (a,) = _player(club, session, "p@example.com", "Aria")
+    SessionWrapup.objects.create(
+        session=session, table=tables.default_table(session), created_by=game_master
+    )
     response = login(game_master).post(_url(club, session), {"came": [a.pk]}, follow=True)
     assert "Choose a table for Aria." in response.content.decode()
     assert not SessionAttendance.objects.exists()
@@ -134,7 +177,9 @@ def test_note_when_all_on_one_table(club, session, game_master, login, table_a, 
     client = login(game_master)
     data = {"came": [a.pk, b.pk], f"table-{a.pk}": table_a.pk, f"table-{b.pk}": table_a.pk}
     response = client.post(_url(club, session), data, follow=True)
-    assert "Seating saved. All 2 are on Alpha." in response.content.decode()
+    assert (
+        "Seating saved: 2 characters at 1 table. All 2 are on Alpha." in response.content.decode()
+    )
     assert SessionAttendance.objects.filter(played=True).count() == 2
     assert all_on_one_note(session) == "All 2 are on Alpha."
     page = client.get(_url(club, session)).content.decode()
