@@ -12,6 +12,7 @@ from accounts.permissions import can_see_gm_details, is_club_admin, is_game_mast
 from accounts.scoping import club_get_object_or_404
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from downtime.services import DowntimeError, InsufficientPoints
+from ledger.lines import merged_items
 from ledger.parcels import parcel_from_query, parcels_for
 from ledger.services import LedgerError
 from player_characters.access import owns_character
@@ -47,7 +48,7 @@ def wrapup_summary(wrapup):
     def row(character):
         return rows.setdefault(
             character.pk,
-            {"character": character, "coins": 0, "items": {}, "xp": 0, "points": 0},
+            {"character": character, "coins": 0, "items": [], "xp": 0, "points": 0},
         )
 
     for entry in wrapup.ledger_entries.all():
@@ -56,14 +57,13 @@ def wrapup_summary(wrapup):
             if line.coins:
                 r["coins"] += line.coins
             if line.item_id:
-                item, qty = r["items"].get(line.item_id, (line.item, 0))
-                r["items"][line.item_id] = (item, qty + line.quantity)
+                r["items"].append(line)
     for entry in wrapup.point_entries.all():
         row(entry.character)["points"] += entry.delta
     for award in wrapup.xp_awards.all():
         row(award.character)["xp"] += award.amount
     for r in rows.values():
-        r["items"] = list(r["items"].values())
+        r["items"] = merged_items(r["items"])
     ordered = sorted(rows.values(), key=lambda r: r["character"].name.lower())
     return {"wrapup": wrapup, "by": wrapup.created_by, "when": wrapup.created, "rows": ordered}
 
