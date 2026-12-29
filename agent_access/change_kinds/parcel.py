@@ -142,40 +142,40 @@ def _write(parcel, data):
         )
 
 
-@transaction.atomic
 def apply(change, actor):
-    payload = change.effective_payload
-    parcel = None
-    if change.kind == "parcel_update":
-        parcel = _editable(change.club, payload, lock=True)
-        if _state(parcel) != change.before:
-            raise ChangeInvalid("The parcel changed after the proposal was made.")
-    data = _validate(change.club, payload, parcel)
-    if parcel is None:
-        parcel = LootParcel(club=change.club, created_by=actor)
-    _write(parcel, data)
-    change.applied = _state(parcel)
-    return parcel
+    with transaction.atomic():
+        payload = change.effective_payload
+        parcel = None
+        if change.kind == "parcel_update":
+            parcel = _editable(change.club, payload, lock=True)
+            if _state(parcel) != change.before:
+                raise ChangeInvalid("The parcel changed after the proposal was made.")
+        data = _validate(change.club, payload, parcel)
+        if parcel is None:
+            parcel = LootParcel(club=change.club, created_by=actor)
+        _write(parcel, data)
+        change.applied = _state(parcel)
+        return parcel
 
 
-@transaction.atomic
 def undo(change, actor):
-    if change.status != change.Status.APPROVED:
-        raise ChangeNotUndoable("Only approved changes can be undone.")
-    parcel = _find(change.club, change.target_id, lock=True)
-    if parcel is None:
-        raise ChangeNotUndoable("The parcel no longer exists.")
-    if parcel.is_given_out:
-        raise ChangeNotUndoable(f"{parcel.name} was already given out.")
-    if _state(parcel) != change.applied:
-        raise ChangeNotUndoable("The parcel changed after approval.")
-    if change.kind == "parcel_create":
-        parcel.delete()
-        return
-    try:
-        _write(parcel, _validate(change.club, change.before, parcel))
-    except ChangeInvalid as exc:
-        raise ChangeNotUndoable(str(exc)) from exc
+    with transaction.atomic():
+        if change.status != change.Status.APPROVED:
+            raise ChangeNotUndoable("Only approved changes can be undone.")
+        parcel = _find(change.club, change.target_id, lock=True)
+        if parcel is None:
+            raise ChangeNotUndoable("The parcel no longer exists.")
+        if parcel.is_given_out:
+            raise ChangeNotUndoable(f"{parcel.name} was already given out.")
+        if _state(parcel) != change.applied:
+            raise ChangeNotUndoable("The parcel changed after approval.")
+        if change.kind == "parcel_create":
+            parcel.delete()
+            return
+        try:
+            _write(parcel, _validate(change.club, change.before, parcel))
+        except ChangeInvalid as exc:
+            raise ChangeNotUndoable(str(exc)) from exc
 
 
 def _display(club, key, value):
