@@ -65,9 +65,9 @@ class LocationForm(forms.ModelForm):
             return
         from ledger.models import LootParcel
 
-        parcels = LootParcel.objects.filter(club=club, given_out_wrapup__isnull=True).select_related(
-            "location__tile__map"
-        )
+        parcels = LootParcel.objects.filter(
+            club=club, given_out_wrapup__isnull=True
+        ).select_related("location__tile__map")
         field = forms.ModelMultipleChoiceField(
             queryset=parcels,
             required=False,

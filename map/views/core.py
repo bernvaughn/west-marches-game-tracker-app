@@ -9,7 +9,6 @@ from django.views import View
 from accounts.htmx import render_modal_or_page
 from accounts.mixins import ClubContextMixin, ClubScopedMixin
 from accounts.permissions import club_member_required
-
 from ledger.models import LootParcel
 
 from ..hexgrid import pan_links, parse_window

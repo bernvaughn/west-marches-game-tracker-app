@@ -3,7 +3,6 @@ from django.urls import reverse
 
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
-
 from ledger.models import LootParcel
 
 from .. import services

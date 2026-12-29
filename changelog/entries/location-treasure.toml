@@ -1,0 +1,3 @@
+summary = "You can now tick loot parcels under Treasure here on a map location, and the tile shows a Holds treasure badge to game masters only."
+audience = "gm"
+stories = ["U2371"]
