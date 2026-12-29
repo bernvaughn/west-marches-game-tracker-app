@@ -10,12 +10,12 @@
 {% if places or chosen %}
 <form method="get" class="mb-3">
   <label for="parcel-location" class="form-label">Found at</label>
-  <select id="parcel-location" name="location" class="form-select w-auto d-inline-block" onchange="this.form.submit()">
+  <select id="parcel-location" name="location" class="form-select w-auto d-inline-block">
     <option value="">All places</option>
     <option value="none"{% if chosen == "none" %} selected{% endif %}>Not placed</option>
     {% for place in places %}<option value="{{ place.pk }}"{% if chosen == place.pk|stringformat:"d" %} selected{% endif %}>{{ place.tile.map.name }}: {{ place.name }}</option>{% endfor %}
   </select>
-  <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button></noscript>
+  <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
 </form>
 {% endif %}
 {% if parcels %}
