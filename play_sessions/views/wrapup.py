@@ -29,7 +29,7 @@ from ..table_updates import (
     validate_payload,
 )
 from ..wrapup import WrapupError, WrapupExists, WrapupNotUndoable, save_wrapup, undo_wrapup
-from ..wrapup_forms import WrapupForm
+from ..wrapup_forms import WrapupForm, split_ids_from_payload
 
 
 def wrapup_summary(wrapup):
@@ -116,8 +116,9 @@ def _split_change(post):
     return ids, [], False
 
 
-def _payload_from_data(data):
-    """Turn the form's wrap-up data into a table update payload. It has no map credits."""
+def _payload_from_data(form):
+    """Turn the form into a table update payload. It has no map credits."""
+    data = form.wrapup_data(splits=False)
     played = [char.pk for char, did in data.played.items() if did]
     lines = []
     for char in data.played:
@@ -140,7 +141,13 @@ def _payload_from_data(data):
             line["items"] = items
         if len(line) > 1:
             lines.append(line)
-    return {"played": played, "characters": lines, "recap": data.recap or ""}
+    payload = {"played": played, "characters": lines, "recap": data.recap or ""}
+    if form.cleaned_data.get("parcel"):
+        payload["parcels"] = [form.cleaned_data["parcel"].pk]
+    splits = form.split_payload()
+    if splits:
+        payload["splits"] = splits
+    return payload
 
 
 @login_required
@@ -209,31 +216,29 @@ def wrapup(request, club_slug, pk):
             return redirect(here)
         return render(request, "play_sessions/wrapup.html", context)
 
-    allow_one_time = mode == "gm"
-    parcel = parcel_from_query(request, one_time=allow_one_time)
+    parcel = parcel_from_query(request, one_time=True)
     kwargs = {
         "session": session,
         "club": club,
         "table": table,
         "blank_rows": 1,
-        "allow_one_time": allow_one_time,
+        "allow_one_time": True,
     }
     ticked = ()
     split_ids, resets, split_only = [], [], False
     leftover_ask = ""
     if request.method == "POST":
         data = request.POST
-        if mode == "gm":
-            split_ids, resets, split_only = _split_change(request.POST)
-            data = request.POST.copy()
-            data.setlist("splits", split_ids)
+        split_ids, resets, split_only = _split_change(request.POST)
+        data = request.POST.copy()
+        data.setlist("splits", split_ids)
         form = WrapupForm(data, split_ids=split_ids, **kwargs)
         if resets:
             for name, value in form.even_split_data(resets).items():
                 data[name] = value
             form = WrapupForm(data, split_ids=split_ids, **kwargs)
         ticked = ticked_pks(request.POST) if mode == "gm" else ()
-        if mode == "gm" and not split_only and form.is_valid():
+        if not split_only and form.is_valid():
             if not request.POST.get("split_leftovers_ok"):
                 leftover_ask = form.leftovers_sentence()
         if split_only or leftover_ask:
@@ -243,7 +248,7 @@ def wrapup(request, club_slug, pk):
             try:
                 with transaction.atomic():
                     use_once_token(request)
-                    payload = _payload_from_data(form.wrapup_data())
+                    payload = _payload_from_data(form)
                     try:
                         cleaned = validate_payload(payload, table, user)
                     except PayloadError as exc:
@@ -294,7 +299,9 @@ def wrapup(request, club_slug, pk):
                     messages.warning(request, sentence)
                 return redirect(here)
     else:
-        split_ids = request.GET.getlist("split") if mode == "gm" else []
+        split_ids = request.GET.getlist("split")
+        if sent_back is not None and not split_ids:
+            split_ids = split_ids_from_payload(sent_back.payload)
         form = WrapupForm(parcel=parcel, split_ids=split_ids, **kwargs)
         if sent_back is not None:
             form.initial_from_payload(sent_back.payload)
@@ -310,12 +317,8 @@ def wrapup(request, club_slug, pk):
     context.update(
         form=form,
         here=here,
-        parcels=parcels_for(club, one_time=allow_one_time),
-        shared_parcels=(
-            [p for p in shared_parcels_for(club) if p not in form.split_parcels]
-            if mode == "gm"
-            else []
-        ),
+        parcels=parcels_for(club, one_time=True),
+        shared_parcels=[p for p in shared_parcels_for(club) if p not in form.split_parcels],
         leftover_ask=leftover_ask,
         selected_parcel=parcel,
         award_points=award_points,

@@ -11,12 +11,14 @@ from django.utils import timezone
 from accounts.features import feature_enabled
 from accounts.permissions import membership_in
 from items.models import Item
+from ledger.models import LootParcel
 from ledger.services import Line
 from play_sessions.core import character_is_active
 from play_sessions.models import TableUpdate
 from play_sessions.table_access import can_finalize_table
 from play_sessions.tables import table_link, table_wrapup
 from play_sessions.wrapup import WrapupData, save_wrapup
+from play_sessions.wrapup_split import merge_lines, parcel_pieces
 from player_characters.models import Character
 from player_items.models import PlayerNotice
 
@@ -24,6 +26,8 @@ AMOUNT_FIELDS = ("xp", "points", "coins_cp")
 NOT_IN_CLUB = "Character {id} is not a character of this club."
 INACTIVE = "Character {name} ({id}) is {why}, so they cannot be in played."
 ITEM_NOT_OK = "Item {id} is not an item of this club that you can give."
+NOT_A_PARCEL = "Parcel {id} is not a parcel of this club that you can use here."
+GIVEN_OUT = "{name} was already given out."
 
 
 class PayloadError(Exception):
@@ -60,6 +64,7 @@ def _amount(source, key, label, errors):
 LINE_KEY_ORDER = ("character_id", "xp", "points", "coins_cp", "items")
 LINE_KEYS = set(LINE_KEY_ORDER)
 ITEM_KEYS = {"item_id", "quantity"}
+SHARE_KEYS = {"character_id", "coins_cp", "items"}
 
 
 def _shape(payload):
@@ -126,7 +131,95 @@ def _shape(payload):
             items.append({"item_id": item_id, "quantity": quantity})
         line["items"] = items
         lines.append(line)
-    return {"played": played, "characters": lines, "recap": recap}, errors
+    cleaned = {"played": played, "characters": lines, "recap": recap}
+    parcels = _parcel_ids(payload.get("parcels"), errors)
+    splits = _splits(payload.get("splits"), errors)
+    if parcels:
+        cleaned["parcels"] = parcels
+    if splits:
+        cleaned["splits"] = splits
+    return cleaned, errors
+
+
+def _parcel_ids(raw, errors):
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        errors.append("parcels must be a list.")
+        return []
+    ids = []
+    for pid in raw:
+        if not _is_int(pid):
+            errors.append("Each id in parcels must be a whole number.")
+        elif pid not in ids:
+            ids.append(pid)
+    return ids
+
+
+def _share(raw, parcel_id, errors):
+    if not isinstance(raw, dict) or not _is_int(raw.get("character_id")):
+        errors.append(f"Each share of parcel {parcel_id} must be an object with a character_id.")
+        return None
+    cid = raw["character_id"]
+    unknown = sorted(str(k) for k in set(raw) - SHARE_KEYS)
+    if unknown:
+        errors.append(
+            f"A share of parcel {parcel_id} for character {cid} has unknown keys "
+            f"{', '.join(unknown)}. Allowed keys: character_id, coins_cp, items."
+        )
+    share = {"character_id": cid}
+    coins = _amount(raw, "coins_cp", f"coins_cp for character {cid}", errors)
+    if coins is not None:
+        share["coins_cp"] = coins
+    items_raw = raw.get("items") or []
+    if not isinstance(items_raw, list):
+        errors.append(f"items for character {cid} must be a list.")
+        items_raw = []
+    items = []
+    for item_raw in items_raw:
+        if not isinstance(item_raw, dict) or not _is_int(item_raw.get("item_id")):
+            errors.append(f"Each item for character {cid} must have an item_id.")
+            continue
+        quantity = _amount(item_raw, "quantity", f"quantity of item {item_raw['item_id']}", errors)
+        if quantity is None and "quantity" not in item_raw:
+            quantity = 1
+        items.append({"item_id": item_raw["item_id"], "quantity": quantity})
+    share["items"] = items
+    return share
+
+
+def _splits(raw, errors):
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        errors.append("splits must be a list.")
+        return []
+    out = []
+    for entry in raw:
+        if not isinstance(entry, dict) or not _is_int(entry.get("parcel_id")):
+            errors.append("Each entry in splits must be an object with a parcel_id.")
+            continue
+        pid = entry["parcel_id"]
+        if any(done["parcel_id"] == pid for done in out):
+            errors.append(f"Parcel {pid} is in splits more than once.")
+            continue
+        shares_raw = entry.get("shares")
+        if not isinstance(shares_raw, list):
+            errors.append(f"shares of parcel {pid} must be a list.")
+            shares_raw = []
+        shares = []
+        for raw_share in shares_raw:
+            share = _share(raw_share, pid, errors)
+            if share is None:
+                continue
+            if any(s["character_id"] == share["character_id"] for s in shares):
+                errors.append(
+                    f"Parcel {pid} has more than one share for character {share['character_id']}."
+                )
+                continue
+            shares.append(share)
+        out.append({"parcel_id": pid, "shares": shares})
+    return out
 
 
 def validate_payload(payload, table, proposer):
@@ -141,7 +234,9 @@ def validate_payload(payload, table, proposer):
     played = cleaned["played"]
     lines = cleaned["characters"]
 
-    ids = set(played) | {line["character_id"] for line in lines}
+    splits = cleaned.get("splits", [])
+    share_ids = {share["character_id"] for entry in splits for share in entry["shares"]}
+    ids = set(played) | {line["character_id"] for line in lines} | share_ids
     characters = {
         c.pk: c for c in Character.objects.filter(club=club, pk__in=ids).select_related("owner")
     }
@@ -179,12 +274,18 @@ def validate_payload(payload, table, proposer):
     for item_id in sorted(item_ids - good_items):
         errors.append(ITEM_NOT_OK.format(id=item_id))
 
+    _check_parcels(cleaned, club, errors)
+
     if any("points" in line for line in lines) and not feature_enabled(club, "downtime"):
         errors.append("Downtime is off in this club, so a line cannot give points.")
 
     if table.gm_is_guest and proposer is not None and proposer.pk == table.gm_id:
         for line in lines:
             character = characters.get(line["character_id"])
+            if character is not None and character.owner.user_id == proposer.pk:
+                errors.append(f"You cannot give rewards to your own character {character.name}.")
+        for cid in sorted(share_ids):
+            character = characters.get(cid)
             if character is not None and character.owner.user_id == proposer.pk:
                 errors.append(f"You cannot give rewards to your own character {character.name}.")
 
@@ -195,6 +296,87 @@ def validate_payload(payload, table, proposer):
             if item["quantity"] is None:
                 item["quantity"] = 1
     return cleaned
+
+
+def _load_parcels(club, ids):
+    return {
+        p.pk: p
+        for p in LootParcel.objects.for_club(club)
+        .filter(pk__in=ids)
+        .prefetch_related("lines__item")
+    }
+
+
+def _check_parcels(cleaned, club, errors):
+    """Check the one-time parcels and the split shares against the parcels themselves."""
+    picked = cleaned.get("parcels", [])
+    splits = cleaned.get("splits", [])
+    played = set(cleaned["played"])
+    found = _load_parcels(club, set(picked) | {entry["parcel_id"] for entry in splits})
+    for pid in picked:
+        parcel = found.get(pid)
+        if parcel is None or parcel.kind != LootParcel.Kind.EACH or not parcel.one_time:
+            errors.append(NOT_A_PARCEL.format(id=pid))
+        elif parcel.given_out_wrapup_id is not None:
+            errors.append(GIVEN_OUT.format(name=parcel.name))
+    for entry in splits:
+        parcel = found.get(entry["parcel_id"])
+        if parcel is None or parcel.kind != LootParcel.Kind.SHARED:
+            errors.append(NOT_A_PARCEL.format(id=entry["parcel_id"]))
+            continue
+        if parcel.given_out_wrapup_id is not None:
+            errors.append(GIVEN_OUT.format(name=parcel.name))
+            continue
+        pieces = {p.key: p for p in parcel_pieces(parcel)}
+        by_item = {p.item.pk: p for p in pieces.values() if p.item is not None}
+        totals = {}
+        for share in entry["shares"]:
+            cid = share["character_id"]
+            if cid not in played:
+                errors.append(f"Character {cid} has a share of {parcel.name} but is not in played.")
+            coins = share.get("coins_cp")
+            if coins is not None:
+                if coins <= 0:
+                    errors.append(f"coins_cp for character {cid} must be a positive whole number.")
+                else:
+                    totals["coins"] = totals.get("coins", 0) + coins
+            for item in share["items"]:
+                piece = by_item.get(item["item_id"])
+                if piece is None:
+                    errors.append(f"Item {item['item_id']} is not in {parcel.name}.")
+                elif item["quantity"] is None or item["quantity"] <= 0:
+                    errors.append(
+                        f"quantity of item {item['item_id']} must be a positive whole number."
+                    )
+                else:
+                    totals[piece.key] = totals.get(piece.key, 0) + item["quantity"]
+        for key, given in totals.items():
+            piece = pieces.get(key)
+            if piece is None:
+                errors.append(f"{parcel.name} holds no coins.")
+            elif given > piece.total:
+                errors.append(
+                    f"{parcel.name}: you gave out more {piece.name} than the parcel holds."
+                )
+
+
+def taken_parcels(payload, club):
+    """Names of the payload's one-time parcels that are given out or gone."""
+    ids = [pid for pid in payload.get("parcels", []) if isinstance(pid, int)]
+    ids += [
+        entry["parcel_id"]
+        for entry in payload.get("splits", [])
+        if isinstance(entry.get("parcel_id"), int)
+    ]
+    found = _load_parcels(club, ids)
+    names = []
+    for pid in dict.fromkeys(ids):
+        parcel = found.get(pid)
+        if parcel is None:
+            names.append("A parcel")
+        elif parcel.given_out_wrapup_id is not None:
+            names.append(parcel.name)
+    return names
 
 
 def payload_to_wrapup_data(payload, table):
@@ -222,7 +404,37 @@ def payload_to_wrapup_data(payload, table):
             data.xp[character] = line["xp"]
         if "points" in line:
             data.points[character] = line["points"]
+    _add_parcels(data, payload, club, characters)
     return data
+
+
+def _add_parcels(data, payload, club, characters):
+    """Merge the split shares into each character's loot and list the one-time parcels."""
+    ids = list(payload.get("parcels", []))
+    ids += [entry["parcel_id"] for entry in payload.get("splits", [])]
+    found = _load_parcels(club, ids)
+    for pid in payload.get("parcels", []):
+        if pid in found:
+            data.parcels.append(found[pid])
+    for entry in payload.get("splits", []):
+        parcel = found.get(entry["parcel_id"])
+        if parcel is None:
+            continue
+        if parcel.one_time:
+            data.parcels.append(parcel)
+        items = {p.item.pk: p.item for p in parcel_pieces(parcel) if p.item is not None}
+        for share in entry["shares"]:
+            character = characters.get(share["character_id"])
+            if character is None:
+                continue
+            loot = list(data.loot.get(character, []))
+            if share.get("coins_cp"):
+                loot.append(Line(coins=share["coins_cp"]))
+            for item in share["items"]:
+                if item["item_id"] in items:
+                    loot.append(Line(item=items[item["item_id"]], quantity=item["quantity"]))
+            if loot:
+                data.loot[character] = merge_lines(loot)
 
 
 class UpdateDecided(Exception):
