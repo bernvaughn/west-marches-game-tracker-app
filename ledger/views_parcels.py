@@ -5,6 +5,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
+from map.models import Location
 
 from .models import LootParcel
 from .parcels import DUPLICATE_NAME, ParcelForm, ParcelLineFormSet, check_not_empty, parcel_total_cp
@@ -16,15 +17,31 @@ def parcel_list(request, club_slug):
     parcels = (
         LootParcel.objects.for_club(request.club)
         .select_related(
+            "location",
             "given_out_wrapup__session",
             "given_out_wrapup__table__gm",
             "given_out_wrapup__created_by",
         )
         .prefetch_related("lines__item")
     )
+    places = (
+        Location.objects.for_club(request.club)
+        .filter(loot_parcels__isnull=False)
+        .select_related("tile__map")
+        .order_by("tile__map__name", "name")
+        .distinct()
+    )
+    chosen = request.GET.get("location", "")
+    if chosen == "none":
+        parcels = parcels.filter(location=None)
+    elif chosen.isdigit() and any(p.pk == int(chosen) for p in places):
+        parcels = parcels.filter(location_id=int(chosen))
+    else:
+        chosen = ""
     for parcel in parcels:
         parcel.total_cp = parcel_total_cp(parcel)
-    return render(request, "ledger/parcels/list.html", {"parcels": parcels, "club": request.club})
+    context = {"parcels": parcels, "club": request.club, "places": places, "chosen": chosen}
+    return render(request, "ledger/parcels/list.html", context)
 
 
 @admin_or_gm_required

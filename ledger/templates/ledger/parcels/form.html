@@ -39,6 +39,7 @@
     {% for f in rows_more %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
   </details>
   {% endif %}
+  {{ form.location.as_field_group }}
   {{ form.one_time.as_field_group }}
   {% if parcel %}
     <p>Saved total value {{ total_cp|coins }}</p>
