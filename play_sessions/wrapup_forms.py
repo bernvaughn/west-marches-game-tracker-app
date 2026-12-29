@@ -8,7 +8,7 @@ from django.forms import formset_factory
 from accounts.features import feature_enabled
 from items.models import Item
 from ledger.coins import CoinsField
-from ledger.parcels import parcel_prefill
+from ledger.parcels import parcel_prefill, parcels_for
 from ledger.services import Line
 from map.models import Location, LocationCredit
 from play_sessions.models import SessionAttendance
@@ -210,6 +210,7 @@ class WrapupForm(forms.Form):
         session,
         club,
         parcel=None,
+        allow_one_time=False,
         table=None,
         include_ids=None,
         blank_rows=BLANK_ROWS,
@@ -219,6 +220,15 @@ class WrapupForm(forms.Form):
         super().__init__(data, initial={"recap": recap})
         self.session = session
         self.club = club
+        self.initial_parcel = parcel if parcel and parcel.one_time else None
+        if allow_one_time:
+            self.fields["parcel"] = forms.ModelChoiceField(
+                queryset=parcels_for(club, one_time=True).filter(one_time=True),
+                widget=forms.HiddenInput,
+                required=False,
+                initial=parcel.pk if parcel and parcel.one_time else None,
+                error_messages={"invalid_choice": "This parcel is no longer available."},
+            )
         self.formsets = {}
         self.rows = []
         self.points_on = feature_enabled(club, "downtime")
@@ -425,11 +435,18 @@ class WrapupForm(forms.Form):
                 warnings.append(f"This XP raises {rec['row'].character.name} by 2 or more levels.")
         return warnings
 
+    def one_time_parcel(self):
+        if self.is_bound:
+            return self.cleaned_data.get("parcel")
+        return self.initial_parcel
+
     def wrapup_data(self):
         cleaned = self.cleaned_data
         xp_all = cleaned.get("xp_all") or 0
         points_all = cleaned.get("points_all") or 0
         data = WrapupData(recap=cleaned.get("recap", ""))
+        if parcel := cleaned.get("parcel"):
+            data.parcels.append(parcel)
         data.also_ids = {row.character.pk for row in self.rows if row.not_yes}
         for pk, char in self.characters.items():
             played = bool(cleaned.get(f"c{pk}-played"))

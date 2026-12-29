@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins %}
+{% load coins club_time %}
 
 {% block title %}Loot parcels{% endblock %}
 
@@ -11,17 +11,27 @@
 <div class="table-responsive position-relative">
   <table class="table wm-data-table wm-stack-table wm-parcel-table">
     <thead>
-      <tr><th>Name</th><th>Coins per character</th><th>Items</th><th>Updated</th></tr>
+      <tr><th>Name</th><th>Kind</th><th>Coins</th><th>Items</th><th>Total value</th><th>One-time</th><th>Updated</th></tr>
     </thead>
     <tbody>
       {% for parcel in parcels %}
       <tr>
         <th scope="row"><a href="{% url 'ledger:parcel_edit' club.slug parcel.pk %}">{{ parcel.name }}</a><br><a href="{% url 'ledger:parcel_edit' club.slug parcel.pk %}" class="btn btn-sm btn-outline-secondary mt-1">Edit<span class="visually-hidden"> {{ parcel.name }}</span></a></th>
-        <td data-label="Coins per character"{% if not parcel.coins %} class="wm-stack-blank"{% endif %}>{% if parcel.coins %}{{ parcel.coins|coins }}{% else %}—{% endif %}</td>
+        <td data-label="Kind">{% if parcel.is_shared %}Shared by the table{% else %}Each character{% endif %}</td>
+        <td data-label="{% if parcel.is_shared %}Coins for the table{% else %}Coins per character{% endif %}"{% if not parcel.coins %} class="wm-stack-blank"{% endif %}>{% if parcel.coins %}{{ parcel.coins|coins }}{% else %}—{% endif %}</td>
         <td data-label="Items"{% if not parcel.lines.all %} class="wm-stack-blank"{% endif %}>
           {% for line in parcel.lines.all %}
             <div>{{ line.quantity }} &times; {{ line.item.name }}{% if line.item.retired %} (retired){% endif %}</div>
           {% empty %}—{% endfor %}
+        </td>
+        <td data-label="Total value">{{ parcel.total_cp|coins }} {% if parcel.is_shared %}for the table{% else %}per character{% endif %}</td>
+        <td data-label="One-time"{% if not parcel.one_time %} class="wm-stack-blank"{% endif %}>
+          {% if parcel.is_given_out %}
+            {% with use=parcel.given_out_wrapup %}
+              <strong>Given out</strong><br>{{ use.session.title }} · {{ use.table.label }}<br>
+              {{ use.created|club_datetime:club }} by {{ use.created_by }}
+            {% endwith %}
+          {% elif parcel.one_time %}Available{% else %}—{% endif %}
         </td>
         <td data-label="Updated">{{ parcel.updated|date }}</td>
       </tr>

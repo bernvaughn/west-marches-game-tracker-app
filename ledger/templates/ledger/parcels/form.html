@@ -1,4 +1,9 @@
 {% extends "base.html" %}
+{% load static coins club_time %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/parcel_kind.js' %}" defer></script>
+{% endblock %}
 
 {% block title %}{% if parcel %}Edit loot parcel{% else %}New loot parcel{% endif %}{% endblock %}
 
@@ -14,8 +19,12 @@
       {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
     </div>
   {% endif %}
+  {{ form.kind.as_field_group }}
   {{ form.name.as_field_group }}
-  {{ form.coins.as_field_group }}
+  <div id="parcel-coins" data-each="Coins per character" data-shared="Coins for the table">
+    {{ form.coins.as_field_group }}
+  </div>
+  <p id="parcel-quantities"{% if form.kind.value != "shared" %} hidden{% endif %}>Item quantities are totals for the table.</p>
   <h2 class="h5 mt-3">Items</h2>
   {{ formset.management_form }}
   {% if formset.non_form_errors %}
@@ -29,6 +38,15 @@
     <summary>More item rows</summary>
     {% for f in rows_more %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
   </details>
+  {% endif %}
+  {{ form.one_time.as_field_group }}
+  {% if parcel %}
+    <p>Saved total value {{ total_cp|coins }}</p>
+    {% if parcel.is_given_out %}
+      {% with use=parcel.given_out_wrapup %}
+        <p>Given out in {{ use.session.title }} at {{ use.table.label }} on {{ use.created|club_datetime:club }} by {{ use.created_by }}. Undo that wrap-up to offer it again.</p>
+      {% endwith %}
+    {% elif parcel.one_time %}<p>Available</p>{% endif %}
   {% endif %}
   <div class="wm-form-actions">
     <button class="btn btn-primary" type="submit">Save</button>

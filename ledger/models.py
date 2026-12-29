@@ -113,6 +113,22 @@ class LedgerLine(AppendOnlyModel):
 
 
 class LootParcel(models.Model):
+    class Kind(models.TextChoices):
+        EACH = "each", "Each character gets this"
+        SHARED = "shared", "The table shares this"
+
+    kind = models.CharField(
+        max_length=10, choices=Kind.choices, default=Kind.EACH, db_default="each"
+    )
+    one_time = models.BooleanField("One-time", default=False, db_default=False)
+    given_out_wrapup = models.ForeignKey(
+        "play_sessions.SessionWrapup",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="given_out_parcels",
+    )
+
     club_path = "club"
 
     club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="loot_parcels")
@@ -138,6 +154,14 @@ class LootParcel(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_shared(self):
+        return self.kind == self.Kind.SHARED
+
+    @property
+    def is_given_out(self):
+        return self.given_out_wrapup_id is not None
 
 
 class LootParcelLine(models.Model):

@@ -380,3 +380,139 @@ def test_deleting_parcel_leaves_ledger_entries(club, game_master, login, parcel,
     assert response.status_code == 302
 
     assert LedgerEntry.objects.filter(club=club).count() == entry_count
+
+
+# --- Parcel kinds and one-time parcels ---
+
+kind_story = pytest.mark.story("U2367")
+
+
+@pytest.fixture
+def session_wrapup(club, game_master):
+    from django.utils import timezone
+
+    from play_sessions.models import PlaySession, SessionWrapup
+
+    session = PlaySession.objects.create(club=club, title="Night", starts_at=timezone.now())
+    return SessionWrapup.objects.create(session=session, created_by=game_master)
+
+
+def _parcel_post(item, **extra):
+    data = {
+        "name": "Hoard",
+        "kind": "shared",
+        "coins_pp": 0,
+        "coins_gp": 0,
+        "coins_sp": 0,
+        "coins_cp": 100,
+        "line-TOTAL_FORMS": 1,
+        "line-INITIAL_FORMS": 0,
+        "line-0-item": item.pk,
+        "line-0-quantity": 2,
+    }
+    data.update(extra)
+    return data
+
+
+@kind_story
+@pytest.mark.parametrize("who", ["game_master", "club_admin"])
+def test_gm_and_admin_make_both_kinds(request, club, login, item, who):
+    client = login(request.getfixturevalue(who))
+    url = reverse("ledger:parcel_create", args=[club.slug])
+    assert client.post(url, _parcel_post(item, one_time="on")).status_code == 302
+    assert client.post(url, _parcel_post(item, name="Each", kind="each")).status_code == 302
+    shared = LootParcel.objects.get(name="Hoard")
+    each = LootParcel.objects.get(name="Each")
+    assert (shared.kind, shared.one_time) == ("shared", True)
+    assert (each.kind, each.one_time) == ("each", False)
+
+
+@kind_story
+def test_non_gm_cannot_make_a_parcel(club, player, login, item):
+    url = reverse("ledger:parcel_create", args=[club.slug])
+    assert login(player).post(url, _parcel_post(item)).status_code == 403
+
+
+@kind_story
+def test_coins_label_follows_kind(club, game_master, parcel, login):
+    from ledger.parcels import ParcelForm
+
+    assert ParcelForm(club=club).fields["coins"].label == "Coins per character"
+    shared = ParcelForm({"kind": "shared", "name": "x"}, club=club)
+    assert shared.fields["coins"].label == "Coins for the table"
+    parcel.kind = "shared"
+    assert ParcelForm(instance=parcel, club=club).fields["coins"].label == "Coins for the table"
+
+
+@kind_story
+def test_old_row_is_each_and_not_one_time(parcel):
+    parcel.refresh_from_db()
+    assert parcel.kind == "each"
+    assert parcel.one_time is False
+    assert parcel.is_given_out is False
+
+
+@kind_story
+def test_list_shows_kind_total_and_given_out(club, game_master, login, parcel, session_wrapup):
+    shared = LootParcel.objects.create(
+        club=club,
+        name="Dragon",
+        coins=10,
+        kind="shared",
+        one_time=True,
+        created_by=game_master,
+    )
+    client = login(game_master)
+    url = reverse("ledger:parcels", args=[club.slug])
+    html = client.get(url).content.decode()
+    assert "Shared by the table" in html
+    assert "Available" in html
+    assert "Given out" not in html
+    shared.given_out_wrapup = session_wrapup
+    shared.save()
+    html = client.get(url).content.decode()
+    assert "Given out" in html
+
+
+@kind_story
+def test_unticking_one_time_clears_the_mark(club, game_master, login, item, session_wrapup):
+    p = LootParcel.objects.create(
+        club=club,
+        name="Hoard",
+        coins=5,
+        one_time=True,
+        given_out_wrapup=session_wrapup,
+        created_by=game_master,
+    )
+    LootParcelLine.objects.create(parcel=p, item=item, quantity=1)
+    url = reverse("ledger:parcel_edit", args=[club.slug, p.pk])
+    data = _parcel_post(item, kind="each", line_INITIAL=0)
+    data.update({"line-INITIAL_FORMS": 1, "line-0-id": p.lines.get().pk, "line-0-parcel": p.pk})
+    assert login(game_master).post(url, data).status_code == 302
+    p.refresh_from_db()
+    assert p.one_time is False
+    assert p.given_out_wrapup is None
+
+
+@kind_story
+def test_picker_excludes_shared_and_one_time(club, game_master, parcel):
+    from ledger.parcels import parcels_for
+
+    shared = LootParcel.objects.create(club=club, name="S", coins=1, kind="shared")
+    once = LootParcel.objects.create(club=club, name="O", coins=1, one_time=True)
+    assert list(parcels_for(club)) == [parcel]
+    assert set(parcels_for(club, one_time=True)) == {parcel, once}
+    assert shared not in parcels_for(club, one_time=True)
+
+
+@kind_story
+def test_club_export_has_the_new_fields(club, game_master, parcel):
+    import io
+    import zipfile
+
+    from core.club_export import build_export
+
+    with zipfile.ZipFile(io.BytesIO(build_export(club))) as z:
+        text = " ".join(z.read(n).decode() for n in z.namelist() if "lootparcel" in n.lower())
+    assert text
+    assert '"kind"' in text and '"one_time"' in text and '"given_out_wrapup"' in text

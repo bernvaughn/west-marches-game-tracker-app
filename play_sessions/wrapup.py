@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from accounts.features import feature_enabled
 from downtime.services import award as award_points
+from ledger.models import LootParcel
 from ledger.services import LedgerError, Line, record_many
 from map.models import Location, LocationCredit
 from map.services import add_to_credit
@@ -41,6 +42,7 @@ class WrapupData:
     xp: dict[Character, int] = field(default_factory=dict)
     points: dict[Character, int] = field(default_factory=dict)
     map_credits: list[tuple[Location, str]] = field(default_factory=list)
+    parcels: list[LootParcel] = field(default_factory=list)
     also_ids: set[int] = field(default_factory=set)
 
 
@@ -132,6 +134,21 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
                 table=table,
                 created_by=by,
             )
+
+            # Claim in a single conditional write. A stale second save rolls back.
+            for parcel in data.parcels:
+                claimed = (
+                    LootParcel.objects.for_club(club)
+                    .filter(
+                        pk=parcel.pk,
+                        kind=LootParcel.Kind.EACH,
+                        one_time=True,
+                        given_out_wrapup=None,
+                    )
+                    .update(given_out_wrapup=wrapup)
+                )
+                if not claimed:
+                    raise WrapupError(f"{parcel.name} was already given out or is unavailable.")
 
             # Recap: the table's own; the club table also keeps the session recap
             if data.recap is not None:
@@ -267,6 +284,7 @@ def undo_wrapup(wrapup: SessionWrapup, by) -> SessionWrapup:
             Character.objects.filter(pk=xp_award.character.pk).update(xp=F("xp") - xp_award.amount)
 
         # Stamp undone
+        wrapup.given_out_parcels.update(given_out_wrapup=None)
         wrapup.undone_at = timezone.now()
         wrapup.undone_by = by
         wrapup.save(update_fields=["undone_at", "undone_by"])
