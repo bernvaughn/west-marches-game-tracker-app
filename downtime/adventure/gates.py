@@ -16,6 +16,12 @@ LOCKED = "locked"
 HIDDEN = "hidden"
 
 
+def tag_item_phrase(tag_name: str) -> str:
+    """Plain words for an item with this tag: "a metal item", "an iron item"."""
+    article = "an" if tag_name[:1].lower() in "aeiou" else "a"
+    return f"{article} {tag_name} item"
+
+
 class GateState(NamedTuple):
     state: str
     requirement: str
@@ -54,5 +60,5 @@ def gate_state(
             met = Item.objects.filter(pk__in=held_ids, tags=choice.gate_tag_id).exists()
         else:
             met = choice.gate_tag_id in held_tag_ids
-        requirement = f"Needs an item tagged {choice.gate_tag.name}"
+        requirement = f"Needs {tag_item_phrase(choice.gate_tag.name)}"
     return GateState(OPEN if met else LOCKED, requirement)

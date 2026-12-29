@@ -57,6 +57,7 @@ def test_tab_reaches_chips_and_space_toggles(transactional_db, live_server, widt
         ctx.add_cookies([{"name": "sessionid", "value": sid, "url": live_server.url}])
         page = ctx.new_page()
         page.goto(live_server.url + URL)
+        page.get_by_text("Filter and sort").click()
         page.locator('#downtime-filters input[name="cost"]').first.focus()
         seen = []
         for _ in range(8):
@@ -75,4 +76,33 @@ def test_tab_reaches_chips_and_space_toggles(transactional_db, live_server, widt
         assert outline != "none"
         page.keyboard.press("Space")
         page.wait_for_url("**cost=2**")
+        browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U2360")
+@pytest.mark.parametrize("width", [375, 1280])
+def test_filter_fold_opens_with_enter_and_does_not_scroll_sideways(
+    transactional_db, live_server, width
+):
+    from playwright.sync_api import sync_playwright
+
+    client = _client()
+    sid = client.cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": width, "height": 800})
+        ctx.add_cookies([{"name": "sessionid", "value": sid, "url": live_server.url}])
+        page = ctx.new_page()
+        page.goto(live_server.url + URL)
+        summary = page.locator("#downtime-filters summary")
+        summary.focus()
+        assert not page.locator("#downtime-filters details").evaluate("e => e.open")
+        page.keyboard.press("Enter")
+        assert page.locator("#downtime-filters details").evaluate("e => e.open")
+        assert page.locator('#downtime-filters input[name="cost"]').first.is_visible()
+        wide = page.evaluate(
+            "() => document.documentElement.scrollWidth > document.documentElement.clientWidth"
+        )
+        assert not wide
         browser.close()

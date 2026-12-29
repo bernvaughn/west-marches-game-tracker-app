@@ -23,7 +23,7 @@ from accounts.plan_limits import plan_allows
 from core.whats_new import badge, local_day, opened_on, since_day
 from downtime import saving, services
 from downtime.adventure.awards import action_awards, load_entries, load_trees
-from downtime.adventure.gates import held_tag_ids
+from downtime.adventure.gates import held_tag_ids, tag_item_phrase
 from downtime.models import AdventureRun, DowntimeAction, DowntimeResult
 from downtime.views.adventure import ContinueAdventureView, StartAdventureView
 from downtime.wheel import wheel_payload
@@ -32,6 +32,7 @@ from ledger.services import item_quantities
 from player_characters import life
 from player_characters.access import owns_character
 
+FOLD_MAX_ACTIONS = 6
 COST_CHOICES = ("1", "2", "3+")
 TYPE_CHOICES = ("adventure", "simple")
 AVAILABILITY_CHOICES = ("now", "upcoming")
@@ -62,7 +63,7 @@ def _used_not_spent(res):
         if choice.gate_kind == "item" and choice.gate_item:
             name = choice.gate_item.name
         elif choice.gate_kind == "tag" and choice.gate_tag:
-            name = f"an item tagged {choice.gate_tag.name}"
+            name = tag_item_phrase(choice.gate_tag.name)
         else:
             continue
         if name not in names:
@@ -345,6 +346,8 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "avail_upcoming": "upcoming" in avails,
             "has_filters": bool(costs or types or avails),
             "sort_cost": sort_cost,
+            "filters_fold": not (costs or types or avails or sort_cost)
+            and len(cards) <= FOLD_MAX_ACTIONS,
             "is_htmx": is_htmx(request),
             "adventures_allowed": plan_allows(request.club, "adventures"),
             "earn_hint": None if is_htmx(request) else _earn_hint(request, character),

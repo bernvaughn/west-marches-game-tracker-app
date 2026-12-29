@@ -166,6 +166,24 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
   border: 1px solid var(--wm-border);
   border-radius: .5rem;
 }
+.wm-downtime-filters-folded {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.wm-downtime-filters-fold > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wm-size-touch);
+  cursor: pointer;
+  list-style: none;
+}
+.wm-downtime-filters-fold > summary::-webkit-details-marker { display: none; }
+.wm-downtime-filters-fold > summary:focus-visible {
+  outline: var(--wm-focus-outline);
+  outline-offset: 2px;
+}
+.wm-downtime-filters-fold[open] > [role="group"] { margin-top: .6rem; }
 .wm-downtime-filters .wm-filter-group {
   display: flex;
   flex-direction: row;
