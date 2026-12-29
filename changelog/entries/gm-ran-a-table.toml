@@ -1,0 +1,3 @@
+summary = "The session page lists who ran each table. If you ran one, the Last session card shows its name and counts you as present."
+audience = "everyone"
+stories = ["U2364"]

@@ -18,7 +18,7 @@ from django.urls import reverse
 
 BUDGETS = {
     "player_sheet": 52,
-    "player_town": 71,  # +2: points line; +1: the "Stand a night watch" weekly limit
+    "player_town": 72,  # +2: points line; +1: night watch limit; +1: "You ran" table
     "player_shops": 37,
     "player_shop": 41,
     "player_quests": 23,
