@@ -21,13 +21,15 @@
   <ul class="list-unstyled mb-2">
     {% for line in summary %}
     <li class="mb-1"><strong>{{ line.name }}</strong> <span class="text-muted">({{ line.player_name }})</span>:
-      {% if line.no_reward %}no reward at a table their player runs as a guest.{% else %}{% if line.coins_text %}+{{ line.coins_text }}, {% endif %}{% if line.xp %}+{{ line.xp }} XP, {% endif %}{% if line.points %}+{{ line.points }} point{{ line.points|pluralize }}, {% endif %}{% for name, qty in line.items %}{{ qty }} &times; {{ name }}{% if not forloop.last %}, {% endif %}{% empty %}{% if not line.coins_text and not line.xp and not line.points %}no extras{% endif %}{% endfor %}{% endif %}
+      {% if line.no_reward %}no reward at a table their player runs as a guest.{% else %}{% if line.coins_text %}+{{ line.coins_text }}, {% endif %}{% if line.xp %}+{{ line.xp }} XP, {% endif %}{% if line.points %}+{{ line.points }} point{{ line.points|pluralize }}, {% endif %}{% for name, qty in line.items %}{{ qty }} &times; {{ name }}{% if not forloop.last %}, {% endif %}{% empty %}{% if not line.coins_text and not line.xp and not line.points and not line.splits %}no extras{% endif %}{% endfor %}{% endif %}
+      {% if not line.no_reward %}{% for parcel_name, text in line.splits %}<br><span data-review-split>From {{ parcel_name }}: {{ text }}</span>{% endfor %}{% endif %}
     </li>
     {% endfor %}
   </ul>
   {% else %}
   {% include "components/empty_state.html" with compact=True text="No one is marked as played." %}
   {% endif %}
+  {% for parcel_name, text in split_left %}<p class="mb-2" data-review-split-left>Unassigned from {{ parcel_name }}: {{ text }}</p>{% endfor %}
   {% if recap %}<p class="mb-2"><strong>Recap:</strong> {{ recap|linebreaksbr }}</p>{% endif %}
   <p class="mb-0 text-body-secondary">{{ give_text }}</p>
 </section>
@@ -41,7 +43,9 @@
 
 <form method="post" class="wm-form" data-submit-once>
   {% csrf_token %}{% once_token %}
-  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% elif taken_text %}<div class="alert alert-warning" role="alert" data-review-taken>{{ taken_text }}</div>{% endif %}
+  {{ form.parcel }}
+  {% for parcel in form.split_parcels %}<input type="hidden" name="splits" value="{{ parcel.pk }}">{% endfor %}
 
   <details class="mb-3" data-review-change{% if form_open %} open{% endif %}>
   <summary class="btn btn-outline-secondary">Change something</summary>

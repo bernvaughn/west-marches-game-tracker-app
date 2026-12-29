@@ -1,2 +1,3 @@
 summary = "A guest game master can now split a shared parcel and pick a one-time parcel on their table's wrap-up. The reviewing GM sees each share, can change it, and the parcel is given out only on approval."
 audience = "gm"
+stories = ["U2369"]

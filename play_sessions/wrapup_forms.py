@@ -16,6 +16,7 @@ from play_sessions.services_attendance import active_characters, attendance_rows
 from play_sessions.tables import default_table
 from play_sessions.wrapup import WrapupData
 from play_sessions.wrapup_split import (
+    COINS,
     even_split,
     left_over,
     left_text,
@@ -184,6 +185,15 @@ class SplitBlock:
 
 def split_name(parcel, character, piece):
     return f"split-{parcel.pk}-c{character.pk}-{piece.key}"
+
+
+def split_ids_from_payload(payload):
+    """Parcel ids of the splits in a table update payload, in order."""
+    return [
+        entry["parcel_id"]
+        for entry in payload.get("splits", [])
+        if isinstance(entry, dict) and isinstance(entry.get("parcel_id"), int)
+    ]
 
 
 class WrapupRow:
@@ -397,15 +407,21 @@ class WrapupForm(forms.Form):
             self.table.gm_is_guest and owner is not None and owner.user_id == self.table.gm_id
         )
 
-    def _attach_splits(self):
-        """Give each row its split targets and inputs, and set the first even split."""
+    def _attach_splits(self, preset=None):
+        """Give each row its split targets and inputs, and set the first split.
+
+        `preset` is {parcel pk: {char pk: {piece key: amount}}}. It replaces the even split.
+        """
+        preset = preset or {}
         self.split_blocks = [SplitBlock(parcel, self) for parcel in self.split_parcels]
         for row in self.rows:
             row.split_target = self._is_split_target(row)
             row.split_groups = []
         targets = [row.character.pk for row in self.rows if row.split_target]
         for block in self.split_blocks:
-            first = even_split(block.pieces, targets)
+            first = preset.get(block.parcel.pk)
+            if first is None:
+                first = even_split(block.pieces, targets)
             for row in self.rows:
                 inputs = []
                 for piece in block.pieces:
@@ -527,6 +543,9 @@ class WrapupForm(forms.Form):
                     },
                 )
         self.marked = self.marked or bool(played & set(self.characters))
+        picked = payload.get("parcels") or []
+        if "parcel" in self.fields and picked and isinstance(picked[0], int):
+            self.fields["parcel"].initial = picked[0]
         self._bound_fields_cache = {}
         rebuilt = []
         for row in self.rows:
@@ -535,7 +554,40 @@ class WrapupForm(forms.Form):
             fresh.has_request = row.has_request
             rebuilt.append(fresh)
         self.rows = sorted(rebuilt, key=lambda row: row.character.pk not in played)
-        self._attach_splits()
+        self._attach_splits(self._preset_from_payload(payload))
+
+    def _preset_from_payload(self, payload):
+        """The saved split amounts as {parcel pk: {char pk: {piece key: amount}}}."""
+        preset = {}
+        for block in self.split_blocks:
+            entry = next(
+                (
+                    e
+                    for e in payload.get("splits", [])
+                    if isinstance(e, dict) and e.get("parcel_id") == block.parcel.pk
+                ),
+                None,
+            )
+            if entry is None:
+                continue
+            by_item = {p.item.pk: p.key for p in block.pieces if p.item is not None}
+            amounts = {}
+            for share in entry.get("shares", []):
+                mine = amounts.setdefault(share.get("character_id"), {})
+                if share.get("coins_cp"):
+                    mine[COINS] = share["coins_cp"]
+                for item in share.get("items", []):
+                    key = by_item.get(item.get("item_id"))
+                    if key is not None:
+                        mine[key] = item.get("quantity") or 0
+            preset[block.parcel.pk] = {
+                row.character.pk: {
+                    piece.key: amounts.get(row.character.pk, {}).get(piece.key, 0)
+                    for piece in block.pieces
+                }
+                for row in self.rows
+            }
+        return preset
 
     def clean(self):
         cleaned = super().clean()
@@ -644,14 +696,39 @@ class WrapupForm(forms.Form):
             return self.cleaned_data.get("parcel")
         return self.initial_parcel
 
-    def wrapup_data(self):
+    def split_payload(self):
+        """The `splits` list of a table update: each target's share, by parcel."""
+        out = []
+        for block in self.split_blocks:
+            shares = []
+            for row in block.targets():
+                share = {"character_id": row.character.pk}
+                items = []
+                for piece in block.pieces:
+                    amount = self.cleaned_data.get(split_name(block.parcel, row.character, piece))
+                    if not amount or amount <= 0:
+                        continue
+                    if piece.is_coins:
+                        share["coins_cp"] = amount
+                    else:
+                        items.append({"item_id": piece.item.pk, "quantity": amount})
+                if items:
+                    share["items"] = items
+                if len(share) > 1:
+                    shares.append(share)
+            out.append({"parcel_id": block.parcel.pk, "shares": shares})
+        return out
+
+    def wrapup_data(self, splits=True):
+        """The wrap-up to save. `splits=False` leaves the split shares out (a guest update)."""
         cleaned = self.cleaned_data
         xp_all = cleaned.get("xp_all") or 0
         points_all = cleaned.get("points_all") or 0
         data = WrapupData(recap=cleaned.get("recap", ""))
         if parcel := cleaned.get("parcel"):
             data.parcels.append(parcel)
-        data.parcels += [b.parcel for b in self.split_blocks if b.parcel.one_time]
+        if splits:
+            data.parcels += [b.parcel for b in self.split_blocks if b.parcel.one_time]
         data.also_ids = {row.character.pk for row in self.rows if row.not_yes}
         for pk, char in self.characters.items():
             played = bool(cleaned.get(f"c{pk}-played"))
@@ -668,7 +745,7 @@ class WrapupForm(forms.Form):
                 item = sub.cleaned_data.get("item")
                 if item is not None:
                     lines.append(Line(item=item, quantity=sub.cleaned_data["quantity"]))
-            split = self._split_lines(pk)
+            split = self._split_lines(pk) if splits else []
             if split:
                 lines = merge_lines(lines + split)
             if lines:

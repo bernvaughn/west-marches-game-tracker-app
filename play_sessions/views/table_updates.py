@@ -27,10 +27,12 @@ from ..table_updates import (
     close_waiting_updates,
     reject_update,
     send_back_update,
+    taken_parcels,
 )
 from ..tables import table_link
 from ..wrapup import WrapupError, WrapupExists
-from ..wrapup_forms import WrapupForm
+from ..wrapup_forms import WrapupForm, split_ids_from_payload
+from ..wrapup_split import join_and
 
 ACTIONS = ("approve", "send_back", "reject")
 
@@ -59,12 +61,25 @@ def _named_ids(payload):
 
 
 def _form(update, session, club, data=None):
+    split_ids = data.getlist("splits") if data is not None else None
+    if split_ids is None:
+        split_ids = split_ids_from_payload(update.payload)
     return WrapupForm(
         data,
         session=session,
         club=club,
         table=update.table,
         include_ids=_named_ids(update.payload),
+        allow_one_time=True,
+        split_ids=split_ids,
+    )
+
+
+def _taken_text(names):
+    verb = "was" if len(names) == 1 else "were"
+    return (
+        f"{join_and(names)} {verb} already used by another table, so you cannot approve "
+        "this update. Send it back so the GM can choose again."
     )
 
 
@@ -127,8 +142,19 @@ def _summary(form, own_ids):
             pk = sub["item"].value()
             if pk:
                 items.append((names.get(str(pk), "An item"), sub["quantity"].value() or 1))
+        shares = []
+        if row.split_target:
+            for block in form.split_blocks:
+                parts = [
+                    piece.text(block.share(row, piece))
+                    for piece in block.pieces
+                    if block.share(row, piece)
+                ]
+                if parts:
+                    shares.append((block.parcel.name, ", ".join(parts)))
         out.append(
             {
+                "splits": shares,
                 "name": row.character.name,
                 "player_name": row.player_name,
                 "no_reward": row.character.pk in own_ids,
@@ -179,6 +205,7 @@ def table_update(request, club_slug, pk, update_pk):
 
     form = None
     note_form = NoteForm()
+    taken = taken_parcels(update.payload, club)
     if request.method == "POST":
         action = request.POST.get("action")
         if action not in ACTIONS:
@@ -188,7 +215,10 @@ def table_update(request, club_slug, pk, update_pk):
             # An agent takes no attendance, so the payload's played list counts as marked.
             played = set(update.payload.get("played", []))
             form.marked = form.marked or bool(played & set(form.characters))
-            if form.is_valid():
+            if taken:
+                form.is_valid()
+                form.add_error(None, _taken_text(taken))
+            elif form.is_valid():
                 try:
                     with transaction.atomic():
                         use_once_token(request)
@@ -251,5 +281,7 @@ def table_update(request, club_slug, pk, update_pk):
         note_form=note_form,
         skipped=_skipped(update, form, club),
         give_text=form.give_text(),
+        taken_text=_taken_text(taken) if taken else "",
+        split_left=[(b.parcel.name, b.unassigned_text) for b in shown.split_blocks],
     )
     return render(request, "play_sessions/table_update.html", context)
