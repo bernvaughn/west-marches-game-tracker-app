@@ -66,9 +66,11 @@ def build_session_day(user, club, now, sessions=None):
     session = session_day_session(club, now, sessions)
     if session is None:
         return None
-    from play_sessions.table_access import state_label
+    from play_sessions.table_access import can_finalize_table, state_label
     from play_sessions.tables import (
         DONE,
+        WAITING,
+        pending_update,
         gm_line,
         my_table,
         shown_tables,
@@ -84,6 +86,13 @@ def build_session_day(user, club, now, sessions=None):
     others = []
     for table in tables:
         state = table_state(table)
+        review_url = None
+        if state == WAITING and can_finalize_table(user, table):
+            update = pending_update(table)
+            if update is not None:
+                review_url = reverse(
+                    "play_sessions:table_update", args=[club.slug, session.pk, update.pk]
+                )
         if mine_table is not None and table.pk == mine_table.pk:
             steps = [
                 ("Take attendance", "attendance", table_characters(table).exists()),
@@ -93,6 +102,7 @@ def build_session_day(user, club, now, sessions=None):
             mine = {
                 "table": table,
                 "state_label": state_label(user, table, state),
+                "review_url": review_url,
                 "steps": [
                     {"label": label, "url": table_link(name, table), "done": done}
                     for label, name, done in steps
@@ -104,6 +114,7 @@ def build_session_day(user, club, now, sessions=None):
                     "label": table.label,
                     "gm_name": table.gm.display_name if table.gm else (gm_line(table) or ""),
                     "state_label": state_label(user, table, state),
+                    "review_url": review_url,
                 }
             )
     from play_sessions.core import can_manage_sessions
