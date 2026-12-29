@@ -34,7 +34,8 @@ def seating(request, club_slug, pk):
     if session.cancelled:
         raise Http404("This session is canceled.")
     layout = request.POST.get("layout") or "player"
-    toast = None
+    notice = ""
+    level = messages.INFO
 
     def build_form(data=None):
         also = listed_maybe_ids(request, session)
@@ -54,7 +55,8 @@ def seating(request, club_slug, pk):
     if form.is_bound:
         if not form.is_valid():
             error = next(iter(form.non_field_errors()), "Check the seating list and try again.")
-            toast = {"message": str(error), "type": "error"}
+            notice = str(error)
+            level = messages.ERROR
         elif "add" in data or "add_all" in request.POST:
             members = (
                 form.fields["add_members"].queryset
@@ -64,11 +66,12 @@ def seating(request, club_slug, pk):
             if members:
                 picks = form.picks
                 add_members(request, session, members)
-                toast = {"message": f"Added {len(members)} to the list.", "type": "success"}
+                notice = f"Added {len(members)} to the list."
+                level = messages.SUCCESS
                 form, rows, also = build_form()
                 form.picks = picks
             else:
-                toast = {"message": "Pick at least one member.", "type": "info"}
+                notice = "Pick at least one member."
         elif request.POST.get("switch") in ("player", "table"):
             layout = request.POST["switch"]
         else:
@@ -82,7 +85,7 @@ def seating(request, club_slug, pk):
                 message = "Seating saved."
                 absent = list(seats.values()).count(None)
                 if absent:
-                    message += f" Marked absent without a table: {absent}."
+                    message += f" {absent} marked absent because they had no table."
                 note = all_on_one_note(session)
                 if note:
                     message += f" {note}"
@@ -107,10 +110,11 @@ def seating(request, club_slug, pk):
         "session_started": session.starts_at <= timezone.now(),
         "page_title": "Seat everyone",
     }
-    if toast and not is_htmx(request):
-        messages.add_message(request, getattr(messages, toast["type"].upper()), toast["message"])
+    if notice and not is_htmx(request):
+        messages.add_message(request, level, notice)
     response = render(request, "play_sessions/seating.html", context)
-    if toast and is_htmx(request):
-        set_hx_headers(response, trigger={"toast": toast})
+    if notice and is_htmx(request):
+        kind = {messages.ERROR: "danger", messages.SUCCESS: "success", messages.INFO: "info"}[level]
+        set_hx_headers(response, trigger={"toast": {"message": notice, "type": kind}})
     patch_vary_headers(response, ["HX-Request"])
     return response

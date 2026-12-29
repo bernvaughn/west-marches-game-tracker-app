@@ -111,6 +111,7 @@ class SeatingForm(AddMemberForm):
             for member in member_field.queryset
             if member.pk not in listed
         ]
+        self.can_add = any(eligible for _, _, eligible in self.candidates)
         self.fields["add_members"] = forms.ModelMultipleChoiceField(
             queryset=member_field.queryset.filter(pk__in=owners - listed),
             required=False,
@@ -143,21 +144,27 @@ class SeatingForm(AddMemberForm):
     def clean(self):
         cleaned = super().clean()
         self.picks = {}
-        if cleaned.get("layout") == "table":
+        by_table = cleaned.get("layout") == "table"
+        came = set(cleaned.get("came", []))
+        for pk in self.characters:
+            checked = str(pk) in came
+            key = cleaned.get(f"table-{pk}")
+            # In table mode only preserve unfinished player edits from hidden inputs.
+            if not by_table or checked != bool(key):
+                self.picks[pk] = (checked, key)
+        if by_table:
+            assigned = set()
             for key, table in self.tables.items():
                 field = f"at-{key}"
                 if field in self.errors:
                     self.add_error(None, f"One of these characters cannot sit at {table.label}.")
                 for value in set(cleaned.get(field, [])):
                     pk = int(value)
-                    if pk in self.picks:
+                    if pk in assigned:
                         char = self.characters[pk]["character"]
                         self.add_error(None, f"{char.name} is ticked at two tables.")
+                    assigned.add(pk)
                     self.picks[pk] = (True, key)
-        else:
-            came = set(cleaned.get("came", []))
-            for pk in self.characters:
-                self.picks[pk] = (str(pk) in came, cleaned.get(f"table-{pk}"))
         return cleaned
 
     def seats(self):

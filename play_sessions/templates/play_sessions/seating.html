@@ -28,6 +28,14 @@
     {% endfor %}
   </div>
   {% if layout == "table" %}
+    {# Keep unfinished player picks across layout switches. #}
+    {% for pk, cr in form.characters.items %}
+      {% if cr.checked and not cr.picked %}
+        <input type="hidden" name="came" value="{{ pk }}">
+      {% elif cr.picked and not cr.checked %}
+        <input type="hidden" name="table-{{ pk }}" value="{{ cr.picked }}">
+      {% endif %}
+    {% endfor %}
     {% for table, candidates in tables %}
       <section class="wm-attendance-group mb-3" data-wm-table="{{ table.label }}">
         <h2 class="h5 wm-attendance-member">{{ table.label }}{% if table.gm %} · {{ table.gm }}{% endif %}</h2>
@@ -56,6 +64,8 @@
         {% endfor %}
         <p class="mx-2" role="status" hidden>No one matches.</p>
       </section>
+    {% empty %}
+      <p>No open tables.</p>
     {% endfor %}
     {% for cr in locked %}
       <p>{{ cr.character.name }} · {{ cr.seat.label }} · Wrap-up {% if cr.seat.wrapups.exists %}done{% else %}sent{% endif %}</p>
@@ -131,7 +141,7 @@
   {% if form.candidates %}
     <section class="wm-attendance-group mb-3">
       <h2 class="h5 wm-attendance-member">Add members</h2>
-      <div class="overflow-auto px-2" style="max-height: 45vh">
+      <div class="wm-bulk-confirm-list px-2">
         {% for member, label, eligible in form.candidates %}
           <label class="wm-attendance-tap">
             <input type="checkbox" name="add_members" value="{{ member.pk }}" class="form-check-input wm-attendance-checkbox"
@@ -140,12 +150,14 @@
           </label>
         {% endfor %}
       </div>
+      {% if form.can_add %}
       <div class="d-flex gap-2 flex-wrap p-2">
         <button type="submit" name="add" value="1" class="btn btn-outline-primary"
                 hx-post="{{ request.path }}" hx-select="#seating-form" hx-target="#seating-form" hx-swap="outerHTML">Add</button>
         <button type="submit" name="add_all" value="1" class="btn btn-outline-secondary"
                 hx-post="{{ request.path }}" hx-select="#seating-form" hx-target="#seating-form" hx-swap="outerHTML">Add everyone who has a character</button>
       </div>
+      {% endif %}
     </section>
   {% endif %}
   <p class="small text-muted">Anyone left without a table counts as absent.</p>
