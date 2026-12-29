@@ -105,6 +105,15 @@ def parcels_for(club, *, one_time=False):
     return parcels if one_time else parcels.filter(one_time=False)
 
 
+def shared_parcels_for(club):
+    """Shared parcels a GM may still split at a table wrap-up."""
+    return (
+        LootParcel.objects.for_club(club)
+        .filter(kind=LootParcel.Kind.SHARED, given_out_wrapup=None)
+        .prefetch_related("lines__item")
+    )
+
+
 def parcel_prefill(parcel):
     """Return coins and lines for a parcel, skipping retired items."""
     lines = []

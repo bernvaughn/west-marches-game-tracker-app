@@ -141,7 +141,6 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
                     LootParcel.objects.for_club(club)
                     .filter(
                         pk=parcel.pk,
-                        kind=LootParcel.Kind.EACH,
                         one_time=True,
                         given_out_wrapup=None,
                     )

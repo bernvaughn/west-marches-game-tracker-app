@@ -72,6 +72,28 @@
     return out;
   }
 
+  // Copper and item count of the shared-parcel shares typed in one row.
+  function splitTotals(row) {
+    var out = { cp: 0, items: 0 };
+    row.querySelectorAll("[data-split-input]").forEach(function (el) {
+      var n = num(el);
+      if (!(n > 0)) return;
+      if (el.dataset.key === "coins") out.cp += n;
+      else out.items += 1;
+    });
+    return out;
+  }
+
+  function coinText(cp) {
+    var parts = [];
+    [["pp", 1000], ["gp", 100], ["sp", 10], ["cp", 1]].forEach(function (pair) {
+      var n = Math.floor(cp / pair[1]);
+      cp -= n * pair[1];
+      if (n) parts.push(n + " " + pair[0]);
+    });
+    return parts.join(" ");
+  }
+
   // Short text for a closed fold: "no extras" or "+2 gp, 1 item".
   function extrasText(row) {
     var parts = [];
@@ -85,7 +107,9 @@
     if (xp > 0) parts.push("+" + xp + " XP");
     var pts = num(row.querySelector('[name$="-points"]'));
     if (pts > 0) parts.push("+" + plural(pts, "point"));
-    var items = Array.prototype.filter.call(
+    var split = splitTotals(row);
+    if (split.cp) parts.push("+" + coinText(split.cp));
+    var items = split.items + Array.prototype.filter.call(
       row.querySelectorAll('[name$="-item"]'),
       function (el) { return el.value !== ""; }
     ).length;
@@ -120,6 +144,8 @@
       }
       var rowCoins = coinsCp(row.querySelectorAll('[name*="-coins_"]'));
       if (rowCoins === null) rowCoins = coinsAll;
+      var split = splitTotals(row);
+      if (split.cp) rowCoins = (rowCoins || 0) + split.cp;
       var coins = rowCoins > 0;
       var need = parseInt(row.dataset.wrapupTwoLevels, 10);
       recs.push({
@@ -132,7 +158,7 @@
         row.querySelectorAll('[name$="-item"]'),
         function (el) { return el.value !== ""; }
       );
-      if (coins || items) loot += 1;
+      if (coins || items || split.items) loot += 1;
     });
     var places = form.querySelectorAll('[name="locations"]:checked').length;
     var count = document.querySelector("[data-who-count]");

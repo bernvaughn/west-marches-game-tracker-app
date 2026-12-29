@@ -8,19 +8,28 @@ from django.forms import formset_factory
 from accounts.features import feature_enabled
 from items.models import Item
 from ledger.coins import CoinsField
-from ledger.parcels import parcel_prefill, parcels_for
+from ledger.parcels import parcel_prefill, parcels_for, shared_parcels_for
 from ledger.services import Line
 from map.models import Location, LocationCredit
 from play_sessions.models import SessionAttendance
 from play_sessions.services_attendance import active_characters, attendance_rows
 from play_sessions.tables import default_table
 from play_sessions.wrapup import WrapupData
+from play_sessions.wrapup_split import (
+    even_split,
+    left_over,
+    left_text,
+    merge_lines,
+    not_assigned_sentence,
+    parcel_pieces,
+)
 from player_characters.forms import BaseItemLineFormSet, ItemLineForm
 from player_characters.xp_levels import MAX_LEVEL, XP_THRESHOLDS, level_for_xp
 
 BLANK_ROWS = 2
 MAX_ITEM_ROWS = 20
 NO_ONE_PLAYED = "Tick at least one character who played."
+NO_PARCEL = "A parcel you chose is no longer available."
 NOT_MARKED = "No one is marked as played yet. Take attendance first."
 FIX_ROWS = "Fix the marked rows."
 ODD_RATIO = 5
@@ -122,6 +131,61 @@ def _amount(bound):
     return n if n and n > 0 else 0
 
 
+def _cp_text(cp):
+    """Copper as '2 gp 5 sp', or '' when zero."""
+    parts = []
+    for factor, unit in zip(_COIN_FACTORS, ("pp", "gp", "sp", "cp"), strict=True):
+        n, cp = divmod(cp, factor)
+        if n:
+            parts.append(f"{n} {unit}")
+    return " ".join(parts)
+
+
+class SplitBlock:
+    """One shared parcel being split: its pieces and who holds what."""
+
+    def __init__(self, parcel, form):
+        self.parcel = parcel
+        self.form = form
+        self.pieces = parcel_pieces(parcel)
+
+    def targets(self):
+        return [row for row in self.form.rows if row.split_target]
+
+    def share(self, row, piece):
+        return _amount(self.form[split_name(self.parcel, row.character, piece)])
+
+    def assigned(self):
+        totals = {}
+        for row in self.targets():
+            for piece in self.pieces:
+                totals[piece.key] = totals.get(piece.key, 0) + self.share(row, piece)
+        return totals
+
+    def left(self):
+        return left_over(self.pieces, self.assigned())
+
+    @property
+    def unassigned_text(self):
+        return left_text(self.pieces, self.left()) or "nothing"
+
+    @property
+    def piece_rows(self):
+        assigned = self.assigned()
+        return [
+            {
+                "piece": piece,
+                "text": piece.text(piece.total),
+                "left": max(piece.total - assigned.get(piece.key, 0), 0),
+            }
+            for piece in self.pieces
+        ]
+
+
+def split_name(parcel, character, piece):
+    return f"split-{parcel.pk}-c{character.pk}-{piece.key}"
+
+
 class WrapupRow:
     """What the template needs for one character."""
 
@@ -133,6 +197,8 @@ class WrapupRow:
         self.xp = form[f"c{character.pk}-xp"]
         self.points = form.fields.get(f"c{character.pk}-points") and form[f"c{character.pk}-points"]
         self.formset = form.formsets[character.pk]
+        self.split_target = False
+        self.split_groups = []
         self.is_played = bool(self.played.value())
         self.not_yes = False
         self.has_request = False
@@ -161,10 +227,35 @@ class WrapupRow:
         return " ".join(parts)
 
     @property
+    def split_cp(self):
+        return sum(
+            _amount(inp["bound"])
+            for group in self.split_groups
+            for inp in group["inputs"]
+            if inp["piece"].is_coins
+        )
+
+    @property
+    def split_item_count(self):
+        return sum(
+            1
+            for group in self.split_groups
+            for inp in group["inputs"]
+            if not inp["piece"].is_coins and _amount(inp["bound"])
+        )
+
+    @property
     def has_value(self):
         xp = _amount(self.xp)
         points = _amount(self.points) if self.points else 0
-        return bool(self.coins_text or xp or points or self._item_count())
+        return bool(
+            self.coins_text
+            or xp
+            or points
+            or self._item_count()
+            or self.split_cp
+            or self.split_item_count
+        )
 
     @property
     def has_errors(self):
@@ -186,13 +277,15 @@ class WrapupRow:
         parts = []
         if self.coins_text:
             parts.append(f"+{self.coins_text}")
+        if self.split_cp:
+            parts.append(f"+{_cp_text(self.split_cp)}")
         xp = _amount(self.xp)
         if xp:
             parts.append(f"+{xp} XP")
         points = _amount(self.points) if self.points else 0
         if points:
             parts.append(f"+{_plural(points, 'point')}")
-        count = self._item_count()
+        count = self._item_count() + self.split_item_count
         if count:
             parts.append(_plural(count, "item"))
         return ", ".join(parts) or "no extras"
@@ -214,6 +307,7 @@ class WrapupForm(forms.Form):
         table=None,
         include_ids=None,
         blank_rows=BLANK_ROWS,
+        split_ids=(),
     ):
         self.table = table or default_table(session)
         recap = self.table.recap or (session.recap if self.table.is_default else "")
@@ -231,6 +325,12 @@ class WrapupForm(forms.Form):
             )
         self.formsets = {}
         self.rows = []
+        self.split_blocks = []
+        self.split_missing = False
+        wanted_splits = [int(v) for v in dict.fromkeys(split_ids) if str(v).isdigit()]
+        found = {p.pk: p for p in shared_parcels_for(club).filter(pk__in=wanted_splits)}
+        self.split_parcels = [found[pk] for pk in wanted_splits if pk in found]
+        self.split_missing = len(found) < len(wanted_splits)
         self.points_on = feature_enabled(club, "downtime")
         self.map_on = feature_enabled(club, "map")
 
@@ -286,6 +386,70 @@ class WrapupForm(forms.Form):
         if include_ids:
             first = set(include_ids)
             self.rows.sort(key=lambda row: row.character.pk not in first)
+        self._attach_splits()
+
+    def _is_split_target(self, row):
+        """A played character, but never the guest GM running this table."""
+        if not row.is_played:
+            return False
+        owner = row.character.owner
+        return not (
+            self.table.gm_is_guest and owner is not None and owner.user_id == self.table.gm_id
+        )
+
+    def _attach_splits(self):
+        """Give each row its split targets and inputs, and set the first even split."""
+        self.split_blocks = [SplitBlock(parcel, self) for parcel in self.split_parcels]
+        for row in self.rows:
+            row.split_target = self._is_split_target(row)
+            row.split_groups = []
+        targets = [row.character.pk for row in self.rows if row.split_target]
+        for block in self.split_blocks:
+            first = even_split(block.pieces, targets)
+            for row in self.rows:
+                inputs = []
+                for piece in block.pieces:
+                    name = split_name(block.parcel, row.character, piece)
+                    field = self.fields.get(name)
+                    if field is None:
+                        field = forms.IntegerField(min_value=0, required=False)
+                        field.widget.attrs.update(
+                            {
+                                "data-split-input": "",
+                                "data-parcel": block.parcel.pk,
+                                "data-key": piece.key,
+                                "data-char": row.character.pk,
+                                "inputmode": "numeric",
+                            }
+                        )
+                        self.fields[name] = field
+                    field.initial = first.get(row.character.pk, {}).get(piece.key, 0)
+                    label = "Coins (cp)" if piece.is_coins else piece.name
+                    inputs.append({"piece": piece, "label": label, "bound": self[name]})
+                if row.split_target:
+                    row.split_groups.append({"block": block, "inputs": inputs})
+
+    def even_split_data(self, parcel_ids):
+        """Field values for a fresh even split of the chosen parcels."""
+        values = {}
+        targets = [row.character.pk for row in self.rows if row.split_target]
+        for block in self.split_blocks:
+            if str(block.parcel.pk) not in {str(i) for i in parcel_ids}:
+                continue
+            first = even_split(block.pieces, targets)
+            for row in self.rows:
+                for piece in block.pieces:
+                    amount = first.get(row.character.pk, {}).get(piece.key, 0)
+                    values[split_name(block.parcel, row.character, piece)] = str(amount)
+        return values
+
+    def leftovers_sentence(self):
+        """'2 Torch and 3 cp are not assigned. Save without them?' or ''."""
+        parts = []
+        for block in self.split_blocks:
+            left = block.left()
+            parts += [piece.text(left[piece.key]) for piece in block.pieces if piece.key in left]
+        return not_assigned_sentence(parts) if parts else ""
 
     def _add_row(self, char, player_name, checked, not_yes=False):
         pk = char.pk
@@ -371,6 +535,7 @@ class WrapupForm(forms.Form):
             fresh.has_request = row.has_request
             rebuilt.append(fresh)
         self.rows = sorted(rebuilt, key=lambda row: row.character.pk not in played)
+        self._attach_splits()
 
     def clean(self):
         cleaned = super().clean()
@@ -380,7 +545,42 @@ class WrapupForm(forms.Form):
             self.add_error(None, NO_ONE_PLAYED)
         if any(not formset.is_valid() for formset in self.formsets.values()):
             self.add_error(None, FIX_ROWS)
+        if self.split_missing:
+            self.add_error(None, NO_PARCEL)
+        self._check_splits(cleaned)
         return cleaned
+
+    def _check_splits(self, cleaned):
+        """Shares of the characters who played may not add up to more than a parcel holds."""
+        for block in self.split_blocks:
+            for piece in block.pieces:
+                given = sum(
+                    cleaned.get(split_name(block.parcel, row.character, piece)) or 0
+                    for row in block.targets()
+                )
+                if given > piece.total:
+                    self.add_error(
+                        None,
+                        f"{block.parcel.name}: you gave out more {piece.name} "
+                        "than the parcel holds.",
+                    )
+
+    def _split_lines(self, pk):
+        lines = []
+        for row in self.rows:
+            if row.character.pk != pk or not row.split_target:
+                continue
+            for group in row.split_groups:
+                for inp in group["inputs"]:
+                    amount = self.cleaned_data.get(inp["bound"].name) or 0
+                    if amount <= 0:
+                        continue
+                    piece = inp["piece"]
+                    if piece.is_coins:
+                        lines.append(Line(coins=amount))
+                    else:
+                        lines.append(Line(item=piece.item, quantity=amount))
+        return lines
 
     @property
     def played_count(self):
@@ -403,6 +603,8 @@ class WrapupForm(forms.Form):
                 points = points_all if points is None else points
             coins = _coins_cp(row.coins.value())
             coins = coins_all if coins is None else coins
+            if row.split_cp:
+                coins = (coins or 0) + row.split_cp
             out.append({"row": row, "xp": xp, "coins": coins, "points": points})
         return out
 
@@ -414,7 +616,9 @@ class WrapupForm(forms.Form):
                 xp.append(rec["xp"])
             if rec["points"] and rec["points"] > 0:
                 points.append(rec["points"])
-            has_items = any(sub["item"].value() for sub in rec["row"].formset.forms)
+            has_items = bool(rec["row"].split_item_count) or any(
+                sub["item"].value() for sub in rec["row"].formset.forms
+            )
             if (rec["coins"] or 0) > 0 or has_items:
                 loot += 1
         places = len(self["locations"].value() or []) if self.map_on else 0
@@ -447,6 +651,7 @@ class WrapupForm(forms.Form):
         data = WrapupData(recap=cleaned.get("recap", ""))
         if parcel := cleaned.get("parcel"):
             data.parcels.append(parcel)
+        data.parcels += [b.parcel for b in self.split_blocks if b.parcel.one_time]
         data.also_ids = {row.character.pk for row in self.rows if row.not_yes}
         for pk, char in self.characters.items():
             played = bool(cleaned.get(f"c{pk}-played"))
@@ -463,6 +668,9 @@ class WrapupForm(forms.Form):
                 item = sub.cleaned_data.get("item")
                 if item is not None:
                     lines.append(Line(item=item, quantity=sub.cleaned_data["quantity"]))
+            split = self._split_lines(pk)
+            if split:
+                lines = merge_lines(lines + split)
             if lines:
                 data.loot[char] = lines
             xp = cleaned.get(f"c{pk}-xp")
