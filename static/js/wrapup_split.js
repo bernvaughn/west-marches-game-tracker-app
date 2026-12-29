@@ -205,16 +205,18 @@
     cancel.focus();
   }
 
-  form.addEventListener("submit", function (event) {
-    var by = event.submitter;
-    if (by && by.name && by.name.indexOf("split_") === 0) return;
+  // Ask on the click, before the submit event starts the busy state of the form.
+  form.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest('button[type="submit"]');
+    if (!button || !form.contains(button)) return;
+    if (button.name && button.name.indexOf("split_") === 0) return;
     if (!okFlag || okFlag.value) return;
     var parts = leftovers();
     if (!parts.length) return;
     event.preventDefault();
     ask(sentence(parts), function () {
       okFlag.value = "1";
-      form.requestSubmit();
+      form.requestSubmit(button);
     });
   });
 
