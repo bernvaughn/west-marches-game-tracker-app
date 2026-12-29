@@ -1,0 +1,3 @@
+summary = "Open the wrap-up from the session or club home to see each table’s players and rewards. The checklist counts tables that gave no loot, and you can mark a game with one table as having no loot."
+audience = "gm"
+stories = ["U236601", "U236602"]

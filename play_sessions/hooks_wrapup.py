@@ -53,7 +53,10 @@ def _table_progress(session):
     active = session.wrapups.filter(undone_at__isnull=True).values_list("table_id", flat=True)
     seated = {pk or default_id for pk in played}
     finished = {pk or default_id for pk in active}
-    remaining = [t for t in rows if t.pk in seated - finished]
+    open_ids = seated - finished
+    remaining = [t for t in rows if t.pk in open_ids]
+    if named and None in open_ids:
+        remaining.insert(0, tables.default_table(session))
     wrapped = seated <= finished if seated else bool(finished)
     return named, wrapped, len(seated), remaining
 
@@ -99,9 +102,11 @@ def wrapup_status(club, session):
     session_day = core.to_club_local(club, session.starts_at).date()
     from rewards import states
 
+    named, wrapped, seated, remaining = _table_progress(session)
     tracked = states.is_tracked(session)
     reward_states = {}
-    if tracked and played_pks:
+    downtime = feature_enabled(club, "downtime")
+    if tracked and played_pks and (not named or downtime):
         reward_states = states.states_for(club, [(pk, session.pk) for pk in played_pks])
 
     def _none_open(reward):
@@ -113,34 +118,32 @@ def wrapup_status(club, session):
                 return False
         return True
 
-    named, wrapped, seated, remaining = _table_progress(session)
     args = [club.slug, session.pk]
     wrapup_url = reverse(
         "play_sessions:wrapup_tables" if named else "play_sessions:wrapup", args=args
     )
-    xp_done = _none_open("xp") if tracked else False
     if named:
         loot_done = xp_done = bool(seated) and wrapped
     elif tracked:
         loot_done = wrapped or _none_open("loot")
+        xp_done = _none_open("xp")
     else:
         from rewards.models import RewardMark
 
         loot_done = wrapped or (
             bool(played_pks)
-            and (
-                LedgerEntry.objects.filter(
-                    club=club,
-                    kind=LedgerEntry.Kind.AWARD,
-                    date=session_day,
-                    character_id__in=played_pks,
-                ).exists()
-                or RewardMark.objects.filter(
-                    session=session, character_id__in=played_pks, reward=states.LOOT
-                ).count()
-                == len(played_pks)
-            )
+            and LedgerEntry.objects.filter(
+                club=club,
+                kind=LedgerEntry.Kind.AWARD,
+                date=session_day,
+                character_id__in=played_pks,
+            ).exists()
         )
+        if played_pks and not loot_done:
+            marked = RewardMark.objects.filter(
+                session=session, character_id__in=played_pks, reward=states.LOOT
+            ).count()
+            loot_done = marked == len(played_pks)
 
     # Newsletter row - only when newsletter feature is available
     newsletter_done = False
@@ -228,7 +231,7 @@ def wrapup_status(club, session):
             }
         )
 
-    if feature_enabled(club, "downtime"):
+    if downtime:
         points_given = (
             not tracked
             and not wrapped

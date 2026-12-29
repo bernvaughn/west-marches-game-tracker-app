@@ -22,11 +22,12 @@ from .wrapup import wrapup_summary
 
 def _table_row(user, table):
     active = tables.table_wrapup(table)
-    state = tables.DONE if active else tables.table_state(table)
+    update = None if active else tables.pending_update(table)
+    state = tables.DONE if active else tables.DRAFT
     review_url = None
-    if state == tables.WAITING and table_access.can_finalize_table(user, table):
-        update = tables.pending_update(table)
-        if update:
+    if update:
+        state = tables.WAITING
+        if table_access.can_finalize_table(user, table):
             review_url = reverse(
                 "play_sessions:table_update",
                 args=[table.session.club.slug, table.session_id, update.pk],
@@ -89,6 +90,6 @@ def no_loot(request, club_slug, pk):
         raise PermissionDenied
     for seat in session.attendance.filter(played=True).select_related("character"):
         mark_nothing(seat.character, session, [RewardMark.Reward.LOOT], request.user)
-    messages.success(request, "No loot this session.")
+    messages.success(request, "You marked this session as having no loot.")
     back = reverse("play_sessions:session_detail", args=[club_slug, pk]) + "#section-wrapup"
     return redirect(safe_next_url(request, request.POST.get("next")) or back)
