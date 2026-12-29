@@ -181,6 +181,21 @@ NEW_PAGES_4 = {
 }  # fmt: skip
 
 
+NEW_PAGES_5 = {
+    "play-sessions-table-update": "gm",
+    "play-sessions-table-update-club-admin": "club_admin",
+}
+
+
+@pytest.mark.story("U2373")
+def test_table_update_pages_are_in_the_list(demo):
+    pages = {page.name: page for page in PAGES}
+    for name, role in NEW_PAGES_5.items():
+        page = pages[name]
+        assert page.role == role
+        assert resolve(page.url(demo)).view_name == "play_sessions:table_update"
+
+
 @pytest.mark.story("U701")
 @pytest.mark.story("U702")
 @pytest.mark.story("U704")
@@ -211,7 +226,7 @@ def test_removing_a_page_is_caught(demo):
     def views(page):
         return {resolve(urlsplit(u(demo)).path).view_name for u in (page.url, page.modal_url) if u}
 
-    for name in NEW_PAGES | NEW_PAGES_2 | NEW_PAGES_3 | NEW_PAGES_4:
+    for name in NEW_PAGES | NEW_PAGES_2 | NEW_PAGES_3 | NEW_PAGES_4 | NEW_PAGES_5.keys():
         page = next(p for p in PAGES if p.name == name)
         others = set().union(*(views(p) for p in PAGES if p.name != name))
         lost = views(page) - others

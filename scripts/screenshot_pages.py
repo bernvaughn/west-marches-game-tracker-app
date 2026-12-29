@@ -448,7 +448,7 @@ def demo_objects() -> SimpleNamespace:
     from ledger.services import available_items
     from map.models import Encounter, HexMap, Location, MapRequest
     from newsletter.models import NewsletterIssue
-    from play_sessions.models import PlaySession, Rumour
+    from play_sessions.models import PlaySession, Rumour, TableUpdate
     from play_tracker.models import PlayCopy
     from player_characters.models import Character
     from quests.models import Quest
@@ -554,6 +554,11 @@ def demo_objects() -> SimpleNamespace:
         parcel=LootParcel.objects.filter(club=club, name="Goblin cave haul").first(),
         wren=Character.objects.get(club=club, name="Wren Thistledown"),
         wrapped_session=PlaySession.objects.get(club=club, title="Ruins of Karth"),
+        table_update=TableUpdate.objects.get(
+            table__session__club=club,
+            status=TableUpdate.Status.PENDING,
+            source=TableUpdate.Source.GUEST,
+        ),
         reward_session=reward_session,
         open_reward_request=open_reward_request,
         pet=Pet.objects.get(character=aria, name="Mittens"),
@@ -798,7 +803,6 @@ EXCLUDED = {
     "items:enchantment_preview": "POST only; the live preview fragment.",
     # play_sessions schedule - club-scoped, need specific session/club state
     "play_sessions:table_add": "POST only.",
-    "play_sessions:table_update": "Needs a pending table update; the review inbox links to it.",
     "play_sessions:table_remove": "POST only.",
     "play_sessions:table_guest": "POST only.",
     "play_sessions:session_cancel": "POST only; cancels a session.",
@@ -919,6 +923,9 @@ def _tile(d):
 
 def _build_pages() -> list[Page]:
     P = Page
+    table_update_url = _c(
+        "play_sessions:table_update", "table_update.table.session_id", "table_update.pk"
+    )
     pages = [
         P("login", "anon", lambda d: reverse("login")),
         P("about", "anon", lambda d: reverse("about")),
@@ -1752,6 +1759,8 @@ def _build_pages() -> list[Page]:
         P("invites-link-poster", "club_admin", _c("invites:link_poster", "invite_link.pk")),
         P("invites-requests", "club_admin", _c("invites:requests")),
         P("review-inbox", "gm", _c("accounts:review_inbox")),
+        P("play-sessions-table-update", "gm", table_update_url),
+        P("play-sessions-table-update-club-admin", "club_admin", table_update_url),
         P(
             "play-sessions-wrapup-tables",
             "gm",
