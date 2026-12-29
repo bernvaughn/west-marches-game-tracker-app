@@ -1,0 +1,15 @@
+{# Placed parcels for the locations the GM ticked. wrapup_offers.js shows and hides the rows. #}
+<div class="mb-3" data-wm-nodraft data-wrapup-offers aria-live="polite">
+  {% for offer in location_offers %}
+  <div data-offer-location="{{ offer.location.pk }}"{% if offer.location.pk not in offer_location_ids %} hidden{% endif %}>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border rounded p-2 mb-2">
+    <span>{{ offer.location.name }} holds: <strong>{{ offer.parcel.name }}</strong>{% if offer.parcel.one_time %} <small class="text-body-secondary">(one-time)</small>{% endif %}</span>
+    {% if offer.parcel.is_shared %}
+    <button type="submit" name="split_use" value="{{ offer.parcel.pk }}" class="btn btn-sm btn-outline-primary" formnovalidate>Use this parcel<span class="visually-hidden"> {{ offer.parcel.name }}</span></button>
+    {% else %}
+    <a class="btn btn-sm btn-outline-primary" href="{{ offer.url }}">Use this parcel<span class="visually-hidden"> {{ offer.parcel.name }}</span></a>
+    {% endif %}
+  </div>
+  </div>
+  {% endfor %}
+</div>

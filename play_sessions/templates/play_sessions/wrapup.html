@@ -169,6 +169,7 @@
       {{ form.credit_kind }}
     </div>
   </div>
+  {% if location_offers %}{% include "play_sessions/_wrapup_offers.html" %}{% endif %}
   {% endif %}
 
   <div class="alert alert-warning" role="status" aria-live="polite" data-wrapup-odd{% if not form.odd_amounts %} hidden{% endif %}>
@@ -184,6 +185,7 @@
 </form>
 <script src="{% static 'js/wrapup_summary.js' %}" defer></script>
 {% if form.marked %}<script src="{% static 'js/wrapup_split.js' %}" defer></script>{% endif %}
+{% if location_offers %}<script src="{% static 'js/wrapup_offers.js' %}" defer></script>{% endif %}
 {% endif %}
 <script src="{% static 'js/form_draft.js' %}" defer></script>
 {% endblock %}

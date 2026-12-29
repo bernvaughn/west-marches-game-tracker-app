@@ -318,6 +318,7 @@ class WrapupForm(forms.Form):
         include_ids=None,
         blank_rows=BLANK_ROWS,
         split_ids=(),
+        location_ids=(),
     ):
         self.table = table or default_table(session)
         recap = self.table.recap or (session.recap if self.table.is_default else "")
@@ -355,6 +356,13 @@ class WrapupForm(forms.Form):
                 required=False,
                 label="Locations to credit",
             )
+            wanted_places = [int(v) for v in location_ids if str(v).isdigit()]
+            if wanted_places and not self.is_bound:
+                self.fields["locations"].initial = list(
+                    Location.objects.for_club(club)
+                    .filter(pk__in=wanted_places)
+                    .values_list("pk", flat=True)
+                )
             self.fields["credit_kind"] = forms.ChoiceField(
                 choices=LocationCredit.Kind.choices,
                 required=False,
