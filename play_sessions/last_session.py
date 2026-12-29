@@ -157,10 +157,17 @@ def build(club, membership, character, now):
         played_row = member_played[0]
     played_as = played_row.character.name if played_row else None
 
-    # A Yes with attendance taken and no seat did not come.
+    # A GM can also play at another table. Only a played seat counts toward milestones.
+    ran_table = None
+    if membership is not None and not attendance_pending:
+        table = session.tables.filter(gm_id=membership.user_id).select_related("gm").first()
+        if table:
+            ran_table = table.label
+
     no_show = (
         membership is not None
         and played_as is None
+        and ran_table is None
         and not attendance_pending
         and PlayerRSVP.objects.filter(
             session=session, member=membership, answer=PlayerRSVP.Answer.YES
@@ -232,6 +239,7 @@ def build(club, membership, character, now):
             "recaps": recaps,
         },
         "played_as": played_as,
+        "ran_table": ran_table,
         "attendance_pending": attendance_pending,
         "no_show": no_show,
         "tally": tally,

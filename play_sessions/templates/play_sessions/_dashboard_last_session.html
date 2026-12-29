@@ -1,6 +1,6 @@
 {% comment %}_dashboard_last_session: Last session card for the player dashboard.
    Context: provider_context.last_session {session: {title, local_start, detail_url, recap, recaps},
-                         played_as, attendance_pending, no_show, tally, milestones, next_milestone, streak, streak_is_best}{% endcomment %}
+                         played_as, ran_table, attendance_pending, no_show, tally, milestones, next_milestone, streak, streak_is_best}{% endcomment %}
 {% load accounts_tags %}
 {% load play_sessions_tags %}
 <div
@@ -43,8 +43,11 @@
         <p class="mb-0">Attendance has not been taken yet.</p>
       {% elif provider_context.last_session.no_show %}
         <p class="mb-0">You said yes but did not come.</p>
-      {% else %}
+      {% elif not provider_context.last_session.ran_table %}
         <p class="mb-0">You did not play.</p>
+      {% endif %}
+      {% if provider_context.last_session.ran_table %}
+        <p class="mb-0">You ran <strong>{{ provider_context.last_session.ran_table }}</strong>.</p>
       {% endif %}
     </div>
 
