@@ -6,7 +6,7 @@
   {% if link_token %}{% url 'join' token=link_token as back_url %}{% endif %}
   {% include "components/page_header.html" with title="Confirm your email" back_url=back_url back_label="Back to the join page" %}
   {% if form %}
-    <p>Choose a new password to keep your account safe if someone else signed up with your email. Your old password will stop working.</p>
+    <p>Choose a new password. This keeps your account safe if someone else signed up with your email. Your old password will stop working.</p>
   {% endif %}
   <p>{% if not form %}Press the button to confirm your email. {% endif %}{% if auto %}You then join the club right away.{% else %}A club admin can then see your request.{% endif %}</p>
   <form method="post" class="wm-form">

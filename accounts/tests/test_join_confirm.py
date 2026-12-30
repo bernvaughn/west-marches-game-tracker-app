@@ -234,7 +234,7 @@ def test_post_needs_csrf_token(link):
     client, user = sign_up(link)
     path = confirm_path_from_mail()
     strict = Client(enforce_csrf_checks=True)
-    assert strict.post(path).status_code == 403
+    assert strict.post(path, NEW_PASSWORD).status_code == 403
     user.refresh_from_db()
     assert user.email_unconfirmed_since is not None
     page = strict.get(path).content.decode()

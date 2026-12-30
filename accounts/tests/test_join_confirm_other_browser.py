@@ -1,5 +1,7 @@
 """Confirm a join request from a second browser."""
 
+from unittest.mock import patch
+
 import pytest
 from django.core.cache import cache
 from django.test import Client
@@ -7,9 +9,10 @@ from django.urls import reverse
 
 from accounts import invites
 from accounts.models import PasswordHistory
+from accounts.signals import EMAIL_RESET
 from accounts.tests import test_join_confirm as signup
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U585")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2388")]
 
 
 @pytest.fixture(autouse=True)
@@ -71,8 +74,12 @@ def test_new_password_replaces_signup_credentials(link, django_capture_on_commit
     history = PasswordHistory.objects.filter(user=user)
     before = history.count()
     other = Client()
-    with django_capture_on_commit_callbacks(execute=True):
+    with (
+        patch("agent_access.revocation.revoke_all_for_user") as revoke,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
         response = signup.press_confirm(signup.confirm_path_from_mail(), other)
+    revoke.assert_called_once_with(user, EMAIL_RESET)
     assert response.url == reverse("club_home", args=[link.club.slug])
     assert other.session["_auth_user_id"] == str(user.pk)
     assert link.club.memberships.filter(user=user).exists()
@@ -91,6 +98,8 @@ def test_manual_request_becomes_visible_after_save(club, club_admin):
     path = signup.confirm_path_from_mail()
     other = Client()
     other.get(path)
+    assert not invites.pending_for_club(club).exists()
+    assert other.post(path).status_code == 200
     assert not invites.pending_for_club(club).exists()
     response = signup.press_confirm(path, other)
     assert response.url == reverse("join", args=[link.token])
