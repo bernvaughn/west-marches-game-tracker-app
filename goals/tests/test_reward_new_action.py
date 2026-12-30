@@ -14,8 +14,6 @@ from shops.models import Shop
 
 pytestmark = pytest.mark.django_db
 
-TODAY = timezone.localdate()
-
 
 @pytest.fixture
 def goal(club, make_goal):
@@ -50,17 +48,18 @@ def test_admin_sees_button_and_makes_a_planned_action(club, goal, login, club_ad
 def test_new_action_is_hidden_until_the_goal_finishes(
     club, goal, login, club_admin, player, character
 ):
+    today = timezone.localdate()
     login(club_admin).post(_new(club, goal), DATA)
     action = DowntimeAction.objects.get(name="Salvage")
     assert action.held_by_goal
-    assert action not in DowntimeAction.objects.live_on(TODAY)
+    assert action not in DowntimeAction.objects.live_on(today)
     page = login(player).get(reverse("downtime:play", args=[club.slug])).content.decode()
     assert "Salvage" not in page
     LedgerService().record(character, "award", [Line(coins=1000)], actor=player)
     give(goal, character, coins=100, by=player)
     action.refresh_from_db()
     assert not action.held_by_goal
-    assert action in DowntimeAction.objects.live_on(TODAY)
+    assert action in DowntimeAction.objects.live_on(today)
 
 
 @pytest.mark.story("U1297")
@@ -104,7 +103,7 @@ def test_planning_a_live_action_asks_first(club, goal, login, game_master):
 
 @pytest.mark.story("U1298")
 def test_other_picks_plan_without_asking(club, goal, login, game_master):
-    later = TODAY + datetime.timedelta(days=5)
+    later = timezone.localdate() + datetime.timedelta(days=5)
     action = DowntimeAction.objects.create(club=club, name="Soon", cost=1, start_date=later)
     quest = Quest.objects.create(club=club, name="Live Quest")
     shop = Shop.objects.create(

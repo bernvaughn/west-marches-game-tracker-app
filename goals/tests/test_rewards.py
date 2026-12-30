@@ -17,9 +17,10 @@ from shops.services import open_shops
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U544")]
 
-TODAY = timezone.localdate()
-LATER = TODAY + datetime.timedelta(days=5)
-EARLIER = TODAY - datetime.timedelta(days=5)
+
+@pytest.fixture
+def later():
+    return timezone.localdate() + datetime.timedelta(days=5)
 
 
 def _shop(club, name="Closed Shop"):
@@ -46,19 +47,19 @@ def finished(club, make_goal):
 
 
 @pytest.fixture
-def world(club):
+def world(club, later):
     return {
         "shop": _shop(club),
-        "quest": Quest.objects.create(club=club, name="Future Quest", start_date=LATER),
+        "quest": Quest.objects.create(club=club, name="Future Quest", start_date=later),
         "action": DowntimeAction.objects.create(
-            club=club, name="Future Action", cost=1, start_date=LATER
+            club=club, name="Future Action", cost=1, start_date=later
         ),
         "location": _location(club),
     }
 
 
 def test_waiting_holds_each_kind(club, world):
-    keys = [w.key for w in waiting_rewards(club, TODAY)]
+    keys = [w.key for w in waiting_rewards(club, timezone.localdate())]
     assert keys == [
         f"shop:{world['shop'].pk}",
         f"quest:{world['quest'].pk}",
@@ -67,47 +68,53 @@ def test_waiting_holds_each_kind(club, world):
     ]
 
 
-def test_waiting_skips_what_is_open_or_over(club, other_club):
+def test_waiting_skips_what_is_open_or_over(club, other_club, later):
+    today = timezone.localdate()
+    earlier = today - datetime.timedelta(days=5)
     open_shop = _shop(club, "Open")
-    rotation = Rotation.objects.create(club=club, name="R", open_date=EARLIER)
+    rotation = Rotation.objects.create(club=club, name="R", open_date=earlier)
     rotation.shops.add(open_shop)
-    Quest.objects.create(club=club, name="Live", start_date=EARLIER)
+    Quest.objects.create(club=club, name="Live", start_date=earlier)
     Quest.objects.create(club=club, name="Undated")
-    Quest.objects.create(club=club, name="Ended", start_date=EARLIER, end_date=EARLIER)
-    DowntimeAction.objects.create(club=club, name="Live", cost=1, start_date=EARLIER)
+    Quest.objects.create(club=club, name="Ended", start_date=earlier, end_date=earlier)
+    DowntimeAction.objects.create(club=club, name="Live", cost=1, start_date=earlier)
     _location(club, "Shown", revealed=True)
     _location(club, "Old", archived=True)
     _shop(other_club)
-    Quest.objects.create(club=other_club, name="Theirs", start_date=LATER)
+    Quest.objects.create(club=other_club, name="Theirs", start_date=later)
     _location(other_club, "Theirs")
-    assert waiting_rewards(club, TODAY) == []
+    assert waiting_rewards(club, today) == []
 
 
 def test_waiting_drops_a_kind_with_its_feature_off(club, world, club_features_off):
     club_features_off(club, "shops", "map")
-    assert [w.kind for w in waiting_rewards(club, TODAY)] == ["quest", "downtime"]
+    assert [w.kind for w in waiting_rewards(club, timezone.localdate())] == ["quest", "downtime"]
 
 
 def test_open_shop(club, finished, world, game_master):
-    (row,) = open_rewards(finished, [f"shop:{world['shop'].pk}"], game_master, today=TODAY)
+    today = timezone.localdate()
+    (row,) = open_rewards(finished, [f"shop:{world['shop'].pk}"], game_master, today=today)
     rotation = Rotation.objects.get(name=f"Opened by {finished.name}")
     assert rotation.close_date is None
-    assert world["shop"] in open_shops(club, TODAY)
+    assert world["shop"] in open_shops(club, today)
     assert (row.kind, row.shop, row.opened_by) == ("shop", world["shop"], game_master)
 
 
 def test_open_quest_and_action(finished, world, game_master):
+    today = timezone.localdate()
     picks = [f"quest:{world['quest'].pk}", f"downtime:{world['action'].pk}"]
-    rows = open_rewards(finished, picks, game_master, today=TODAY)
+    rows = open_rewards(finished, picks, game_master, today=today)
     world["quest"].refresh_from_db()
     world["action"].refresh_from_db()
-    assert world["quest"].start_date == TODAY
-    assert world["action"].start_date == TODAY
+    assert world["quest"].start_date == today
+    assert world["action"].start_date == today
     assert [r.kind for r in rows] == ["quest", "downtime"]
 
 
 def test_open_location(finished, world, game_master):
-    open_rewards(finished, [f"location:{world['location'].pk}"], game_master, today=TODAY)
+    open_rewards(
+        finished, [f"location:{world['location'].pk}"], game_master, today=timezone.localdate()
+    )
     world["location"].refresh_from_db()
     assert world["location"].revealed_to_club is True
     assert GoalReward.objects.get().location == world["location"]
@@ -117,31 +124,32 @@ def test_open_location(finished, world, game_master):
 def test_refused_unless_finished(club, make_goal, world, game_master, status):
     goal = make_goal(club, status=status)
     with pytest.raises(RewardError):
-        open_rewards(goal, [f"quest:{world['quest'].pk}"], game_master, today=TODAY)
+        open_rewards(goal, [f"quest:{world['quest'].pk}"], game_master, today=timezone.localdate())
     assert not GoalReward.objects.exists()
 
 
-def test_refused_picks(finished, world, other_club, game_master):
-    theirs = Quest.objects.create(club=other_club, name="Theirs", start_date=LATER)
+def test_refused_picks(finished, world, other_club, game_master, later):
+    theirs = Quest.objects.create(club=other_club, name="Theirs", start_date=later)
     for picks in ([], ["nonsense"], [f"quest:{theirs.pk}"], ["quest:abc"]):
         with pytest.raises(RewardError):
-            open_rewards(finished, picks, game_master, today=TODAY)
+            open_rewards(finished, picks, game_master, today=timezone.localdate())
 
 
-def test_one_bad_pick_writes_nothing(finished, world, game_master):
+def test_one_bad_pick_writes_nothing(finished, world, game_master, later):
     picks = [f"quest:{world['quest'].pk}", "quest:99999"]
     with pytest.raises(RewardError):
-        open_rewards(finished, picks, game_master, today=TODAY)
+        open_rewards(finished, picks, game_master, today=timezone.localdate())
     world["quest"].refresh_from_db()
-    assert world["quest"].start_date == LATER
+    assert world["quest"].start_date == later
     assert not GoalReward.objects.exists()
 
 
 def test_target_opens_once(finished, world, game_master):
+    today = timezone.localdate()
     pick = [f"shop:{world['shop'].pk}"]
-    open_rewards(finished, pick, game_master, today=TODAY)
+    open_rewards(finished, pick, game_master, today=today)
     with pytest.raises(RewardError):
-        open_rewards(finished, pick, game_master, today=TODAY)
+        open_rewards(finished, pick, game_master, today=today)
     assert GoalReward.objects.count() == 1
     assert Rotation.objects.count() == 1
 
@@ -166,11 +174,11 @@ def test_view_refusal_redirects_with_nothing_written(club, finished, login, game
     assert not GoalReward.objects.exists()
 
 
-def test_view_player_gets_403(club, finished, world, login, player):
+def test_view_player_gets_403(club, finished, world, login, player, later):
     resp = login(player).post(_url(club, finished), {"pick": [f"quest:{world['quest'].pk}"]})
     assert resp.status_code == 403
     world["quest"].refresh_from_db()
-    assert world["quest"].start_date == LATER
+    assert world["quest"].start_date == later
 
 
 def test_view_get_is_405(club, finished, login, game_master):
@@ -210,7 +218,7 @@ def test_everyone_sees_what_opened(club, finished, world, game_master, player):
         finished,
         [f"shop:{world['shop'].pk}", f"location:{world['location'].pk}"],
         game_master,
-        today=TODAY,
+        today=timezone.localdate(),
     )
     rows = opened_rewards(finished)
     assert [r["name"] for r in rows] == ["Closed Shop", "Hidden Ruin"]

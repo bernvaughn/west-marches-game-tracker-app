@@ -14,8 +14,6 @@ from shops.town import KINDS, town_lots, town_places
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U546")]
 
-TODAY = timezone.localdate()
-
 
 def make_goal(club, name="Bridge", **kwargs):
     return ClubGoal.objects.create(club=club, name=name, **kwargs)
@@ -26,11 +24,13 @@ def gift(goal, character, **kwargs):
 
 
 def goal_place(club, goal):
-    return next(p for p in town_places(club, TODAY) if p.kind == "goal" and p.id == goal.pk)
+    return next(
+        p for p in town_places(club, timezone.localdate()) if p.kind == "goal" and p.id == goal.pk
+    )
 
 
 def blanks(club):
-    return sum(1 for lot in town_lots(town_places(club, TODAY)) if lot.is_blank)
+    return sum(1 for lot in town_lots(town_places(club, timezone.localdate())) if lot.is_blank)
 
 
 @pytest.mark.story("U1286")
@@ -55,8 +55,9 @@ def test_finished_goal_shows_its_building(club):
 
 @pytest.mark.parametrize("reason", ["closed", "feature_off"])
 def test_hidden_goal_leaves_no_lot_and_no_blank(club, reason):
+    today = timezone.localdate()
     Shop.objects.create(club=club, name="A", street_position=0)
-    before = len(town_lots(town_places(club, TODAY)))
+    before = len(town_lots(town_places(club, today)))
     blanks_before = blanks(club)
     goal = make_goal(club, status="closed" if reason == "closed" else "open", street_position=1)
     if reason == "feature_off":
@@ -65,7 +66,7 @@ def test_hidden_goal_leaves_no_lot_and_no_blank(club, reason):
     place = goal_place(club, goal)
     assert not place.visible
     assert place.hidden_reason == reason
-    lots = town_lots(town_places(club, TODAY))
+    lots = town_lots(town_places(club, today))
     assert not any(lot.kind == "goal" for lot in lots)
     assert len(lots) == before
     assert blanks(club) == blanks_before
@@ -102,17 +103,20 @@ def test_kind_chip_filters_and_hides_when_feature_off(club, player, login, chara
 
 
 def test_new_goal_takes_the_filler_lot(club):
+    today = timezone.localdate()
     for name, position in (("A", 0), ("B", 1), ("C", 3)):
         Shop.objects.create(club=club, name=name, street_position=position)
-    lots_before = len(town_lots(town_places(club, TODAY)))
+    lots_before = len(town_lots(town_places(club, today)))
     blanks_before = blanks(club)
     goal = make_goal(club)
     assert goal.street_position == 2
-    assert len(town_lots(town_places(club, TODAY))) == lots_before
+    assert len(town_lots(town_places(club, today))) == lots_before
     assert blanks(club) == blanks_before - 1
 
 
 def test_percent_queries_do_not_grow_with_goals(club, character, item):
+    today = timezone.localdate()
+
     def build(n):
         for _ in range(n):
             goal = make_goal(club, f"G{club.goals.count()}", coins_needed=10)
@@ -121,12 +125,12 @@ def test_percent_queries_do_not_grow_with_goals(club, character, item):
             GoalGiftItem.objects.create(gift=given, item=item, quantity=1)
 
     build(1)
-    town_places(club, TODAY)
+    town_places(club, today)
     with CaptureQueriesContext(connection) as one:
-        town_places(club, TODAY)
+        town_places(club, today)
     build(2)
     with CaptureQueriesContext(connection) as three:
-        town_places(club, TODAY)
+        town_places(club, today)
     assert len(three) == len(one)
 
 

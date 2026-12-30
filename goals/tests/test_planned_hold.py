@@ -12,8 +12,6 @@ from shops.services import is_open, open_shops
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U870")]
 
-TODAY = timezone.localdate()
-
 
 def _shop(club):
     return Shop.objects.create(
@@ -54,19 +52,20 @@ def test_held_target_is_never_live(club, make):
     held = make.objects.create(club=club, name="Held", held_by_goal=True)
     free = make.objects.create(club=club, name="Free")
     for offset in (-30, 0, 30):
-        day = TODAY + datetime.timedelta(days=offset)
+        day = timezone.localdate() + datetime.timedelta(days=offset)
         assert held.status_on(day) == "held"
         assert not held.is_live_on(day)
         assert list(make.objects.live_on(day)) == [free]
 
 
 def test_open_shops_leaves_out_a_planned_shop(club, make_goal):
+    today = timezone.localdate()
     shop = _shop(club)
     rotation = Rotation.objects.create(
-        club=club, name="R", open_date=TODAY - datetime.timedelta(days=1)
+        club=club, name="R", open_date=today - datetime.timedelta(days=1)
     )
     rotation.shops.add(shop)
-    assert is_open(shop, TODAY)
+    assert is_open(shop, today)
     GoalReward.objects.create(goal=make_goal(club), kind="shop", shop=shop, opened_at=None)
-    assert shop not in open_shops(club, TODAY)
-    assert not is_open(shop, TODAY)
+    assert shop not in open_shops(club, today)
+    assert not is_open(shop, today)

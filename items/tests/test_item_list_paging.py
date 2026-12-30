@@ -17,8 +17,6 @@ from shops.models import Rotation, Shop
 
 pytestmark = [pytest.mark.story("U565"), pytest.mark.django_db]
 
-TODAY = timezone.localdate()
-
 
 def index(club):
     return reverse("items:index", args=[club.slug])
@@ -188,12 +186,13 @@ def test_tag_label_renders(login, club, player, item):
 def test_available_item_ids_page_only_for_stalls(club, player, item):
     from items.availability import available_item_ids
 
+    today = timezone.localdate()
     a = Item.objects.create(club=club, name="A", value_cp=1)
     b = Item.objects.create(club=club, name="B", value_cp=1)
     make_stall(club, player, "Stall A", a)
     make_stall(club, player, "Stall B", b)
-    assert available_item_ids(club, TODAY, item_ids=[a.pk]) == {a.pk}
-    assert available_item_ids(club, TODAY) == {a.pk, b.pk}
+    assert available_item_ids(club, today, item_ids=[a.pk]) == {a.pk}
+    assert available_item_ids(club, today) == {a.pk, b.pk}
 
 
 NAME_RE = re.compile(r'aria-label="Details for ([^"]+)"')
