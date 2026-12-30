@@ -17,8 +17,10 @@ from shops.models import Shop
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U870")]
 
-TODAY = timezone.localdate()
-FUTURE = TODAY + datetime.timedelta(days=5)
+
+@pytest.fixture
+def future():
+    return timezone.localdate() + datetime.timedelta(days=5)
 
 
 def _ctx(club, user):
@@ -38,15 +40,15 @@ def _shop(club):
 
 
 @pytest.fixture
-def held(club):
+def held(club, future):
     return {
         "q_now": Quest.objects.create(club=club, name="HeldQuestNow", held_by_goal=True),
         "q_fut": Quest.objects.create(
-            club=club, name="HeldFutQ", held_by_goal=True, start_date=FUTURE
+            club=club, name="HeldFutQ", held_by_goal=True, start_date=future
         ),
         "a_now": DowntimeAction.objects.create(club=club, name="HeldActNow", held_by_goal=True),
         "a_fut": DowntimeAction.objects.create(
-            club=club, name="HeldActFut", held_by_goal=True, start_date=FUTURE
+            club=club, name="HeldActFut", held_by_goal=True, start_date=future
         ),
     }
 
@@ -65,13 +67,13 @@ def test_board_shows_held_quest_to_gm(club, game_master, login, held):
 
 
 @pytest.mark.parametrize("chips", [["now"], ["upcoming"], ["now", "upcoming"]])
-def test_downtime_page_chips_leave_out_held(club, player, login, held, chips):
+def test_downtime_page_chips_leave_out_held(club, player, login, held, chips, future):
     from downtime.models import DowntimeEntry
 
     for action in (held["a_now"], held["a_fut"]):
         DowntimeEntry.objects.create(action=action, label="Gold", weight=1, coins=5)
     free_now = DowntimeAction.objects.create(club=club, name="FreeActNow")
-    free_fut = DowntimeAction.objects.create(club=club, name="FreeActFut", start_date=FUTURE)
+    free_fut = DowntimeAction.objects.create(club=club, name="FreeActFut", start_date=future)
     for action in (free_now, free_fut):
         DowntimeEntry.objects.create(action=action, label="Bread", weight=1, coins=1)
     url = reverse("downtime:play", args=[club.slug])
@@ -123,7 +125,9 @@ def test_downtime_lookups_hide_held_from_player(club, player, game_master, held)
 def test_newsletter_list_skips_held_quest(club):
     from newsletter.tests.test_archive import PlaySession
 
-    Quest.objects.create(club=club, name="HeldToday", held_by_goal=True, start_date=TODAY)
+    Quest.objects.create(
+        club=club, name="HeldToday", held_by_goal=True, start_date=timezone.localdate()
+    )
     session = PlaySession.objects.create(club=club, title="S", starts_at=timezone.now())
     assert _quest_items(club, session) == []
 
@@ -133,7 +137,7 @@ def test_waiting_rewards_skip_planned_targets(club, make_goal, held):
     shop = _shop(club)
     GoalReward.objects.create(goal=goal, kind="shop", shop=shop, opened_at=None)
     GoalReward.objects.create(goal=goal, kind="quest", quest=held["q_fut"], opened_at=None)
-    names = {w.name for w in waiting_rewards(club, TODAY)}
+    names = {w.name for w in waiting_rewards(club, timezone.localdate())}
     assert not names & {"PlannedShop", "HeldFutQ", "HeldActFut", "HeldQuestNow", "HeldActNow"}
 
 

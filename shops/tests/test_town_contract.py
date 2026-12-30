@@ -31,8 +31,6 @@ from shops.views.browse import open_shops, street_lots
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U253")]
 
-TODAY = timezone.localdate()
-
 
 def open_shop(club, name, position):
     shop = Shop.objects.create(club=club, name=name, street_position=position)
@@ -77,18 +75,19 @@ def street_sequence(lots):
 def test_town_lots_matches_street_lots_for_shops_only_club(
     club, positions, min_gap, max_gap, stall_gap
 ):
+    today = timezone.localdate()
     shops_only_club(club)
     for p in positions:
         open_shop(club, f"Shop {p}", p)
     stalls = [SimpleNamespace(name="Stall A"), SimpleNamespace(name="Stall B")]
-    places = town_places(club, TODAY)
+    places = town_places(club, today)
     assert {p.kind for p in places if p.visible} == {"shop"}
     got = lot_sequence(
         town_lots(places, stalls, min_gap=min_gap, max_gap=max_gap, stall_gap=stall_gap)
     )
     want = street_sequence(
         street_lots(
-            list(open_shops(club, TODAY)),
+            list(open_shops(club, today)),
             stalls,
             min_gap=min_gap,
             max_gap=max_gap,
@@ -100,16 +99,17 @@ def test_town_lots_matches_street_lots_for_shops_only_club(
 
 def test_closed_shop_keeps_todays_gap(club):
     """A shop hidden as closed is not subtracted from the gap (U253)."""
+    today = timezone.localdate()
     shops_only_club(club)
     open_shop(club, "A", 0)
     Shop.objects.create(club=club, name="Closed", street_position=1)  # no open rotation
     open_shop(club, "C", 3)
-    places = town_places(club, TODAY)
+    places = town_places(club, today)
     lots = town_lots(places, min_gap=0, max_gap=3)
     kinds = [lot.place.name if lot.place else None for lot in lots[:4]]
     assert kinds == ["A", None, None, "C"]
     # Same as the shops-only street with only the open shops.
-    want = street_sequence(street_lots(list(open_shops(club, TODAY)), min_gap=0, max_gap=3))
+    want = street_sequence(street_lots(list(open_shops(club, today)), min_gap=0, max_gap=3))
     assert lot_sequence(lots) == want
 
 
@@ -117,11 +117,12 @@ def test_closed_shop_keeps_todays_gap(club):
 
 
 def test_hidden_quest_leaves_no_blank_lot(club):
+    today = timezone.localdate()
     open_shop(club, "A", 0)
-    quest = Quest.objects.create(club=club, name="Future", start_date=TODAY + timedelta(days=1))
+    quest = Quest.objects.create(club=club, name="Future", start_date=today + timedelta(days=1))
     assert quest.street_position == 1
     open_shop(club, "B", 3)
-    places = town_places(club, TODAY)
+    places = town_places(club, today)
     reasons = {(p.kind, p.name): p.hidden_reason for p in places}
     assert reasons[("quest", "Future")] == "upcoming"
     lots = town_lots(places, min_gap=1, max_gap=3)
@@ -131,11 +132,12 @@ def test_hidden_quest_leaves_no_blank_lot(club):
 
 
 def test_full_quest_leaves_no_blank_lot(club, character):
+    today = timezone.localdate()
     open_shop(club, "A", 0)
     quest = Quest.objects.create(club=club, name="Limited", max_completions=1)
-    QuestCompletion.objects.create(quest=quest, character=character, date=TODAY)
+    QuestCompletion.objects.create(quest=quest, character=character, date=today)
     open_shop(club, "B", 3)
-    places = town_places(club, TODAY)
+    places = town_places(club, today)
     assert next(p for p in places if p.kind == "quest").hidden_reason == "full"
     lots = town_lots(places, min_gap=1, max_gap=3)
     kinds = [lot.place.name if lot.place else None for lot in lots]
@@ -143,10 +145,11 @@ def test_full_quest_leaves_no_blank_lot(club, character):
 
 
 def test_ended_action_leaves_no_blank_lot(club):
+    today = timezone.localdate()
     open_shop(club, "A", 0)
-    DowntimeAction.objects.create(club=club, name="Old", end_date=TODAY - timedelta(days=1))
+    DowntimeAction.objects.create(club=club, name="Old", end_date=today - timedelta(days=1))
     open_shop(club, "B", 3)
-    places = town_places(club, TODAY)
+    places = town_places(club, today)
     assert next(p for p in places if p.kind == "downtime").hidden_reason == "ended"
     lots = town_lots(places, min_gap=1, max_gap=3)
     kinds = [lot.place.name if lot.place else None for lot in lots]
@@ -159,7 +162,7 @@ def test_feature_off_kind_leaves_no_blank_lot(club):
     open_shop(club, "B", 3)
     set_feature(club, "quests", False)
     club.refresh_from_db()
-    places = town_places(club, TODAY)
+    places = town_places(club, timezone.localdate())
     assert next(p for p in places if p.kind == "quest").hidden_reason == "feature_off"
     lots = town_lots(places, min_gap=1, max_gap=3)
     kinds = [lot.place.name if lot.place else None for lot in lots]
@@ -172,7 +175,7 @@ def test_shops_feature_off_gives_no_blank_lots(club):
     shops_only_club(club)
     set_feature(club, "shops", False)
     club.refresh_from_db()
-    places = town_places(club, TODAY)
+    places = town_places(club, timezone.localdate())
     assert all(not p.visible for p in places)
     assert town_lots(places) == []
 
@@ -183,7 +186,7 @@ def test_hidden_fixture_leaves_no_blank_lot(club):
     open_shop(club, "B", 3)
     set_feature(club, "map", False)
     club.refresh_from_db()
-    places = town_places(club, TODAY)
+    places = town_places(club, timezone.localdate())
     assert next(p for p in places if p.kind == "cartographer").hidden_reason == "feature_off"
     lots = town_lots(places, min_gap=1, max_gap=3)
     kinds = [lot.place.name if lot.place else None for lot in lots]
@@ -263,7 +266,7 @@ def test_kind_registry_agrees_with_street_kinds():
 def test_dom_ids(club):
     shop = open_shop(club, "A", 0)
     quest = Quest.objects.create(club=club, name="Q")
-    places = {p.name: p for p in town_places(club, TODAY)}
+    places = {p.name: p for p in town_places(club, timezone.localdate())}
     assert places["A"].dom_id == f"town-shop-{shop.pk}"
     assert places["Q"].dom_id == f"town-quest-{quest.pk}"
     assert places["Cartographer"].dom_id == "town-cartographer"
@@ -333,12 +336,13 @@ def test_data_migration_keeps_shop_positions_and_appends(club, other_club):
 
 
 def test_town_places_marks_visibility(club):
+    today = timezone.localdate()
     open_shop(club, "Open", 0)
     Shop.objects.create(club=club, name="Shut", street_position=1)
     Quest.objects.create(club=club, name="Live")
-    Quest.objects.create(club=club, name="Soon", start_date=TODAY + timedelta(days=2))
+    Quest.objects.create(club=club, name="Soon", start_date=today + timedelta(days=2))
     DowntimeAction.objects.create(club=club, name="Action")
-    places = {p.name: p for p in town_places(club, TODAY)}
+    places = {p.name: p for p in town_places(club, today)}
     assert places["Open"].visible and places["Open"].hidden_reason == ""
     assert not places["Shut"].visible and places["Shut"].hidden_reason == "closed"
     assert places["Live"].visible
