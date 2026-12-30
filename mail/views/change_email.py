@@ -199,6 +199,13 @@ class ConfirmEmailView(View):
 
     def post(self, request, token):
         """Confirm email change. Consumes token and changes email."""
+        ot_token = peek(token, "email_change")
+        if not ot_token:
+            return render(request, self.template_name, {"error": "invalid_or_expired"})
+
+        if request.user.is_authenticated and request.user != ot_token.user:
+            return render(request, self.template_name, {"error": "not_for_you"})
+
         ot_token = consume(token, "email_change")
         if not ot_token:
             return render(request, self.template_name, {"error": "invalid_or_expired"})
@@ -209,10 +216,6 @@ class ConfirmEmailView(View):
 
         if not new_email or not old_email:
             return render(request, self.template_name, {"error": "invalid_token_data"})
-
-        # Check if signed-in user differs from token user
-        if request.user.is_authenticated and request.user != ot_token.user:
-            return render(request, self.template_name, {"error": "not_for_you"})
 
         user = ot_token.user
         club = ot_token.club
