@@ -13,7 +13,7 @@ from accounts.models import User
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U959")
+@pytest.mark.story("U2385")
 @pytest.mark.parametrize("case", ["new", "taken", "race"])
 def test_join_signup_hashes_twice(client, club, club_admin, monkeypatch, case):
     cache.clear()
