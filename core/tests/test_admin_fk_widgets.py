@@ -80,7 +80,7 @@ def superuser_request(db):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U2402")
+@pytest.mark.story("U2406")
 def test_no_plain_fk_select_in_editable_admins(superuser_request):
     gaps = [
         (admin_label, key)
@@ -94,7 +94,7 @@ def test_no_plain_fk_select_in_editable_admins(superuser_request):
     )
 
 
-@pytest.mark.story("U2402")
+@pytest.mark.story("U2406")
 def test_allowlist_entries_name_real_fields():
     for key in ALLOWLIST:
         app_label, model_name, field = key.split(".")
@@ -103,14 +103,14 @@ def test_allowlist_entries_name_real_fields():
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U2402")
+@pytest.mark.story("U2406")
 def test_allowlist_has_no_stale_entries(superuser_request):
     found = {key for _, key in find_plain_fk_selects(superuser_request)}
     stale = sorted(ALLOWLIST - found)
     assert not stale, f"Remove these fixed fields from ALLOWLIST: {stale}"
 
 
-@pytest.mark.story("U2402")
+@pytest.mark.story("U2406")
 def test_guard_detects_plain_select():
     from goals.models import ClubGoal
 
