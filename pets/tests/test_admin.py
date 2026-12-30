@@ -427,3 +427,19 @@ def test_pet_history_admin_list_filter():
     assert "kind" in content
     assert "created" in content
     assert "actor" in content
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U0000")
+class TestPetAdminWidgets:
+    def test_change_form_widgets(self, site_admin, login, character):
+        client = login(site_admin)
+        pet = Pet.objects.create(character=character, name="Widget Pet", kind="cat")
+        response = client.get(reverse("admin:pets_pet_changelist"))
+        assert response.status_code == 200
+        response = client.get(reverse("admin:pets_pet_change", args=[pet.pk]))
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert "admin-autocomplete" in content
+        assert 'id="id_character"' in content
+        assert "vForeignKeyRawIdAdminField" in content
