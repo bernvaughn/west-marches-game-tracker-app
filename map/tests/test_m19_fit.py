@@ -71,3 +71,23 @@ def test_print_has_no_fit_script(club, login, game_master, hex_map):
 def test_fit_script_sets_offset():
     js = Path("map/static/map/hexmap_fit.js").read_text()
     assert "--hexmap-offset" in js and "resize" in js
+
+
+@pytest.mark.story("U2390")
+def test_detail_has_scroll_hint(club, login, game_master, hex_map):
+    url = reverse("map:detail", args=[club.slug, hex_map.pk])
+    html = login(game_master).get(url).content.decode()
+    assert 'class="hexmap-hint no-print" hidden' in html
+    assert "Drag the map sideways to see more." in html
+
+
+@pytest.mark.story("U2390")
+def test_print_has_no_scroll_hint(club, login, game_master, hex_map):
+    url = reverse("map:print", args=[club.slug, hex_map.pk])
+    assert "hexmap-hint" not in login(game_master).get(url).content.decode()
+
+
+@pytest.mark.story("U2390")
+def test_fit_script_centers_and_hints():
+    js = Path("map/static/map/hexmap_fit.js").read_text()
+    assert "scrollLeft" in js and "hexmap-hint" in js

@@ -60,7 +60,8 @@
 /* M19: on wide screens the controls and legend sit beside the map, so the map gets the height. */
 .map-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "controls" "map" "legend"; gap: var(--wm-space-3); }
 .map-layout > .map-controls { grid-area: controls; margin-bottom: 0; }
-.map-layout > .hexmap { grid-area: map; }
+.map-layout > .hexmap, .map-layout > .map-main { grid-area: map; min-width: 0; }
+.hexmap-hint { font-size: var(--wm-text-sm); color: var(--wm-text-muted); margin: var(--wm-space-2) 0 0; }
 .map-layout > .map-legend-box { grid-area: legend; }
 @media (min-width: 992px) {
   .map-layout { grid-template-columns: minmax(0, 1fr) 15rem; grid-template-rows: auto 1fr; grid-template-areas: "map controls" "map legend"; }
@@ -68,8 +69,8 @@
   .map-layout .map-legend-details { flex-direction: column; }
 }
 @media (max-width: 575.98px) {
-  .pan-links .btn { min-height: var(--wm-size-touch); }
-  .pan-links { grid-template-columns: repeat(6, auto); }
+  .pan-links .btn { min-height: var(--wm-size-touch); min-width: var(--wm-size-touch); }
+  .pan-links { justify-content: start; }
   .map-frame .wm-card-body { padding: var(--wm-space-2); }
 }
 /* Queue row checkboxes: stay easy to tap on phones (>= 24 px at 390 px). */
@@ -79,6 +80,7 @@
 
 @media print {
   .site-header, .wm-toolbar, .map-controls, .map-picker, .pan-links, .print-link, .no-print, .view-switch, nav, form, button { display: none !important; }
+  .hexmap-hint { display: none !important; }
   .hexmap svg { width: 100%; max-width: none; }
   .hexmap--fit { overflow: visible; }
   .hexmap--fit svg { height: auto; min-width: 0 !important; min-height: 0 !important; }
