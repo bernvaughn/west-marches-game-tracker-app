@@ -1,3 +1,4 @@
+{% load units %}
 {% url 'characters:junk' club.slug character.pk r.item.pk as junk_url %}
 <tr id="inventory-junk-row-{{ r.item.pk }}" class="no-print" data-inv-group="junk" data-inv-magic="0" data-inv-for-sale="0">
   <td>
@@ -8,7 +9,7 @@
     </div>
     <div class="wm-inv-summary wm-inv-phone-only">{{ r.value_text }}</div>
   </td>
-  <td class="num wm-col-qty" data-label="Qty">{% if r.item.is_stacked %}{{ r.junk_qty }} of {{ r.owned }} {{ r.item.unit_name }}{% else %}&times;{{ r.junk_qty }} of &times;{{ r.owned }}{% endif %}</td>
+  <td class="num wm-col-qty" data-label="Qty">{% if r.item.is_stacked %}{{ r.junk_qty }} of {{ r.owned }} {{ r.item|unit_noun:r.owned }}{% else %}&times;{{ r.junk_qty }} of &times;{{ r.owned }}{% endif %}</td>
   <td class="num wm-col-value">{{ r.value_text }}</td>
   <td class="num wm-col-weight">&mdash;</td>
   <td class="no-print wm-row-actions-cell">

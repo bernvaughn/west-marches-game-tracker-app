@@ -1,4 +1,4 @@
-{% load static character_tags accounts_tags trait_tags ac_tags %}
+{% load static character_tags accounts_tags trait_tags ac_tags units %}
 {% ac_row character r.item as ac %}
 <tr id="inventory-row-{{ r.item.pk }}"{% if r.item.pk in flash_item_pks %} data-wm-flash{% endif %} data-inv-group="{{ r.group }}" data-inv-magic="{% if r.is_magic %}1{% else %}0{% endif %}" data-inv-for-sale="{% if r.for_sale %}1{% else %}0{% endif %}">
   <td>
@@ -31,7 +31,7 @@
     <div class="wm-inv-tags">{% with tags=r.item.sorted_tags %}{% tag_pills tags %}{% endwith %}</div>
     {% with notes|get_item:r.item.pk as note %}{% if note %}<span class="wm-note-print wm-sheet-note">{{ note.text|linebreaksbr }}</span>{% endif %}{% endwith %}
   </td>
-  <td class="num wm-col-qty" data-label="Qty">{% if r.item.is_stacked %}{{ r.owned }} {{ r.item.unit_name }}{% else %}&times;{{ r.owned }}{% endif %}{% if r.available != r.owned %} <span class="wm-sheet-note">({% if r.item.is_stacked %}{{ r.available }} {{ r.item.unit_name }}{% else %}{{ r.available }}{% endif %} available)</span>{% endif %}</td>
+  <td class="num wm-col-qty" data-label="Qty">{% if r.item.is_stacked %}{{ r.owned }} {{ r.item|unit_noun:r.owned }}{% else %}&times;{{ r.owned }}{% endif %}{% if r.available != r.owned %} <span class="wm-sheet-note">({% if r.item.is_stacked %}{{ r.available }} {{ r.item|unit_noun:r.available }}{% else %}{{ r.available }}{% endif %} available)</span>{% endif %}</td>
   <td class="num wm-col-value"{% if r.item.is_stacked %} data-wm-tooltip title="{{ r.value_per_unit_text }} per {{ r.item.unit_name }}"{% endif %}>{{ r.value_text }}</td>
   <td class="num wm-col-weight"{% if r.item.is_stacked and r.weight_hundredths is not None %} data-wm-tooltip title="{{ r.weight_rate_text }}"{% endif %}>{{ r.weight_text }}</td>
   <td class="no-print wm-row-actions-cell">
