@@ -68,6 +68,7 @@ def split_page(club, session, game_master, live_server):
 
 
 @pytest.mark.story("U2383")
+@pytest.mark.story("U239504")
 def test_split_by_tapping_on_a_phone(club, game_master, player, other_player, live_server):
     session, chars = make_table(
         club,

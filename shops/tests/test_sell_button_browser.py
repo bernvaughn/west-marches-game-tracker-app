@@ -49,6 +49,7 @@ def _make_shop_with_loot():
 
 @pytest.mark.browser
 @pytest.mark.django_db
+@pytest.mark.story("U239503")
 def test_sell_button_opens_modal(live_server):
     """Clicking the Sell icon opens the modal (does not get swallowed by hx-select)."""
     club, user, shop, character, item = _make_shop_with_loot()

@@ -183,6 +183,7 @@ def test_no_character_no_tabs(login, club, shop_a):
 
 
 @pytest.mark.story("S11")
+@pytest.mark.story("U239502")
 def test_my_shops_empty_when_no_recent(client_without_recent_shops, club, shop_a, shop_b, shop_c):
     """Test that Player stalls shows empty state when no recent shops."""
     body = client_without_recent_shops.get(url("index", club) + "?tab=my_shops").content.decode()

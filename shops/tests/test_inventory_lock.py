@@ -429,6 +429,7 @@ def test_character_junk_post_shows_lock(locked_character, shop, item, player, lo
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.story("U239501")
 def test_player_shop_buy_modal_shows_lock(
     locked_character, shop, always_open, item, player, other_player, login
 ):

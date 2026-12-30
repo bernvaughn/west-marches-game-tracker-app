@@ -344,6 +344,7 @@ def test_each_kind_parcel_is_not_a_split_parcel(login, game_master, url, cast, c
         (3, 1033, "10 gp 3 sp 3 cp", "1 cp"),
     ],
 )
+@pytest.mark.story("U239504")
 def test_split_gold_and_save_copper(
     login, game_master, club, session, url, cast, count, share, shown, left
 ):
