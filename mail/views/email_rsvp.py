@@ -132,13 +132,16 @@ class EmailRSVPView(View):
 
     def post(self, request, token):
         """Confirm RSVP. Consumes the token and records a PlayerRSVP."""
-        ot_token = consume(token, "rsvp")
+        ot_token = peek(token, "rsvp")
         if not ot_token:
             return render(request, self.template_name, {"error": "invalid_or_expired"})
 
-        # Check if signed-in user differs from token user
         if request.user.is_authenticated and request.user != ot_token.user:
             return render(request, self.template_name, {"error": "not_for_you"})
+
+        ot_token = consume(token, "rsvp")
+        if not ot_token:
+            return render(request, self.template_name, {"error": "invalid_or_expired"})
 
         resolved = self._resolve_token(ot_token)
         if not resolved:
