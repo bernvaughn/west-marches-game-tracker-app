@@ -13,6 +13,7 @@ from agent_access.mcp.tools_session_update import (
 )
 from agent_access.tokens import create_token
 from ledger.models import LootParcel
+from map.models import HexMap, Location, Tile
 from play_sessions.models import PlaySession, SessionTable, TableUpdate
 from player_characters.models import Character
 
@@ -87,3 +88,20 @@ def test_guest_gm_cannot_share_to_own_character(club, session, hoard, player):
     with pytest.raises(ToolError, match="your own character"):
         _send(_ctx(player, club), session, mine, _split(hoard, mine, 10))
     assert not TableUpdate.objects.exists()
+
+
+@pytest.mark.story("U2384")
+def test_propose_map_credit(game_master, club, session, hero, other_club):
+    tile = Tile.objects.create(map=HexMap.objects.create(club=club, name="Map"), q=1, r=1)
+    den = Location.objects.create(tile=tile, name="Wolf Den")
+    other = Tile.objects.create(map=HexMap.objects.create(club=other_club, name="Other"), q=1, r=1)
+    foreign = Location.objects.create(tile=other, name="Keep")
+    ctx = _ctx(game_master, club)
+    with pytest.raises(ToolError, match="not a location of this club"):
+        _send(ctx, session, hero, [], locations=[foreign.pk])
+    with pytest.raises(ToolError, match="credit_kind"):
+        _send(ctx, session, hero, [], locations=[den.pk], credit_kind="visited")
+    out = _send(ctx, session, hero, [], locations=[den.pk, den.pk], credit_kind="explored")
+    assert out["payload"]["locations"] == [den.pk]
+    assert out["payload"]["credit_kind"] == "explored"
+    assert not den.credits.exists()

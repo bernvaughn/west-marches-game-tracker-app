@@ -13,6 +13,7 @@ from accounts.permissions import membership_in
 from items.models import Item
 from ledger.models import LootParcel
 from ledger.services import Line
+from map.models import Location, LocationCredit
 from play_sessions.core import character_is_active
 from play_sessions.models import TableUpdate
 from play_sessions.table_access import can_finalize_table
@@ -132,7 +133,14 @@ def _shape(payload):
         line["items"] = items
         lines.append(line)
     cleaned = {"played": played, "characters": lines, "recap": recap}
-    parcels = _parcel_ids(payload.get("parcels"), errors)
+    locations = _id_list(payload.get("locations", []), "locations", errors)
+    kind = payload.get("credit_kind", LocationCredit.Kind.DISCOVERED)
+    if kind not in LocationCredit.Kind.values:
+        errors.append("credit_kind must be discovered or explored.")
+    if locations:
+        cleaned["locations"] = locations
+        cleaned["credit_kind"] = kind
+    parcels = _id_list(payload.get("parcels"), "parcels", errors)
     splits = _splits(payload.get("splits"), errors)
     if parcels:
         cleaned["parcels"] = parcels
@@ -141,18 +149,18 @@ def _shape(payload):
     return cleaned, errors
 
 
-def _parcel_ids(raw, errors):
-    if raw is None:
+def _id_list(raw, field, errors):
+    if raw is None and field == "parcels":
         return []
     if not isinstance(raw, list):
-        errors.append("parcels must be a list.")
+        errors.append(f"{field} must be a list.")
         return []
     ids = []
-    for pid in raw:
-        if not _is_int(pid):
-            errors.append("Each id in parcels must be a whole number.")
-        elif pid not in ids:
-            ids.append(pid)
+    for pk in raw:
+        if not _is_int(pk):
+            errors.append(f"Each id in {field} must be a whole number.")
+        elif pk not in ids:
+            ids.append(pk)
     return ids
 
 
@@ -276,6 +284,15 @@ def validate_payload(payload, table, proposer):
 
     _check_parcels(cleaned, club, errors)
 
+    if locations := cleaned.get("locations"):
+        if not feature_enabled(club, "map"):
+            errors.append("The map is off in this club, so an update cannot credit locations.")
+        else:
+            found = Location.objects.for_club(club).in_bulk(locations)
+            for pk in locations:
+                if pk not in found:
+                    errors.append(f"Location {pk} is not a location of this club.")
+
     if any("points" in line for line in lines) and not feature_enabled(club, "downtime"):
         errors.append("Downtime is off in this club, so a line cannot give points.")
 
@@ -380,7 +397,7 @@ def taken_parcels(payload, club):
 
 
 def payload_to_wrapup_data(payload, table):
-    """Turn a validated payload into WrapupData. Two queries, no writes."""
+    """Turn a validated payload into WrapupData. No writes."""
     club = table.session.club
     lines = payload["characters"]
     item_ids = {item["item_id"] for line in lines for item in line["items"]}
@@ -404,6 +421,11 @@ def payload_to_wrapup_data(payload, table):
             data.xp[character] = line["xp"]
         if "points" in line:
             data.points[character] = line["points"]
+    if locations := payload.get("locations"):
+        data.map_credits = [
+            (location, payload["credit_kind"])
+            for location in Location.objects.for_club(club).filter(pk__in=locations)
+        ]
     _add_parcels(data, payload, club, characters)
     return data
 
