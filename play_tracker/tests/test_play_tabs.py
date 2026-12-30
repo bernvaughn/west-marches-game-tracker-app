@@ -127,7 +127,7 @@ def test_notes_save_without_js_returns_to_notes_tab(login, player, club, copy):
     assert response["Location"].endswith(f"{_url(club, copy)}?tab=notes#pc-notes")
 
 
-@pytest.mark.story("PRSTORY")
+@pytest.mark.story("U2403")
 def test_reference_has_a_fold_button_with_a_summary(login, player, club, copy):
     snap = copy.snapshot
     snap["reference"].update(ac=15, initiative="+4", speed="30 ft.")

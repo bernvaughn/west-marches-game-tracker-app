@@ -138,15 +138,16 @@ def test_play_copy_tab_scroll_cues(transactional_db, live_server, club, player):
 
 
 @pytest.mark.browser
-@pytest.mark.story("PRSTORY")
+@pytest.mark.story("U2403")
 def test_phone_shows_hit_points_first_and_remembers_the_fold(
     transactional_db, live_server, club, player
 ):
     from playwright.sync_api import sync_playwright
 
     membership = Membership.objects.get(user=player, club=club)
-    copy = factories.make_play_copy(factories.wizard(club, membership))
-    other = factories.make_play_copy(factories.wizard(club, membership))
+    wiz = factories.wizard(club, membership)
+    copy = factories.make_play_copy(wiz)
+    other = factories.make_play_copy(wiz)
     session_id = _session_id(player)
     with sync_playwright() as pw:
         browser, page = _open(pw, live_server, club, session_id, copy, 375)
@@ -155,7 +156,13 @@ def test_phone_shows_hit_points_first_and_remembers_the_fold(
             assert toggle.get_attribute("aria-expanded") == "false"
             assert toggle.get_attribute("aria-controls") == "pc-ref-body"
             assert not page.locator("#pc-ref-body").is_visible()
-            for selector in ("#pc-hp", '[role="tablist"]', "[data-pc-live]"):
+            for selector in (
+                "#pc-hp-title",
+                "[data-pc-hp]",
+                "#pc-hp .wm-pc-hp-btn",
+                '[role="tablist"]',
+                "[data-pc-live]",
+            ):
                 box = page.locator(selector).first.bounding_box()
                 assert box["y"] + box["height"] <= 800, selector
             toggle.focus()
@@ -172,7 +179,7 @@ def test_phone_shows_hit_points_first_and_remembers_the_fold(
 
 
 @pytest.mark.browser
-@pytest.mark.story("PRSTORY")
+@pytest.mark.story("U2403")
 def test_wide_screen_has_no_fold(transactional_db, live_server, club, player):
     from playwright.sync_api import sync_playwright
 
