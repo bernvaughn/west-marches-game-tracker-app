@@ -1,0 +1,3 @@
+summary = "Quest notices and the turn-in card now show plural unit names in counts, such as 5 sheets."
+audience = "everyone"
+stories = ["U127"]

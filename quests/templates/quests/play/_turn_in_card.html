@@ -15,9 +15,9 @@
       {% for r in turnin_rows %}
         <tr{% if r.short %} class="wm-quest-turnin-missing"{% endif %}>
           <td>{% include "items/_item_name.html" with item=r.item info=True %}{% if r.unit_name %} <span class="text-muted small">({{ r.unit_name }})</span>{% endif %}</td>
-          <td class="num">{{ r.needed }}{% if r.unit_name %} {{ r.unit_name }}{% endif %}</td>
-          <td class="num">{{ r.has }}{% if r.unit_name %} {{ r.unit_name }}{% endif %}</td>
-          <td>{% if r.short %}{% include "components/badge.html" with status="warning" text="Missing" %} {{ r.short }}{% if r.unit_name %} {{ r.unit_name }}{% endif %}{% else %}{% include "components/badge.html" with status="success" text="OK" %}{% endif %}</td>
+          <td class="num">{{ r.needed }}{% if r.unit_name %} {{ r.item|unit_noun:r.needed }}{% endif %}</td>
+          <td class="num">{{ r.has }}{% if r.unit_name %} {{ r.item|unit_noun:r.has }}{% endif %}</td>
+          <td>{% if r.short %}{% include "components/badge.html" with status="warning" text="Missing" %} {{ r.short }}{% if r.unit_name %} {{ r.item|unit_noun:r.short }}{% endif %}{% else %}{% include "components/badge.html" with status="success" text="OK" %}{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -33,7 +33,7 @@
           {% if reward.coins %}{{ reward.coins|coins }}{% endif %}
           {% if reward.item %}
             {% if reward.coins %}, {% endif %}
-            {{ reward.quantity }}{% if reward.item.is_stacked %} {{ reward.item.unit_name }}{% else %} x{% endif %} {% include "items/_item_name.html" with item=reward.item info=True %}
+            {{ reward.quantity }}{% if reward.item.is_stacked %} {{ reward.item|unit_noun:reward.quantity }}{% else %} x{% endif %} {% include "items/_item_name.html" with item=reward.item info=True %}
             {% loot_preview reward.item as loot_rows %}
             {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
           {% endif %}
