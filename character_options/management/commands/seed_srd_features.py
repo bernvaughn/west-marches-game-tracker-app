@@ -6,7 +6,9 @@ Dry run by default: nothing is written unless ``--apply`` is given. It matches
 the club's classes, species and backgrounds by name (ignoring case) and only
 adds what is missing. It never changes an existing entry, except to fill blank uses,
 recharge and level tables, and blank effects, on SRD rows that the club did not edit.
-It lists each edited SRD row it kept. It never creates a class or background.
+It lists each edited SRD row it kept. A renamed SRD subclass, feature or feat, or a subclass
+moved to the other edition, counts as kept: the seed adds no second copy.
+It never creates a class or background.
 It creates a species only from a short catch-up list (Goliath).
 It fills a blank hit die on SRD classes. Safe to run twice.
 
@@ -28,7 +30,7 @@ class Command(BaseCommand):
         "Dry run by default; use --apply to write. Never changes an existing entry, "
         "except to fill blank uses, recharge and level tables, and blank effects, "
         "on unedited SRD rows. "
-        "Lists the edited SRD rows it kept. "
+        "Lists the edited SRD rows it kept, including renamed or moved ones, and adds no copy. "
         "Fills a blank hit die on SRD classes. "
         "Creates a missing Goliath species."
     )
