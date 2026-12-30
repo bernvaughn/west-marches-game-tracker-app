@@ -6,11 +6,58 @@ the Cancel/Buy buttons of the buy sheet.
 """
 
 import pytest
+from playwright.sync_api import sync_playwright
 
-from shops.models import Shop, ShopStock
+from accounts.models import Club, Membership, User
+from items.models import Item
+from ledger.services import Line, record
+from player_characters.models import Character
+from shops.models import Rotation, Shop, ShopStock
 from shops.seeding import seed_default_general_store
-from shops.tests.test_sell_button_browser import _make_shop_with_loot
 from tests.browser import new_page, session_cookie
+
+
+def _make_shop_with_two_items():
+    """Seed a club, character with coins, and a shop with two items in stock."""
+    club = Club.objects.create(name="Demo", slug="demo")
+    user = User.objects.create_user("alice@example.com", password="demo-password")
+    Membership.objects.create(user=user, club=club)
+    membership = Membership.objects.get(user=user, club=club)
+    character = Character.objects.create(club=club, owner=membership, name="Aria")
+
+    # Give character coins to buy items
+    record(character, "award", [Line(coins=10000)])
+
+    # Item 1
+    item_a = Item.objects.create(club=club, name="Rope", value_cp=50)
+    # Item 2
+    item_b = Item.objects.create(club=club, name="Torch", value_cp=50)
+
+    # Seed the shop with both items in stock
+    seed_default_general_store(club)
+    shop = Shop.objects.get(club=club, name="General Store")
+    stock_a, _ = ShopStock.objects.get_or_create(
+        shop=shop, item=item_a, defaults={"quantity": 5, "buy_percent": 50}
+    )
+    stock_b, _ = ShopStock.objects.get_or_create(
+        shop=shop, item=item_b, defaults={"quantity": 5, "buy_percent": 50}
+    )
+
+    # Make the shop open
+    Rotation.objects.create(
+        club=club, name="Always open", open_date="2000-01-01", close_date="2099-12-31"
+    ).shops.add(shop)
+
+    return club, user, shop, character, item_a, item_b, stock_a, stock_b
+
+
+def _buy(page, stock_id):
+    """Click Buy on a stock item, submit the buy sheet, wait for modal to close."""
+    page.locator(f'[data-wm-focus-key="stock-{stock_id}"]:visible').first.click()
+    page.wait_for_selector("#app-modal .modal-content form", state="visible")
+    page.locator('#app-modal button[type="submit"]').first.click()
+    page.wait_for_selector(".wm-toast .wm-toast-message", timeout=5000)
+    page.wait_for_function("() => !document.getElementById('app-modal').classList.contains('show')")
 
 
 @pytest.mark.browser
@@ -18,88 +65,76 @@ from tests.browser import new_page, session_cookie
 @pytest.mark.story("U962")
 @pytest.mark.parametrize("viewport", [{"width": 375, "height": 667}])
 def test_toast_clears_for_buy_sheet(viewport, live_server):
-    """At 375 px, buying one item and opening the next buy sheet
-    should not hide the Cancel/Buy buttons."""
-    # --- Setup --------------------------------------------------------------
-    club, user, shop, character, item = _make_shop_with_loot()
-    other_item = item  # reuse same item for simplicity; different stock id
-    # Ensure the shop has two stocked items
-    seed_default_general_store(club)  # ensures General Store exists
-    shop = Shop.objects.get(club=club, name="General Store")
-    # Item 1 (original)
-    item_stock_instance, _ = ShopStock.objects.get_or_create(
-        shop=shop, item=item, defaults={"quantity": 5, "buy_percent": 50}
-    )
-    # Item 2 (new)
-    other_stock_instance, _ = ShopStock.objects.get_or_create(
-        shop=shop, item=other_item, defaults={"quantity": 5, "buy_percent": 50}
-    )
+    """At 375 x 667, buying item A then opening item B's buy sheet
+    should not cover buttons with toast."""
+    club, user, shop, character, item_a, item_b, stock_a, stock_b = _make_shop_with_two_items()
 
     session_id = session_cookie(user)
 
-    from playwright.sync_api import sync_playwright
-
     with sync_playwright() as pw:
-        browser, page = new_page(pw, live_server, session_id)
+        browser, page = new_page(
+            pw, live_server, session_id, width=viewport["width"], height=viewport["height"]
+        )
         try:
-            page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
+            page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/?view=table")
             page.wait_for_load_state("networkidle")
 
-            # ---- Buy item A ----------------------------------------------------
-            # Click Buy on item A
-            buy_a_locator = page.locator(
-                f'[data-wm-focus-key="stock-{item_stock_instance.id}"]:visible'
-            ).first
-            assert buy_a_locator.count() == 1, "Buy button for item A not found"
-            buy_a_locator.click()
+            # ---- Buy item A in place (toast appears, modal closes) ----
+            _buy(page, stock_a.id)
+
+            # Toast should be visible now
+            page.wait_for_function(
+                "() => document.querySelectorAll('.wm-toast').length > 0",
+                timeout=3000,
+            )
+
+            # ---- Open item B's buy sheet (modal opens) ----
+            # Click Buy on item B
+            buy_b_locator = page.locator(f'[data-wm-focus-key="stock-{stock_b.id}"]:visible').first
+            assert buy_b_locator.count() == 1, "Buy button for item B not found"
+            buy_b_locator.click()
 
             # Wait for buy sheet modal to appear
             page.wait_for_selector("#app-modal .modal-content form", state="visible")
-            # Wait for the submit button to be enabled
-            buy_a_submit = page.locator('#app-modal button[type="submit"]')
-            selector = '#app-modal button[type="submit"]'
+
+            # Wait for toast to be fully removed (fix hides it then removes after 200ms)
             page.wait_for_function(
-                f"() => document.querySelector('{selector}').disabled === false",
-                timeout=5000,
+                "() => document.querySelectorAll('.wm-toast').length === 0",
+                timeout=2000,
             )
-            buy_a_submit.click()
 
-            # Wait for the modal to remain open (it should)
-            page.wait_for_selector("#app-modal .modal-content form", state="visible")
-
-            # Verify that both Cancel and Buy buttons are visible in the modal footer
+            # Verify Cancel and Buy buttons are visible in the modal footer
             cancel_btn = page.locator(
                 '#app-modal button.btn-outline-secondary[data-bs-dismiss="modal"]'
-            )  # Cancel
-            buy_btn = page.locator('#app-modal button.btn-primary[type="submit"]')  # Buy
+            )
+            buy_btn = page.locator('#app-modal button.btn-primary[type="submit"]')
             assert cancel_btn.is_visible(), "Cancel button should be fully visible"
             assert buy_btn.is_visible(), "Buy button should be fully visible"
 
-            # ---- Quickly buy item B --------------------------------------------
-            # Click Buy on item B
-            buy_b_locator = page.locator(
-                f'[data-wm-focus-key="stock-{other_stock_instance.id}"]:visible'
-            ).first
-            assert buy_b_locator.count() == 1, "Buy button for item B not found"
-            # Ensure the modal is still open (it should be)
-            page.wait_for_selector("#app-modal .modal-content form", state="visible")
-            buy_b_submit = page.locator('#app-modal button[type="submit"]')
-            page.wait_for_function(
-                f"() => document.querySelector('{selector}').disabled === false",
-                timeout=5000,
-            )
-            buy_b_submit.click()
+            # Verify buttons are not covered by toast using elementFromPoint
+            cancel_box = cancel_btn.bounding_box()
+            buy_box = buy_btn.bounding_box()
+            assert cancel_box, "Cancel button bounding box not found"
+            assert buy_box, "Buy button bounding box not found"
 
-            # Wait for the modal to remain open (it should)
-            page.wait_for_selector("#app-modal .modal-content form", state="visible")
-
-            # Verify that both Cancel and Buy buttons are still visible
-            cancel_btn = page.locator(
-                '#app-modal button.btn-outline-secondary[data-bs-dismiss="modal"]'
-            )  # Cancel
-            buy_btn = page.locator('#app-modal button.btn-primary[type="submit"]')  # Buy
-            assert cancel_btn.is_visible(), "Cancel button should be fully visible"
-            assert buy_btn.is_visible(), "Buy button should be fully visible"
+            # Check corners and center of each button - no toast should be at those points
+            for box in [cancel_box, buy_box]:
+                for x, y in [
+                    (box["x"], box["y"]),  # top-left
+                    (box["x"] + box["width"], box["y"]),  # top-right
+                    (box["x"], box["y"] + box["height"]),  # bottom-left
+                    (box["x"] + box["width"], box["y"] + box["height"]),  # bottom-right
+                    (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2),  # center
+                ]:
+                    # Check in one evaluate call: element at point should not be inside a toast
+                    is_toast = page.evaluate(
+                        "({x, y}) => {"
+                        "  const el = document.elementFromPoint(x, y);"
+                        "  return el !== null && el.closest('.wm-toast') !== null;"
+                        "}",
+                        {"x": x, "y": y},
+                    )
+                    assert not is_toast, f"Toast covers button at ({x}, {y})"
 
         finally:
             browser.close()
