@@ -1,5 +1,6 @@
 from urllib.parse import urlencode
 
+from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -21,6 +22,10 @@ def tile_terrain(request, club_slug, map_id, q, r):
     if data is not None and form.is_valid():
         with transaction.atomic():
             services.set_terrain(hex_map, [(q, r)], form.cleaned_data["terrain"])
+        label = dict(form.fields["terrain"].choices).get(form.cleaned_data["terrain"])
+        messages.success(request, f"Terrain set to {label}." if label and form.cleaned_data["terrain"] else "Terrain cleared.")
+        if request.POST.get("return_to") == "tile":
+            return redirect("map:tile", club_slug=club_slug, map_id=hex_map.pk, q=q, r=r)
         detail = reverse("map:detail", kwargs={"club_slug": club_slug, "map_id": hex_map.pk})
         return redirect(f"{detail}?{urlencode({'q': q, 'r': r})}")
     back = reverse(

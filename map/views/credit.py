@@ -50,7 +50,10 @@ def visits(request, club_slug, map_id, q, r):
         form, ok = _bound_form(request, chars)
         if action == "add" and ok:
             created = services.record_visits(hex_map, q, r, chars, form.cleaned_data["date"])
-            messages.success(request, f"Recorded {len(created)} new visit(s).")
+            n = len(created)
+            messages.success(
+                request, "Recorded 1 new visit." if n == 1 else f"Recorded {n} new visits."
+            )
             return redirect(request.path)
     visit_list = (
         TileVisit.objects.for_club(request.club)
@@ -58,6 +61,8 @@ def visits(request, club_slug, map_id, q, r):
         .select_related("character")
         .order_by("character__name")
     )
+    visit_list = list(visit_list)
+    visited_ids = {v.character_id for v in visit_list}
     return render(
         request,
         "map/credit/visits.html",
@@ -67,7 +72,10 @@ def visits(request, club_slug, map_id, q, r):
             "q": q,
             "r": r,
             "visits": visit_list,
-            "characters": club_queryset(request, Character).present().order_by("name"),
+            "characters": club_queryset(request, Character)
+            .present()
+            .exclude(pk__in=visited_ids)
+            .order_by("name"),
             "form": form,
         },
     )

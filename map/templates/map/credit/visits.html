@@ -24,9 +24,11 @@
 <form method="post" class="wm-form">{% csrf_token %}
   <input type="hidden" name="action" value="add">
   {{ form.non_field_errors }}
+  {% if visits %}<p class="form-text">Characters in Who visited are not listed again.</p>{% endif %}
   <fieldset class="wm-check-list"><legend class="visually-hidden">Characters who visited</legend>
   {% for c in characters %}
   <div class="form-check"><input class="form-check-input" type="checkbox" id="vis-{{ c.pk }}" name="characters" value="{{ c.pk }}"><label class="form-check-label" for="vis-{{ c.pk }}">{{ c.name }}</label></div>
+  {% empty %}<p>Every character already has a visit here.</p>
   {% endfor %}
   </fieldset>
   <div class="map-short">{% include "forms/field.html" with field=form.date %}</div>
