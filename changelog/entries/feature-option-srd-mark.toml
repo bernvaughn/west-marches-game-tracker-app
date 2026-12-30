@@ -1,0 +1,4 @@
+summary = "You can see which feature options come from the SRD and which ones your club changed. Running the seed again keeps effects you removed."
+audience = "everyone"
+stories = ["U2377"]
+agent_fields = ["list_option_features.options.is_srd", "list_option_features.options.srd_edited"]

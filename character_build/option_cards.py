@@ -71,6 +71,7 @@ class OptionCard:
     is_srd: bool
     group: object
     description: str
+    srd_edited: bool = False
 
 
 def first_sentence(text):
@@ -124,6 +125,7 @@ def allowed_cards(feature, allowed):
                 is_srd=bool(getattr(row, "is_srd", False)),
                 group=group_for(value) if group_for else None,
                 description=description,
+                srd_edited=bool(getattr(row, "srd_edited", False)),
             )
         )
     return result

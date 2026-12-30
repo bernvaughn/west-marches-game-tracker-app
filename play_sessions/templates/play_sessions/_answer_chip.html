@@ -1,0 +1,2 @@
+{% load character_tags %}
+<span class="wm-answer-char"><span class="wm-badge wm-answer-chip" title="{{ c.name }}">{% include "components/portrait.html" with character=c size="sm" %}<span class="wm-answer-chip-name">{{ c.name }}</span></span>{% if can_bring and c.owner_id == membership.id %}{% include "play_sessions/_bringing_button.html" with session=session character=c hinted_pks=hinted_pks %}{% endif %}</span>

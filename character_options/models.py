@@ -426,6 +426,8 @@ class FeatureOption(models.Model):
     description = models.TextField(max_length=rules.OPTION_DESCRIPTION_MAX, blank=True)
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    is_srd = models.BooleanField(default=False, db_default=False)
+    srd_edited = models.BooleanField(default=False, db_default=False)
     effects = models.JSONField(default=list, blank=True, db_default=[])
     effect_hints_dismissed = models.JSONField(default=list, blank=True, db_default=[])
     plain_line = models.CharField(

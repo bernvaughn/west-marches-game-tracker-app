@@ -750,6 +750,7 @@ class FeatureOptionForm(forms.ModelForm):
                 top=Max("sort_order")
             )["top"]
             obj.sort_order = (top or 0) + 10
+        note_srd_edit(obj)
         if commit:
             obj.save()
         return obj

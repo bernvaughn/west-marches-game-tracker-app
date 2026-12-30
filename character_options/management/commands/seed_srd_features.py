@@ -62,6 +62,7 @@ class Command(BaseCommand):
         total_created_species = 0
         total_skipped = 0
         total_filled = 0
+        total_marked_options = 0
         total_filled_effects = 0
         total_filled_hit_dice = 0
         total_filled_speeds = 0
@@ -85,6 +86,8 @@ class Command(BaseCommand):
             total_filled += report.filled
             self.stdout.write(f"  Filled effects: {report.filled_effects}")
             total_filled_effects += report.filled_effects
+            self.stdout.write(f"  Marked SRD options: {report.marked_options}")
+            total_marked_options += report.marked_options
             self.stdout.write(f"  Filled hit dice: {report.filled_hit_dice}")
             total_filled_hit_dice += report.filled_hit_dice
             self.stdout.write(f"  Filled speeds: {report.filled_speeds}")
@@ -116,6 +119,7 @@ class Command(BaseCommand):
                 self.stdout.write(f"  Added {kind}: {count}")
             self.stdout.write(f"  Filled numbers: {total_filled}")
             self.stdout.write(f"  Filled effects: {total_filled_effects}")
+            self.stdout.write(f"  Marked SRD options: {total_marked_options}")
             self.stdout.write(f"  Filled hit dice: {total_filled_hit_dice}")
             self.stdout.write(f"  Filled speeds: {total_filled_speeds}")
             self.stdout.write(f"  Filled sizes: {total_filled_sizes}")

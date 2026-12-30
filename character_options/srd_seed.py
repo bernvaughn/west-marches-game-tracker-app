@@ -23,7 +23,7 @@ holds the old seeded count (see `PREVIOUS_SRD_CHOICE`).
 
 It fills `effects` the same way on an `is_srd` feature, option or feat of the same edition
 when its list is empty, or when it holds the SRD list without its armor training (the list
-an earlier release seeded). Options have no edit flag, so we keep and report an option
+an earlier release seeded). We also protect options edited before the flag existed
 with a changed description or an effects list that is not an earlier SRD list. Each fill is
 checked with
 `effect_errors` first. A bad list is a conflict and writes nothing.
@@ -88,6 +88,7 @@ class SeedReport:
     lines: list = field(default_factory=list)
     marked_first: int = 0
     filled: int = 0
+    marked_options: int = 0
     filled_effects: int = 0
     filled_help: int = 0
     filled_hit_dice: int = 0
@@ -372,6 +373,53 @@ def _fill_recharge(existing, srd, edition, report, label):
         report.lines.append(f"  {label}: set recharge for {srd.name}")
 
 
+# Descriptions an earlier release seeded for a row that later gained a restore cost.
+PREVIOUS_SRD_DESCRIPTION = {
+    ("holy nimbus", "2024"): (
+        "As a Bonus Action, fill your aura with sunlight for 10 minutes. Enemies "
+        "starting there take Radiant damage. You have Advantage on saves forced by "
+        "Fiends and Undead."
+    ),
+}
+
+
+def _fill_restore(existing, srd, edition, report, label):
+    """Fill a missing restore cost on unedited SRD rows that have uses."""
+    if not srd.restore_with:
+        return
+    old_description = PREVIOUS_SRD_DESCRIPTION.get((srd.name.lower(), edition))
+    for row in existing:
+        if (
+            row.name.lower() != srd.name.lower()
+            or not row.is_srd
+            or row.edition != edition
+            or row.srd_edited
+            or not row.uses_kind
+            or row.restore_with
+        ):
+            continue
+        fields = {
+            "name": row.name,
+            "level": row.level,
+            "resource": row.resource,
+            **_numbers(row),
+            "restore_with": dict(srd.restore_with),
+        }
+        problems = rules.feature_field_errors(fields)
+        if problems:
+            reasons = "; ".join(problems.values())
+            report.conflicts.append(f"{label} / {srd.name}: {reasons}")
+            continue
+        updates = {"restore_with": dict(srd.restore_with)}
+        if old_description is not None and row.description == old_description:
+            updates["description"] = srd.description
+        for name, value in updates.items():
+            setattr(row, name, value)
+        row.save(update_fields=list(updates))
+        report.filled += 1
+        report.lines.append(f"  {label}: set restore cost for {srd.name}")
+
+
 # Effect lists an earlier release seeded and a later one extended. A row that still holds
 # exactly the old list counts as blank, so the new list fills it. A list a club changed stays.
 PREVIOUS_SRD_EFFECTS = {
@@ -421,7 +469,7 @@ def _fill_effects(rows, srd_effects, source_kind, report, label, name, choice_ki
 
 
 def _fill_feature_effects(existing, srd, edition, report, label):
-    """Fill effects on matching SRD feature rows and on their options."""
+    """Mark matching options and fill missing effects on features and options."""
     rows = [
         f
         for f in existing
@@ -430,14 +478,28 @@ def _fill_feature_effects(existing, srd, edition, report, label):
     if not rows:
         return
     _fill_effects(rows, srd.effects, "feature", report, label, srd.name, srd.choice_kind)
-    existing_options = FeatureOption.objects.filter(feature__in=rows)
+    if not srd.options:
+        return
+    existing_options = list(FeatureOption.objects.filter(feature__in=rows))
+    names = {option.name.lower() for option in srd.options}
+    unmarked = [o for o in existing_options if not o.is_srd and o.name.lower() in names]
+    if unmarked:
+        report.marked_options += FeatureOption.objects.filter(
+            pk__in=[o.pk for o in unmarked]
+        ).update(is_srd=True)
+        for row in unmarked:
+            report.lines.append(f"  {label}: marked SRD option {row.name}")
+    for row in existing_options:
+        if row.srd_edited:
+            report.kept_edited.append(f"{label} / {srd.name} / {row.name}")
+            report.lines.append(f"  {label}: kept edited option {row.name}")
     for option in srd.options:
         if not option.effects:
             continue
         matches = []
         expected = normalize(list(option.effects))
         for row in existing_options:
-            if row.name.lower() != option.name.lower():
+            if row.srd_edited or row.name.lower() != option.name.lower():
                 continue
             if row.effects == expected:
                 continue
@@ -581,6 +643,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             "class_role": srd.class_role,
             "effects": normalize(list(srd.effects)),
             "resource": srd.resource,
+            "restore_with": dict(srd.restore_with or {}),
             **_numbers(srd),
         }
         if key in names:
@@ -596,6 +659,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             _fill_table_choice_count(existing, srd, edition, report, label)
             _fill_pool(existing, srd, edition, report, label)
             _fill_recharge(existing, srd, edition, report, label)
+            _fill_restore(existing, srd, edition, report, label)
             _fill_feature_effects(existing, srd, edition, report, label)
             _fill_feature_help(existing, srd, edition, report, label)
             continue
@@ -631,6 +695,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
         for j, option in enumerate(srd.options):
             feature_options.append(
                 FeatureOption(
+                    is_srd=True,
                     name=option.name,
                     description=option.description,
                     effects=normalize(list(option.effects)),

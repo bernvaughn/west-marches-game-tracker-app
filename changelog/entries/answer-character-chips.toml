@@ -1,0 +1,3 @@
+summary = "In the Answers card on a session page, each member's characters now show as chips, three at most, with a \"+N more\" chip for the rest."
+audience = "gm"
+stories = ["U2380"]

@@ -447,3 +447,20 @@ def test_describe_mcp_names_the_tool_kinds(club):
     Ctx.club = club
     assert "skill_tool" in str(describe_mcp(Ctx(), tool="propose_option_feature"))
     assert "skill_tool" in str(describe_mcp(Ctx(), tool="propose_option_feature_update"))
+
+
+@pytest.mark.story("U2377")
+def test_approved_change_marks_srd_option(club, fighter, admin_connection, admin_user):
+    feature = _feature_with_options(club, fighter)
+    feature.options.update(is_srd=True)
+    _approved(
+        admin_connection,
+        admin_user,
+        UPDATE,
+        {
+            "feature_id": feature.pk,
+            "options": [{"name": "Archery", "description": "Club rule"}, {"name": "Defense"}],
+        },
+    )
+    assert feature.options.get(name="Archery").srd_edited
+    assert not feature.options.get(name="Defense").srd_edited
