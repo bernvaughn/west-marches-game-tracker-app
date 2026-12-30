@@ -17,6 +17,8 @@ class PetAdmin(admin.ModelAdmin):
     readonly_fields = ("row_club",)
     search_fields = ("name", "kind", "symbol")
     ordering = ("name", "pk")
+    autocomplete_fields = ["character"]
+    raw_id_fields = ["sale_entry"]
 
     def has_delete_permission(self, request, obj=None):
         return False
