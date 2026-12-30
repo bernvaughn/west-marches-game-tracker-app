@@ -603,7 +603,20 @@ def _keep_renamed(candidates, srd_name, kind, report, label):
     return True
 
 
-def _seed_features(club, source_field, source, srd_features, report, label, inherited, editions):
+def _feature_names(sources):
+    """Class features and multiclass traits can come from separate modules."""
+    names = {}
+    for source, module_ed in sources:
+        inherited = resolve_edition(source, module_ed)
+        for feature in source.features:
+            key = (source.name.lower(), resolve_edition(feature, inherited))
+            names.setdefault(key, set()).add(feature.name.lower())
+    return names
+
+
+def _seed_features(
+    club, source_field, source, srd_source, report, label, inherited, editions, feature_names
+):
     """Add missing features and fill supported fields on existing SRD rows."""
     base = OptionFeature.objects.for_club(club).filter(**{source_field: source})
     existing_by_edition = {}
@@ -622,7 +635,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
         FeatureOption.objects.bulk_create(options)
         pending.clear()
 
-    for i, srd in enumerate(srd_features):
+    for i, srd in enumerate(srd_source.features):
         edition = resolve_edition(srd, inherited)
         if not _allowed(edition, editions):
             continue
@@ -663,9 +676,7 @@ def _seed_features(club, source_field, source, srd_features, report, label, inhe
             _fill_feature_effects(existing, srd, edition, report, label)
             _fill_feature_help(existing, srd, edition, report, label)
             continue
-        srd_names = {
-            f.name.lower() for f in srd_features if resolve_edition(f, inherited) == edition
-        }
+        srd_names = feature_names[srd_source.name.lower(), edition]
         renamed = _renamed_copies([f for f in existing if f.level == srd.level], srd_names)
         if _keep_renamed(renamed, srd.name, "Feature", report, label):
             continue
@@ -786,7 +797,9 @@ def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
             ("Species", Species, "SPECIES", "species"),
             ("Background", Background, "BACKGROUNDS", "background"),
         ):
-            for srd, module_ed in _collect(attr):
+            sources = _collect(attr)
+            feature_names = _feature_names(sources)
+            for srd, module_ed in sources:
                 inherited = resolve_edition(srd, module_ed)
                 label = f"{kind}: {srd.name}"
                 option = _find(model, club, srd.name)
@@ -805,7 +818,15 @@ def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
                     report.no_match.append(label)
                     continue
                 _seed_features(
-                    club, source_field, option, srd.features, report, label, inherited, editions
+                    club,
+                    source_field,
+                    option,
+                    srd,
+                    report,
+                    label,
+                    inherited,
+                    editions,
+                    feature_names,
                 )
                 if source_field == "character_class":
                     _seed_subclasses(club, option, srd.subclasses, report, inherited, editions)
@@ -848,6 +869,7 @@ def _seed_subclasses(club, character_class, srd_subclasses, report, inherited, e
         for srd in srd_class.subclasses:
             edition = resolve_edition(srd, resolve_edition(srd_class, class_edition))
             names_by_edition.setdefault(edition, set()).add(srd.name.lower())
+    feature_names = _feature_names((srd, inherited) for srd in srd_subclasses)
     for i, srd in enumerate(srd_subclasses):
         edition = resolve_edition(srd, inherited)
         if not _allowed(edition, editions):
@@ -868,11 +890,12 @@ def _seed_subclasses(club, character_class, srd_subclasses, report, inherited, e
                         club,
                         "subclass",
                         renamed[0],
-                        srd.features,
+                        srd,
                         report,
                         f"Subclass: {character_class.name} / {renamed[0].name}",
                         edition,
                         editions,
+                        feature_names,
                     )
                 continue
             subclass = Subclass.objects.create(
@@ -900,11 +923,12 @@ def _seed_subclasses(club, character_class, srd_subclasses, report, inherited, e
             club,
             "subclass",
             subclass,
-            srd.features,
+            srd,
             report,
             f"Subclass: {character_class.name} / {srd.name}",
             edition,
             editions,
+            feature_names,
         )
 
 
