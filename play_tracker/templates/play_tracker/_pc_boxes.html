@@ -17,7 +17,7 @@
       <span class="small" data-pc-left>{{ left|get_item:box.key }} of {{ box.count }} left</span>
       {% if box.recharge == "long_dice" %}{% with wait=state.wait|get_item:box.key %}<span class="small" data-pc-wait{% if not wait %} hidden{% endif %}>{% if wait %}Back after {{ wait }} more long rest{{ wait|pluralize }}{% endif %}</span>{% endwith %}{% endif %}
       {% if box.kind == "item_use" and can_track and request.user|owns:character %}
-      <a class="small" href="{% url 'characters:player_consume' request.club.slug character.pk box.item_id %}" aria-label="Consume {{ box.label }} on your sheet">Consume</a>
+      <a class="small wm-pc-consume" href="{% url 'characters:player_consume' request.club.slug character.pk box.item_id %}" aria-label="Consume {{ box.label }} on your sheet">Consume</a>
       {% endif %}
     </div>
     {% if choice.chosen %}

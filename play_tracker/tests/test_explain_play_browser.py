@@ -24,6 +24,9 @@ def test_control_opens_without_moving_cells(
         browser, page = _open(pw, live_server, club, session_id, copy, width)
         try:
             page.emulate_media(color_scheme=scheme)
+            toggle = page.locator("[data-pc-ref-toggle]")
+            if toggle.is_visible():
+                toggle.click()
             boxes = "els => els.map(e => JSON.stringify(e.getBoundingClientRect()))"
             before = page.eval_on_selector_all(".wm-pc-ref-cell", boxes)
             assert page.eval_on_selector_all(".wm-pc-ref-cell", CLIPPED) == []

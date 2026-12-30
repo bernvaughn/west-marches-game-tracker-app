@@ -145,4 +145,24 @@
   });
 
   document.addEventListener('wm:play-copy-state', function (event) { apply(event.detail); });
+
+  // Phone fold for the reference block; the choice is kept per play copy.
+  (function () {
+    var box = document.querySelector('[data-pc-ref]');
+    var toggle = box && box.querySelector('[data-pc-ref-toggle]');
+    if (!toggle) { return; }
+    var key = 'wm-pc-ref:' + box.getAttribute('data-pc-copy');
+    function show(open) {
+      if (open) { box.setAttribute('data-pc-ref-open', ''); } else { box.removeAttribute('data-pc-ref-open'); }
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    var saved = null;
+    try { saved = window.localStorage.getItem(key); } catch (e) { saved = null; }
+    show(saved === 'open');
+    toggle.addEventListener('click', function () {
+      var open = !box.hasAttribute('data-pc-ref-open');
+      show(open);
+      try { window.localStorage.setItem(key, open ? 'open' : 'closed'); } catch (e) { /* storage off */ }
+    });
+  })();
 })();

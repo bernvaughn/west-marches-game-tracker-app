@@ -71,3 +71,44 @@
 
 /* Keep one line free so a spoken result does not push the sheet down. */
 .wm-pc-live { min-height: 1.5em; }
+
+/* Phone: fold the reference block to one summary button. */
+.wm-pc-ref-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wm-space-2);
+  width: 100%;
+  min-height: var(--wm-size-touch);
+  padding: 0 var(--wm-space-2);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  text-align: start;
+}
+.wm-pc-ref-toggle::after {
+  content: "";
+  width: .5em;
+  height: .5em;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(45deg);
+  flex: none;
+}
+.wm-pc-ref-toggle[aria-expanded="true"]::after { transform: rotate(225deg); }
+.wm-pc-ref-toggle:focus-visible {
+  outline: var(--wm-focus-outline);
+  outline-offset: 2px;
+  box-shadow: var(--wm-focus-ring);
+}
+@media (min-width: 576px), print { .wm-pc-ref-toggle { display: none; } }
+@media screen and (scripting: enabled) and (max-width: 575.98px) {
+  .wm-pc-ref:not([data-pc-ref-open]) .wm-pc-ref-body { display: none; }
+}
+.wm-pc-consume {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wm-size-touch);
+  min-width: var(--wm-size-touch);
+}

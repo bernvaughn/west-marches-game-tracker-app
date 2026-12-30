@@ -125,3 +125,18 @@ def test_notes_save_without_js_returns_to_notes_tab(login, player, club, copy):
     )
     assert response.status_code == 303
     assert response["Location"].endswith(f"{_url(club, copy)}?tab=notes#pc-notes")
+
+
+@pytest.mark.story("U2403")
+def test_reference_has_a_fold_button_with_a_summary(login, player, club, copy):
+    snap = copy.snapshot
+    snap["reference"].update(ac=15, initiative="+4", speed="30 ft.")
+    PlayCopy.objects.filter(pk=copy.pk).update(snapshot=snap)
+    html = _get(login, player, club, copy).content.decode()
+    button = re.search(r"<button[^>]*data-pc-ref-toggle[^>]*>(.*?)</button>", html, re.S)
+    assert button
+    assert 'aria-expanded="false"' in button.group(0)
+    assert 'aria-controls="pc-ref-body"' in button.group(0)
+    assert "AC 15 · Init +4 · Speed 30 ft." in re.sub(r"<[^>]+>|\s+", " ", button.group(0))
+    assert 'id="pc-ref-body"' in html
+    assert "<dd>15</dd>" in html

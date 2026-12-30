@@ -40,6 +40,9 @@ def test_tabs_and_strip_are_not_clipped(transactional_db, live_server, club, pla
     with sync_playwright() as pw:
         browser, page = _open(pw, live_server, club, session_id, copy, width)
         try:
+            toggle = page.locator("[data-pc-ref-toggle]")
+            if toggle.is_visible():
+                toggle.click()
             assert page.eval_on_selector_all(".wm-pc-ref-cell", CLIPPED) == []
             for name in ("Track", "Stats", "Spells", "Features", "Items", "Notes"):
                 tab = page.get_by_role("tab", name=name)
@@ -130,5 +133,64 @@ def test_play_copy_tab_scroll_cues(transactional_db, live_server, club, player):
                 page.set_viewport_size({"width": width, "height": 812})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 assert tabs.evaluate_all("tabs => tabs.every(tab => tab.offsetHeight >= 44)")
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U2403")
+def test_phone_shows_hit_points_first_and_remembers_the_fold(
+    transactional_db, live_server, club, player
+):
+    from playwright.sync_api import sync_playwright
+
+    membership = Membership.objects.get(user=player, club=club)
+    wiz = factories.wizard(club, membership)
+    copy = factories.make_play_copy(wiz)
+    other = factories.make_play_copy(wiz)
+    session_id = _session_id(player)
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, club, session_id, copy, 375)
+        try:
+            toggle = page.locator("[data-pc-ref-toggle]")
+            assert toggle.get_attribute("aria-expanded") == "false"
+            assert toggle.get_attribute("aria-controls") == "pc-ref-body"
+            assert not page.locator("#pc-ref-body").is_visible()
+            for selector in (
+                "#pc-hp-title",
+                "[data-pc-hp]",
+                "#pc-hp .wm-pc-hp-btn",
+                '[role="tablist"]',
+                "[data-pc-live]",
+            ):
+                box = page.locator(selector).first.bounding_box()
+                assert box["y"] + box["height"] <= 800, selector
+            toggle.focus()
+            page.keyboard.press("Enter")
+            assert toggle.get_attribute("aria-expanded") == "true"
+            assert page.locator("#pc-ref-body").is_visible()
+            page.reload()
+            page.wait_for_load_state("networkidle")
+            assert page.locator("#pc-ref-body").is_visible()
+            page.goto(page.url.replace(f"/{copy.pk}/", f"/{other.pk}/"))
+            assert not page.locator("#pc-ref-body").is_visible()
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.story("U2403")
+def test_wide_screen_has_no_fold(transactional_db, live_server, club, player):
+    from playwright.sync_api import sync_playwright
+
+    copy = factories.make_play_copy(
+        factories.wizard(club, Membership.objects.get(user=player, club=club))
+    )
+    session_id = _session_id(player)
+    with sync_playwright() as pw:
+        browser, page = _open(pw, live_server, club, session_id, copy, 1280)
+        try:
+            assert not page.locator("[data-pc-ref-toggle]").is_visible()
+            assert page.locator("#pc-ref-body").is_visible()
         finally:
             browser.close()

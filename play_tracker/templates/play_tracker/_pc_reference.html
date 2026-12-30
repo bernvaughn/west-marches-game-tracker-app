@@ -1,6 +1,10 @@
 {% load ui explain %}
 {% with ref=tracker.reference %}
-<section class="wm-sheet-box wm-sheet-full wm-pc-ref" aria-label="Quick reference">
+<section class="wm-sheet-box wm-sheet-full wm-pc-ref" aria-label="Quick reference" data-pc-ref data-pc-copy="{{ copy.pk }}">
+  <button type="button" class="wm-pc-ref-toggle" data-pc-ref-toggle aria-expanded="false" aria-controls="pc-ref-body">
+    <span class="visually-hidden">Show quick reference: </span><span>{% if ref.ac is not None %}AC {{ ref.ac }}{% endif %}{% if ref.initiative %} · Init {{ ref.initiative }}{% endif %}{% if ref.speed %} · Speed {{ ref.speed }}{% endif %}</span>
+  </button>
+  <div id="pc-ref-body" class="wm-pc-ref-body">
   <dl class="wm-pc-ref-top">
     <div class="wm-pc-ref-cell"><dt>AC {% explain "ac" %}</dt><dd>{{ ref.ac|or_dash }}</dd></div>
     <div class="wm-pc-ref-cell"><dt>Initiative {% explain "initiative" %}</dt><dd>{{ ref.initiative|or_dash }}</dd></div>
@@ -17,5 +21,6 @@
     <div class="wm-pc-ref-cell"><dt><abbr title="{{ a.label }}">{{ a.key|slice:":3"|upper }}</abbr></dt><dd>{{ a.score|or_dash }} <span class="small">({{ a.modifier }})</span></dd></div>
     {% endfor %}
   </dl>
+  </div>
 </section>
 {% endwith %}
