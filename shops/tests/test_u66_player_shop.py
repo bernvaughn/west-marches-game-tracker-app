@@ -176,7 +176,7 @@ def test_stall_sheet_sentence_follows_quantity(login, club, seller, buyer, item)
     assert "2 × Rope" in summary
     assert "wm-buy-total" in summary
     assert "You will have" in summary
-    assert "wm-buy-short" not in summary
+    assert "You need" not in frag
 
 
 @pytest.mark.story("U689")
@@ -185,7 +185,7 @@ def test_stall_sheet_short_case(login, club, seller, other_character, item):
     c = login(other_character.owner.user)
     frag = c.get(buy_url(club, seller, item) + "?quantity=3", **HX).content.decode()
     summary = frag.split('id="buy-summary"')[1].split("</div>")[0]
-    assert "You need" in summary and "more." in summary
+    assert "You need" in frag and "more." in frag
     assert "You will have" not in summary
 
 

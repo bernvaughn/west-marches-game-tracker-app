@@ -8,7 +8,7 @@
   {% csrf_token %}
   {% include "shops/buy/_confirm_body.html" %}
   {% with reason=character|buy_block_reason %}
-  {% if character and not sold_out and not reason %}<div class="wm-form-actions"><button class="btn btn-primary" type="submit">Buy as {{ character.name }}</button></div>{% endif %}
+  {% if character and not sold_out and not reason %}<div class="wm-form-actions">{% include "shops/_buy_action.html" with who=character %}</div>{% endif %}
   {% endwith %}
 </form>
 {% include "components/card_close.html" %}

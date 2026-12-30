@@ -1,0 +1,6 @@
+{% load coins %}
+{% comment %} The Buy button and the "You need ... more" line for a buy sheet or page.
+    Context: who (the character), short, shortfall, junk_value,.
+    The quantity stepper refreshes both ids with hx-select-oob. {% endcomment %}
+<p id="buy-short" class="text-danger wm-buy-short" role="status"{% if not short %} hidden{% endif %}>{% if short %}{% include "components/icon.html" with name="exclamation-triangle-fill" %} You need {{ shortfall|coins }} more.{% if junk_value %} Your junk would sell for {{ junk_value|coins }}. <a href="{% url 'shops:sell_junk_pick' request.club.slug %}" hx-get="{% url 'shops:sell_junk_pick' request.club.slug %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>Sell junk</a>{% endif %}{% endif %}</p>
+<button id="buy-submit" class="btn btn-primary" type="submit"{% if short %} disabled aria-describedby="buy-short"{% endif %}>Buy as {{ who.name }}</button>

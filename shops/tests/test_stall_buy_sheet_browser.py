@@ -102,7 +102,7 @@ def test_stall_buy_sheet_short(live_server, scheme):
             )
             _open_sheet(page, live_server, club, seller)
             page.locator('#app-modal [data-wm-step="1"]').click()
-            page.wait_for_selector("#buy-summary .wm-buy-short")
+            page.wait_for_selector("#buy-short:not([hidden])")
             assert "You need" in page.locator(".wm-buy-short").inner_text()
             page.context.close()
         finally:

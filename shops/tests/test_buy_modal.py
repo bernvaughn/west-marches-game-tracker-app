@@ -343,7 +343,8 @@ def test_buy_short_shows_need_and_junk(club, shop, always_open, stock, character
     sentence = summary(body)
     assert "1 Rope for 1 gp." in sentence
     assert "You will have" not in sentence
-    assert "You need 5 sp more." in sentence
+    assert "You need" not in sentence
+    assert "You need 5 sp more." in body
     assert "wm-buy-short" in body
     assert "Your junk would sell for" not in body
 
