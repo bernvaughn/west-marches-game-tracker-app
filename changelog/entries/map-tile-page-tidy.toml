@@ -1,0 +1,3 @@
+summary = "The tile page hides the request buttons from game masters, shows messages after you save, and keeps you on the tile after you set terrain."
+audience = "gm"
+stories = ["U240401", "U240402", "U240403", "U240404"]

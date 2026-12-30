@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -55,6 +56,7 @@ def location_create(request, club_slug, map_id, q, r):
         location = form.save(commit=False)
         location.tile = services.ensure_tile(hex_map, q, r)
         location.save()
+        messages.success(request, f"Added {location.name}.")
         return redirect(_tile_url(club_slug, location.tile))
     back = reverse(
         "map:tile", kwargs={"club_slug": club_slug, "map_id": hex_map.pk, "q": q, "r": r}
@@ -72,6 +74,7 @@ def location_edit(request, club_slug, pk):
         form.instance.is_starter = False
         form.save()
         form.save_treasure()
+        messages.success(request, f"Saved {location.name}.")
         return redirect(_tile_url(club_slug, location.tile))
     found_parcels = LootParcel.objects.filter(
         club=request.club, location=location, given_out_wrapup__isnull=False
@@ -91,7 +94,9 @@ def location_delete(request, club_slug, pk):
     location = club_get_object_or_404(request, Location, pk=pk)
     tile = location.tile
     if request.method == "POST":
+        name = location.name
         location.delete()
+        messages.success(request, f"Deleted {name}.")
         services.prune_tile(tile)
         return redirect(_tile_url(club_slug, tile))
     return render(
@@ -113,6 +118,7 @@ def encounter_create(request, club_slug, pk):
         encounter = form.save(commit=False)
         encounter.location = location
         encounter.save()
+        messages.success(request, f"Added an encounter at {location.name}.")
         return redirect(_tile_url(club_slug, location.tile))
     return _form_page(
         request,
@@ -130,6 +136,7 @@ def encounter_edit(request, club_slug, pk):
     form = EncounterForm(request.POST or None, instance=encounter)
     if request.method == "POST" and form.is_valid():
         form.save()
+        messages.success(request, "Saved the encounter.")
         return redirect(_tile_url(club_slug, tile))
     return _form_page(
         request,
@@ -146,6 +153,7 @@ def encounter_delete(request, club_slug, pk):
     tile = encounter.location.tile
     if request.method == "POST":
         encounter.delete()
+        messages.success(request, "Deleted the encounter.")
         return redirect(_tile_url(club_slug, tile))
     return render(
         request,

@@ -1,1 +1,1 @@
-{% if request.membership %}<a class="btn btn-outline-secondary" href="{% url 'map:request_visit' club.slug hex_map.pk %}?q={{ q }}&r={{ r }}">Request a visit</a>{% endif %}
+{% if request.membership and players_view or request.membership and not is_editor %}<a class="btn btn-outline-secondary" href="{% url 'map:request_visit' club.slug hex_map.pk %}?q={{ q }}&r={{ r }}">Request a visit</a>{% endif %}
