@@ -12,8 +12,8 @@ from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientFunds, LedgerError, available_coins
 from player_characters.access import owns_character
-from player_characters.junk import junk_value
 from player_characters.inventory import coin_summary, inventory_rows
+from player_characters.junk import junk_value
 from player_characters.life import (
     InventoryLocked,
     LifeError,

@@ -9,7 +9,7 @@ from ledger.models import LedgerEntry
 from ledger.services import Line, coin_balance, record
 from player_characters.models import JunkMark
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("STORY_ID")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2402")]
 HX = {"HTTP_HX_REQUEST": "true"}
 
 
@@ -24,6 +24,7 @@ def stall_url(club, seller, item):
 @pytest.fixture
 def seller(character, item):
     record(character, "award", [Line(item=item, quantity=5)])
+    JunkMark.objects.create(character=character, item=item, quantity=5)
     character.shop_open = True
     character.save()
     return character
@@ -70,7 +71,9 @@ def test_shop_sheet_short_with_junk_offers_sell_junk(
     assert "Your junk would sell for" in footer(body)
 
 
-def test_shop_post_while_short_still_refused(club, shop, always_open, stock, character, player, login):
+def test_shop_post_while_short_still_refused(
+    club, shop, always_open, stock, character, player, login
+):
     record(character, "award", [Line(coins=50)])
     before = coin_balance(character)
     resp = login(player).post(shop_url(club, shop, stock), {"quantity": 1}, **HX)

@@ -1,0 +1,3 @@
+summary = "When your character cannot afford an item in a shop or stall, the Buy button is now unavailable and the sheet shows how much more you need, with a Sell junk link if you have junk."
+audience = "everyone"
+stories = ["U2402"]
