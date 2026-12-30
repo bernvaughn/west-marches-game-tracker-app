@@ -28,7 +28,15 @@ class CharacterChoiceAdmin(admin.ModelAdmin):
     list_filter = ["chosen_at", "character__club"]
     search_fields = ["character__name", "feature__name"]
     readonly_fields = ["row_club"]
-    raw_id_fields = ["character", "feature", "feat", "option", "subclass", "chosen_by"]
+    raw_id_fields = [
+        "character",
+        "feature",
+        "feat",
+        "option",
+        "subclass",
+        "chosen_by",
+        "weapon",
+    ]
     list_select_related = ["character", "feature", "character__club"]
 
 

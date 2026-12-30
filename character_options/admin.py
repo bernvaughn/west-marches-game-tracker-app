@@ -81,7 +81,7 @@ class SubclassAdmin(admin.ModelAdmin):
     list_filter = ["club", "is_active", "is_srd"]
     search_fields = ["name"]
     ordering = ["character_class__name", "sort_order", "name"]
-    autocomplete_fields = ["club"]
+    autocomplete_fields = ["club", "character_class", "spell_list_class"]
     list_select_related = ["club", "character_class"]
 
 
