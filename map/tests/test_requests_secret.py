@@ -78,7 +78,7 @@ def _visit_get(client, club, hex_map, query):
     return client.get(_url("request_visit", club, hex_map.pk) + query).content.decode()
 
 
-@pytest.mark.story("U9000")
+@pytest.mark.story("U2392")
 def test_visit_form_from_tile_hides_column_and_row(login, club, player, hex_map, character):
     body = _visit_get(login(player), club, hex_map, "?q=2&r=4")
     assert 'type="hidden" name="q"' in body and 'type="hidden" name="r"' in body
@@ -86,7 +86,7 @@ def test_visit_form_from_tile_hides_column_and_row(login, club, player, hex_map,
     assert "The Marches, tile (2, 4)" in body
 
 
-@pytest.mark.story("U9000")
+@pytest.mark.story("U2392")
 def test_visit_post_from_tile_files_request(login, club, player, hex_map, character):
     resp = login(player).post(
         _url("request_visit", club, hex_map.pk) + "?q=2&r=4",
@@ -97,7 +97,7 @@ def test_visit_post_from_tile_files_request(login, club, player, hex_map, charac
     assert (req.kind, req.q, req.r) == (MapRequest.Kind.VISIT, 2, 4)
 
 
-@pytest.mark.story("U9000")
+@pytest.mark.story("U2392")
 @pytest.mark.parametrize("query", ["", "?q=2", "?q=x&r=1"])
 def test_visit_form_without_tile_shows_boxes(login, club, player, hex_map, character, query):
     body = _visit_get(login(player), club, hex_map, query)
@@ -107,14 +107,14 @@ def test_visit_form_without_tile_shows_boxes(login, club, player, hex_map, chara
     )
 
 
-@pytest.mark.story("U9000")
+@pytest.mark.story("U2392")
 def test_visit_form_hides_unfound_name(login, club, player, hex_map, character, tile_location):
     body = _visit_get(login(player), club, hex_map, "?q=1&r=0")
     assert "The Marches, tile (1, 0)" in body
     assert "Old Watchtower" not in body
 
 
-@pytest.mark.story("U9000")
+@pytest.mark.story("U2392")
 def test_visit_form_names_found_location(login, club, player, hex_map, character, loc):
     add_found_marks(loc, [character])
     body = _visit_get(login(player), club, hex_map, "?q=1&r=0")

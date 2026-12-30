@@ -106,9 +106,7 @@ def _visit_place_label(request, hex_map, q, r):
         return hex_map.name
     reveal = location_reveal(hex_map, resolve_view(request, hex_map))
     locations = Location.objects.filter(tile__map=hex_map, tile__q=q, tile__r=r).order_by("pk")
-    names = [
-        loc.name for loc in locations if reveal is None or loc.pk in reveal["found"]
-    ]
+    names = [loc.name for loc in locations if reveal is None or loc.pk in reveal["found"]]
     if names:
         return f"{join_names(names)}, {hex_map.name}"
     return f"{hex_map.name}, tile ({q}, {r})"
