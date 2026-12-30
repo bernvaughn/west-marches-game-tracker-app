@@ -4,15 +4,19 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.urls import reverse
 
 from mail import tokens
 from mail.builders import register_email_extra, render_email, subject_line
 from mail.preferences import unsubscribe_extra, wants
 from mail.service import queue_email
+from mail.sessions import end_all_sessions
 
 from .models import JoinRequest, Membership, User
+from .passwords import save_password_history
 from .ratelimit import check_rate_limit, get_rate_limit_key
+from .signals import EMAIL_RESET, send_password_set
 
 logger = logging.getLogger(__name__)
 
@@ -98,11 +102,25 @@ def send_existing_notice(request, user, link):
         return None
 
 
-def confirm(raw):
-    """Use the link once. Clear the unconfirmed flag. Returns the token or None."""
-    tok = tokens.consume(raw, PURPOSE)
-    if tok is not None:
-        User.objects.filter(pk=tok.user_id).update(email_unconfirmed_since=None)
+def confirm(raw, *, new_password=None):
+    """Consume the link and confirm the email together with any password reset."""
+    with transaction.atomic():
+        tok = tokens.consume(raw, PURPOSE)
+        if tok is None:
+            return None
+        if new_password is None:
+            User.objects.filter(pk=tok.user_id).update(email_unconfirmed_since=None)
+            return tok
+
+        user = tok.user
+        user.set_password(new_password)
+        user.email_unconfirmed_since = None
+        user._mail_skip_password_notice = True
+        user.save(update_fields=["password", "email_unconfirmed_since"])
+        save_password_history(user, new_password)
+        send_password_set(user, EMAIL_RESET)
+
+    end_all_sessions(user)
     return tok
 
 

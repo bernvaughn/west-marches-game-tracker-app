@@ -5,9 +5,17 @@
 <div class="wm-auth-card">
   {% if link_token %}{% url 'join' token=link_token as back_url %}{% endif %}
   {% include "components/page_header.html" with title="Confirm your email" back_url=back_url back_label="Back to the join page" %}
-  <p>Press the button to confirm your email. {% if auto %}You then join the club right away.{% else %}A club admin can then see your request.{% endif %}</p>
-  <form method="post">
+  {% if form %}
+    <p>Choose a new password to keep your account safe if someone else signed up with your email. Your old password will stop working.</p>
+  {% endif %}
+  <p>{% if not form %}Press the button to confirm your email. {% endif %}{% if auto %}You then join the club right away.{% else %}A club admin can then see your request.{% endif %}</p>
+  <form method="post" class="wm-form">
     {% csrf_token %}
+    {% if form %}
+      {{ form.non_field_errors }}
+      {% include "forms/field.html" with field=form.new_password1 %}
+      {% include "forms/field.html" with field=form.new_password2 %}
+    {% endif %}
     <button type="submit" class="btn btn-primary w-100">Confirm my email</button>
   </form>
 </div>
