@@ -94,3 +94,12 @@ def test_visits_list_and_plural(login, club, hex_map, game_master, character, se
     data["characters"] = [second_character.pk]
     assert "Recorded 1 new visit." in c.post(url, data, follow=True).content.decode()
     assert TileVisit.objects.filter(map=hex_map).count() == 2
+
+
+@pytest.mark.story("U240404")
+def test_visits_plural_for_two(login, club, hex_map, game_master, character, second_character):
+    c = login(game_master)
+    url = reverse("map:visits", args=[club.slug, hex_map.pk, 1, 0])
+    data = {"action": "add", "characters": [character.pk, second_character.pk]}
+    data["date"] = "2026-01-05"
+    assert "Recorded 2 new visits." in c.post(url, data, follow=True).content.decode()
