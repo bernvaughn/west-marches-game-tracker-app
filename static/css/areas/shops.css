@@ -1081,3 +1081,6 @@
   .wm-shop-stock-table td.wm-shop-price { grid-column: 1; }
   .wm-shop-stock-table td.wm-shop-quantity { grid-column: 2; }
 }
+
+/* The "You need ... more" line sits above the buttons in a buy sheet footer. */
+.modal-footer .wm-buy-short { order: -1; flex: 1 0 100%; margin: 0; text-align: right; }

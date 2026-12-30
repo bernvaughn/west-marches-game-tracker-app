@@ -13,13 +13,10 @@
   {% if quantity >= 1 %}
   <p class="wm-buy-lead"><span class="wm-buy-units">{% if item.is_stacked or quantity != 1 %}{{ unit_text }}{% else %}1 {{ item.name }}{% endif %}</span> for <span class="wm-buy-total">{{ total|coins }}</span>.{% if not short %} You will have <span class="wm-buy-after">{% if after == 0 %}0 {{ "gp"|coin_unit }}{% else %}{{ after|coins }}{% endif %}</span> left.{% endif %}</p>
   {% endif %}
-  {% if short %}
-  <p class="text-danger wm-buy-short" role="status">{% include "components/icon.html" with name="exclamation-triangle-fill" %} You need {{ shortfall|coins }} more.</p>
-  {% endif %}
 </div>
 {% if form.errors %}<p class="error text-danger" role="alert">{{ form.quantity.errors|join:" " }}</p>{% endif %}
 {% url 'shops:player_shop_buy' request.club.slug seller.pk item.pk as buy_url %}
-{% include "components/qty_stepper.html" with id=form.quantity.id_for_label name="quantity" value=quantity min=1 max=max_quantity label="Quantity" hx_get=buy_url %}
+{% include "components/qty_stepper.html" with id=form.quantity.id_for_label name="quantity" value=quantity min=1 max=max_quantity label="Quantity" hx_get=buy_url hx_select_oob="#buy-short,#buy-submit" %}
 {% endif %}
 {% endwith %}
 {% endif %}

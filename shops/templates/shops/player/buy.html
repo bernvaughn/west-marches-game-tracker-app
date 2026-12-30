@@ -8,7 +8,7 @@
   {% csrf_token %}
   {% include "shops/player/_confirm_body.html" %}
   {% with reason=buyer|buy_block_reason %}
-  {% if buyer and can_buy and not reason %}<div class="wm-form-actions"><button class="btn btn-primary" type="submit">Buy as {{ buyer.name }}</button></div>{% endif %}
+  {% if buyer and can_buy and not reason %}<div class="wm-form-actions">{% include "shops/_buy_action.html" with who=buyer %}</div>{% endif %}
   {% endwith %}
 </form>
 {% include "components/card_close.html" %}

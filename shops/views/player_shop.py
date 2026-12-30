@@ -13,6 +13,7 @@ from ledger.coins import format_coins
 from ledger.services import InsufficientFunds, LedgerError, available_coins
 from player_characters.access import owns_character
 from player_characters.inventory import coin_summary, inventory_rows
+from player_characters.junk import junk_value
 from player_characters.life import (
     InventoryLocked,
     LifeError,
@@ -158,5 +159,6 @@ def buy(request, club_slug, character_id, item_id):
             "stall_url": stall_url,
             "can_buy": error is None and listed > 0,
             "max_quantity": max_quantity,
+            "junk_value": junk_value(buyer) if buyer else 0,
         },
     )
