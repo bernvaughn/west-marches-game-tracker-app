@@ -17,7 +17,7 @@
   }
 
   function amount(el) {
-    if (el.dataset.key === "coins") return coins.read(coinBoxes(el)) || 0;
+    if (el.dataset.key === "coins") return Math.max(coins.read(coinBoxes(el)) || 0, 0);
     var n = parseInt(el.value, 10);
     return isNaN(n) || n < 0 ? 0 : n;
   }
@@ -85,7 +85,10 @@
     list.forEach(function (piece) {
       var rest = left(parcel, piece);
       var leftEl = piece.li.querySelector("[data-split-left]");
-      if (leftEl) leftEl.textContent = piece.key === "coins" ? coins.text(Math.max(rest, 0)) : Math.max(rest, 0);
+      if (leftEl) {
+        var remaining = Math.max(rest, 0);
+        leftEl.textContent = piece.key === "coins" ? coins.text(remaining) : remaining;
+      }
       if (rest > 0) parts.push(pieceText(piece, rest));
       if (rest < 0) over.push(piece.name);
       var places = [];
@@ -181,9 +184,12 @@
       minus.addEventListener("click", function () { step(el, -size); });
       plus.addEventListener("click", function () { step(el, size); });
       control.parentNode.insertBefore(group, control);
-      group.appendChild(minus);
-      group.appendChild(control);
-      group.appendChild(plus);
+      if (isCoins) {
+        control.classList.add("w-100");
+        group.append(control, minus, plus);
+      } else {
+        group.append(minus, control, plus);
+      }
     });
   }
 

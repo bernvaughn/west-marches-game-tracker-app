@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from accounts.models import Membership
 from items.models import Item
+from ledger.coins import UNITS, display_parts
 from ledger.models import LedgerLine, LootParcel, LootParcelLine
 from play_sessions.models import (
     PlayerRSVP,
@@ -158,8 +159,8 @@ def review_post(chars, update, *, action="approve", splits=(), parcel="", extra=
 def split_fields(parcel, char, **by_key):
     prefix = f"split-{parcel.pk}-c{char.pk}"
     if "coins" in by_key:
-        cp = by_key.pop("coins")
-        by_key.update(cp_gp=cp // 100, cp_sp=cp % 100 // 10, cp_cp=cp % 10)
+        for unit, part in zip(UNITS, display_parts(by_key.pop("coins")), strict=True):
+            by_key[f"cp_{unit}"] = part
     return {f"{prefix}-{key}": str(n) for key, n in by_key.items()}
 
 
@@ -458,3 +459,13 @@ def test_an_old_update_shows_and_approves(login, club_admin, club, table, guest,
     assert client.post(review_url(club, update), data).status_code == 302
     update.refresh_from_db()
     assert update.status == TableUpdate.Status.APPLIED
+
+
+@pytest.mark.story("U2383")
+def test_xp_before_a_parcel_has_no_trailing_comma(login, club_admin, club, update, cast):
+    update.payload["characters"] = [{"character_id": cast[0].pk, "xp": 80}]
+    update.save()
+    html = login(club_admin).get(review_url(club, update)).content.decode()
+    assert "+80 XP<br>" in "".join(line.strip() for line in html.splitlines())
+    assert "From Hoard: 4 gp" in html
+    assert "400 cp" not in html
