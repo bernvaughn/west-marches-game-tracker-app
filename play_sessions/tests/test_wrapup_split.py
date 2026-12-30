@@ -344,6 +344,7 @@ def test_each_kind_parcel_is_not_a_split_parcel(login, game_master, url, cast, c
         (3, 1033, "10 gp 3 sp 3 cp", "1 cp"),
     ],
 )
+@pytest.mark.story("U239504")
 def test_split_gold_and_save_copper(
     login, game_master, club, session, url, cast, count, share, shown, left
 ):
@@ -354,7 +355,8 @@ def test_split_gold_and_save_copper(
     form = resp.context["form"]
     assert form.split_blocks[0].unassigned_text == left
     html = resp.content.decode()
-    assert "31 gp:" in html
+    tail = "nothing left" if left == "nothing" else f"{left} not assigned"
+    assert f"31 gp: <span data-split-left>{tail}</span>" in html
     assert html.count(f"+{shown}") == count
     assert "3100 cp" not in html
     for row in form.split_blocks[0].targets():

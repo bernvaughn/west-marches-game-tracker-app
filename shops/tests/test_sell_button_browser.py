@@ -49,6 +49,7 @@ def _make_shop_with_loot():
 
 @pytest.mark.browser
 @pytest.mark.django_db
+@pytest.mark.story("U239503")
 def test_sell_button_opens_modal(live_server):
     """Clicking the Sell icon opens the modal (does not get swallowed by hx-select)."""
     club, user, shop, character, item = _make_shop_with_loot()
@@ -59,7 +60,7 @@ def test_sell_button_opens_modal(live_server):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            page = context_page(browser, live_server, session_id)
+            page = context_page(browser, live_server, session_id, width=375)
             page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
             page.wait_for_load_state("networkidle")
 
@@ -68,6 +69,18 @@ def test_sell_button_opens_modal(live_server):
             ).first
 
             assert sell_button.count() == 1, "Sell button for Rope not found in inventory table"
+            details = page.locator('.wm-inventory-sell [aria-label="Details for Rope"]').first
+            for control in (details, sell_button):
+                control.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+                box = control.bounding_box()
+                assert box["width"] >= 44 and box["height"] >= 44
+                assert control.evaluate("""el => {
+                    const rect = el.getBoundingClientRect();
+                    const x = rect.x + rect.width / 2;
+                    const y = rect.y + rect.height / 2;
+                    return [[0, -21], [0, 21], [-21, 0], [21, 0]].every(([dx, dy]) =>
+                        el.contains(document.elementFromPoint(x + dx, y + dy)));
+                }""")
             sell_button.click()
 
             page.wait_for_selector(

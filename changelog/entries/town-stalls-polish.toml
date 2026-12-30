@@ -1,0 +1,3 @@
+summary = "Stacked items now show plural units, and the Player stalls tab tells you when all stalls are closed. On phones, you can tap larger inventory controls and see what remains as you split coins."
+audience = "everyone"
+stories = ["U127", "U239501", "U239502", "U239503", "U239504"]

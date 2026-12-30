@@ -164,16 +164,15 @@ class SplitBlock:
     @property
     def piece_rows(self):
         left = self.left()
-        return [
-            {
-                "piece": piece,
-                "text": piece.text(piece.total),
-                "left": format_coins(left.get(piece.key, 0))
-                if piece.is_coins
-                else left.get(piece.key, 0),
-            }
-            for piece in self.pieces
-        ]
+        rows = []
+        for piece in self.pieces:
+            amount = left.get(piece.key, 0)
+            label = "nothing left"
+            if amount:
+                value = format_coins(amount) if piece.is_coins else amount
+                label = f"{value} not assigned"
+            rows.append({"piece": piece, "text": piece.text(piece.total), "left": label})
+        return rows
 
 
 def split_name(parcel, character, piece):

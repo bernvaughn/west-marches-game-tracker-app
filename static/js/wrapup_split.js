@@ -86,8 +86,9 @@
       var rest = left(parcel, piece);
       var leftEl = piece.li.querySelector("[data-split-left]");
       if (leftEl) {
-        var remaining = Math.max(rest, 0);
-        leftEl.textContent = piece.key === "coins" ? coins.text(remaining) : remaining;
+        leftEl.textContent = rest > 0
+          ? (piece.key === "coins" ? coins.text(rest) : rest) + " not assigned"
+          : "nothing left";
       }
       if (rest > 0) parts.push(pieceText(piece, rest));
       if (rest < 0) over.push(piece.name);

@@ -67,7 +67,7 @@ def lock_link(character, reason):
     url = inventory_lock_url(character)
     if not url:
         return ""
-    return format_html('<a class="wm-lock-link" href="{}">Claim your starting items</a>', url)
+    return format_html(' <a class="wm-lock-link" href="{}">Claim your starting items</a>', url)
 
 
 @register.filter

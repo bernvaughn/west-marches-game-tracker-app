@@ -429,6 +429,7 @@ def test_character_junk_post_shows_lock(locked_character, shop, item, player, lo
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.story("U239501")
 def test_player_shop_buy_modal_shows_lock(
     locked_character, shop, always_open, item, player, other_player, login
 ):
@@ -454,7 +455,7 @@ def test_player_shop_buy_modal_shows_lock(
     resp = client.get(url)
     assert resp.status_code == 200
     content = resp.content.decode()
-    assert "cannot trade yet" in content
+    assert 'Claim your starting equipment first. <a class="wm-lock-link"' in content
     claim_url = reverse("characters:detail", args=[locked_character.club.slug, locked_character.pk])
     assert f'href="{claim_url}"' in content
     assert "Claim your starting items" in content

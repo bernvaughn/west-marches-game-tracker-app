@@ -299,10 +299,20 @@
   .wm-inventory-sell :is(th, td):nth-child(2),
   .wm-inventory-sell th.wm-col-sells,
   .wm-inventory-sell td.wm-col-sells { display: none; }
-  /* Keep the info icon on the name's first line (1.75rem = 28px >= 24px tap target). */
   .wm-inventory-sell .wm-inv-name { display: flex; align-items: flex-start; min-width: 0; overflow-wrap: break-word; }
   .wm-inventory-sell .wm-item-symbol { margin-right: .25rem; }
-  .wm-inventory-sell .wm-item-info { flex: none; width: 1.75rem; height: 1.75rem; margin-left: 0; }
+  /* Keep the 28px name line. Start the 44px target in the cell padding
+     and keep it above the price text that follows. */
+  .wm-inventory-sell .wm-item-info {
+    flex: none;
+    margin-left: 0;
+    position: relative;
+    margin-block: calc(-1 * var(--wm-space-1)) calc(-1 * var(--wm-space-3));
+  }
+  .wm-inventory-sell .wm-row-actions .btn {
+    min-width: var(--wm-size-touch);
+    min-height: var(--wm-size-touch);
+  }
   .wm-inv-sells { display: block; font-size: var(--wm-text-xs); color: var(--wm-text-muted); }
 }
 
