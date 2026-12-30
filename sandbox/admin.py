@@ -7,6 +7,7 @@ from sandbox.models import DemoIpClaim, DemoSandbox
 class DemoSandboxAdmin(admin.ModelAdmin):
     list_display = ("slot", "club", "claimed_at", "last_seen_at", "ended_at")
     list_filter = ("club",)
+    autocomplete_fields = ["club", "visitor"]
 
 
 @admin.register(DemoIpClaim)

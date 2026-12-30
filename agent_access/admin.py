@@ -58,7 +58,7 @@ class ProposedLineInline(admin.TabularInline):
     model = ProposedLine
     extra = 0
     show_change_link = True
-    autocomplete_fields = ["item", "character", "proposed_item"]
+    autocomplete_fields = ["item", "character", "proposed_item", "enchantment"]
 
     def _batch_pending(self, request, obj=None):
         return obj is None or obj.status == ProposedBatch.Status.PENDING
@@ -130,7 +130,7 @@ class ProposedLineAdmin(admin.ModelAdmin):
     list_filter = ["batch__club"]
     search_fields = ["character__name", "item__name"]
     ordering = ["-batch__created"]
-    autocomplete_fields = ["batch", "character", "item", "proposed_item"]
+    autocomplete_fields = ["batch", "character", "item", "proposed_item", "enchantment"]
     list_select_related = ["batch", "batch__club", "character", "item"]
 
 
@@ -141,7 +141,16 @@ class ProposedChangeAdmin(PendingOnlyDeleteMixin, admin.ModelAdmin):
     search_fields = ["connection__label", "idempotency_key", "note"]
     date_hierarchy = "created"
     ordering = ["-created"]
-    autocomplete_fields = ["club", "connection", "approved_by", "rejected_by", "reversed_by"]
+    autocomplete_fields = [
+        "club",
+        "connection",
+        "approved_by",
+        "rejected_by",
+        "reversed_by",
+        "site_feedback",
+        "parent",
+    ]
+    raw_id_fields = ["target_content_type"]
     readonly_fields = [
         "created",
         "approved_at",
