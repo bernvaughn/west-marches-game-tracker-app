@@ -2,6 +2,7 @@
 
 from django import forms
 from django.contrib.auth import password_validation
+from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -77,18 +78,24 @@ class JoinSignUpForm(forms.Form):
         Returns the new user, or None when the address already has an account.
         No error is added, so the reply is the same for any address.
         """
+        password = self.cleaned_data["password1"]
         if self.existing_user is not None:
+            # Match account creation and password history so timing does not reveal an account.
+            make_password(password)
+            make_password(password)
             return None
         try:
             with transaction.atomic():
                 user = User.objects.create_user(
                     self.cleaned_data["email"],
-                    password=self.cleaned_data["password1"],
+                    password=password,
                     display_name=self.cleaned_data["display_name"],
                     email_unconfirmed_since=timezone.now(),
                 )
-                save_password_history(user, self.cleaned_data["password1"])
+                save_password_history(user, password)
         except IntegrityError:
+            # A duplicate insert already hashed the password. Match the history hash too.
+            make_password(password)
             self.existing_user = User.objects.filter(
                 email__iexact=self.cleaned_data["email"]
             ).first()
