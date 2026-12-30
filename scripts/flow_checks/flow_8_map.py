@@ -560,7 +560,8 @@ class Walker:
             "tile page Request a visit",
             REQUEST_VISIT_RE,
         )
-        self.request_form("visit", "visit", ["Aria"], "Visit request sent.", fix_coords=(2, 0))
+        self.goto(f"/c/demo/map/requests/new/visit/{map_id}/?q=2&r=0", "visit form, tile (2, 0)")
+        self.request_form("visit", "visit", ["Aria"], "Visit request sent.")
 
         self.goto(f"/c/demo/map/{map_id}/tile/1/0/", "Old Watchtower tile page")
         self.click_nav(
