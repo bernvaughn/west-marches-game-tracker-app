@@ -156,6 +156,8 @@ def _add_offer_urls(here, offers, form, location_ids):
     """Per-character offers reload the page: the split and ticked locations stay in the link."""
     base = [("split", p.pk) for p in form.split_parcels]
     base += [("location", pk) for pk in location_ids]
+    if location_ids and form["credit_kind"].value():
+        base.append(("credit_kind", form["credit_kind"].value()))
     sep = "&" if "?" in here else "?"
     for offer in offers:
         parcel = offer["parcel"]
@@ -165,7 +167,7 @@ def _add_offer_urls(here, offers, form, location_ids):
 
 
 def _payload_from_data(form):
-    """Turn the form into a table update payload. It has no map credits."""
+    """Turn the form into a table update payload."""
     data = form.wrapup_data(splits=False)
     played = [char.pk for char, did in data.played.items() if did]
     lines = []
@@ -192,6 +194,9 @@ def _payload_from_data(form):
     payload = {"played": played, "characters": lines, "recap": data.recap or ""}
     if form.cleaned_data.get("parcel"):
         payload["parcels"] = [form.cleaned_data["parcel"].pk]
+    if data.map_credits:
+        payload["locations"] = [location.pk for location, _ in data.map_credits]
+        payload["credit_kind"] = data.map_credits[0][1]
     splits = form.split_payload()
     if splits:
         payload["splits"] = splits
@@ -358,6 +363,11 @@ def wrapup(request, club_slug, pk):
         )
         if sent_back is not None:
             form.initial_from_payload(sent_back.payload)
+        if form.map_on and "location" in request.GET:
+            form.initial["locations"] = form.fields["locations"].initial
+            kind = request.GET.get("credit_kind")
+            if kind in dict(form.fields["credit_kind"].choices):
+                form.initial["credit_kind"] = kind
 
     award_points = (
         SessionSettings.objects.filter(club=club).values_list("award_points", flat=True).first()
@@ -368,7 +378,7 @@ def wrapup(request, club_slug, pk):
     wrapup_ticked = set(ticked) if request.method == "POST" else None
     _request_flags(form, requests, wrapup_ticked)
     offers, offer_location_ids = [], []
-    if mode == "gm" and "locations" in form.fields:
+    if "locations" in form.fields:
         offer_location_ids = _ticked_location_ids(form)
         offers = _location_offers(club, form, parcel)
         _add_offer_urls(here, offers, form, offer_location_ids)

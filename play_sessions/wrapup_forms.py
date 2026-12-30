@@ -511,6 +511,11 @@ class WrapupForm(forms.Form):
 
     def initial_from_payload(self, payload):
         """Fill an unbound form from a table update payload."""
+        if self.map_on and payload.get("locations"):
+            places = self.fields["locations"].queryset.filter(pk__in=payload["locations"])
+            self.initial["locations"] = list(places.values_list("pk", flat=True))
+            if payload.get("credit_kind") in LocationCredit.Kind.values:
+                self.initial["credit_kind"] = payload["credit_kind"]
         played = set(payload.get("played", []))
         for pk in self.characters:
             if pk in played:

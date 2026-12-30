@@ -1,0 +1,3 @@
+summary = "Guest GMs can select locations their table visited and use the loot parcels placed there. A GM reviews the locations and approves map credit with the rest of the wrap-up."
+audience = "everyone"
+agent_tools = ["propose_session_update"]
