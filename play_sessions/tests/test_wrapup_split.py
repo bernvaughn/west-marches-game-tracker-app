@@ -127,7 +127,7 @@ def test_first_split_is_even_with_remainders_unassigned(login, game_master, url,
     assert "From Hoard" in html
 
 
-@pytest.mark.story("U2368")
+@pytest.mark.story("U2382")
 def test_parcel_shares_stay_folded_and_only_invalid_share_opens(
     login, game_master, url, cast, hoard
 ):

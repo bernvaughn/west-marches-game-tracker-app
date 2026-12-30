@@ -103,7 +103,7 @@ def test_split_by_tapping_on_a_phone(club, game_master, player, other_player, li
     assert got.get().quantity == 1
 
 
-@pytest.mark.story("U2368")
+@pytest.mark.story("U2382")
 def test_split_from_panel_with_folds_closed(club, game_master, player, other_player, live_server):
     session, (aria, bo) = make_table(
         club, [(player, ("Aria",)), (other_player, ("Bo",))], [("Sword", 1), ("Torch", 4)]
