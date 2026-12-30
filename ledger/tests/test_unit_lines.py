@@ -62,7 +62,7 @@ def test_downtime_reward_text_stacked_and_normal(club, character, rope, item):
         [Line(coins=100), Line(item=rope, quantity=50), Line(item=item, quantity=3)],
     )
     text = downtime_reward_text(entry)
-    assert "+50 ft Rope" in text
+    assert "+50 ft of Rope" in text
     assert "+3 Rope" in text
 
 
@@ -70,7 +70,7 @@ def test_downtime_reward_text_negative_stacked(club, character, rope):
     record(character, "award", [Line(item=rope, quantity=10)])
     entry = record(character, "consumed", [Line(item=rope, quantity=-10)])
     text = downtime_reward_text(entry)
-    assert "-10 ft Rope" in text
+    assert "-10 ft of Rope" in text
 
 
 @pytest.fixture

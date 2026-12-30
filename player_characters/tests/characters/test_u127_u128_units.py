@@ -68,7 +68,7 @@ def test_sheet_shows_units_for_stacked_item(login, club, player, character, rope
     # Owned and Available cells show number and unit only (no item name)
     assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
     # Item name no longer appears in Owned/Available cells
-    assert '<td class="num wm-col-qty" data-label="Qty">40 ft Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft of Rope</td>' not in body
     # normal style label never appears on the sheet
     assert "3 × " not in body
 
@@ -79,7 +79,7 @@ def test_sheet_shows_bare_number_for_normal_item(login, club, player, character,
     body = login(player).get(sheet_url(club, character)).content.decode()
     # Stacked item: Owned/Available cells show number and unit only
     assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
-    assert '<td class="num wm-col-qty" data-label="Qty">40 ft Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft of Rope</td>' not in body
     # Normal item: bare number
     assert '<td class="num wm-col-qty" data-label="Qty">&times;3</td>' in body
     assert "3 × " not in body
@@ -99,8 +99,8 @@ def test_sheet_shows_different_owned_available_and_zero(
     assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
     assert '<td class="num wm-col-qty" data-label="Qty">25 sheet</td>' in body
     # Item names not in Owned/Available cells (check cell content specifically)
-    assert '<td class="num wm-col-qty" data-label="Qty">40 ft Rope</td>' not in body
-    assert '<td class="num wm-col-qty" data-label="Qty">25 sheet Parchment</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft of Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">25 sheets of Parchment</td>' not in body
 
 
 @pytest.mark.story("U37")
@@ -136,7 +136,7 @@ def test_print_card_stacked_one_card_held_pill_no_circles(login, club, player, c
         login(player).get(print_item_url(club, character, rope, layout="grid")).content.decode()
     )
     assert body.count('<article class="wm-item-card wm-pass"') == 1
-    assert "50 ft Rope" in body
+    assert "50 ft of Rope" in body
     assert "Held" in body
     assert "wm-use-circle" not in body
     pills = body.split('<ul class="wm-item-card-pills">')[1].split("</ul>")[0]
@@ -174,7 +174,7 @@ def test_player_consume_shows_units(login, club, player, character, rope):
     r = c.get(player_consume_url(club, character, rope), HTTP_HX_REQUEST="true")
     assert r.status_code == 200
     body = r.content.decode()
-    assert "You have 50 ft Rope available." in body
+    assert "You have 50 ft of Rope available." in body
     assert "Units (ft)" in body
 
 
@@ -183,15 +183,15 @@ def test_player_consume_units(login, club, player, character, rope):
     c = login(player)
     r = c.post(player_consume_url(club, character, rope), {"quantity": 10, "note": "Used some"})
     assert r.status_code == 302
-    assert "Consumed 10 ft Rope." in messages_of(r)
+    assert "Consumed 10 ft of Rope." in messages_of(r)
     e = entries(character).get(kind="consumed")
     assert e.lines.get(item=rope).quantity == -10
     body = c.get(sheet_url(club, character)).content.decode()
     # Owned/Available cells show number and unit only
     assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
-    assert '<td class="num wm-col-qty" data-label="Qty">40 ft Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">40 ft of Rope</td>' not in body
     # Old full text should not appear in sheet (but may be in ledger)
-    assert "50 ft Rope" not in body.split("Recent history")[0]
+    assert "50 ft of Rope" not in body.split("Recent history")[0]
 
 
 def test_player_consume_over_cap_refused(login, club, player, character, rope):
@@ -200,7 +200,7 @@ def test_player_consume_over_cap_refused(login, club, player, character, rope):
     before = LedgerEntry.objects.count()
     r = c.post(player_consume_url(club, character, rope), {"quantity": 51, "note": "x"})
     assert r.status_code == 200
-    assert "Only 50 ft Rope available to consume." in r.content.decode()
+    assert "Only 50 ft of Rope available to consume." in r.content.decode()
     assert LedgerEntry.objects.count() == before
 
 
@@ -276,7 +276,7 @@ def test_gm_consume_units(login, club, game_master, character, rope):
     body = c.get(sheet_url(club, character)).content.decode()
     # Owned/Available cells show number and unit only
     assert '<td class="num wm-col-qty" data-label="Qty">30 ft</td>' in body
-    assert '<td class="num wm-col-qty" data-label="Qty">30 ft Rope</td>' not in body
+    assert '<td class="num wm-col-qty" data-label="Qty">30 ft of Rope</td>' not in body
 
 
 def test_gm_consume_over_cap_refused(login, club, game_master, character, rope):
@@ -298,7 +298,7 @@ def test_gm_consume_over_cap_refused(login, club, game_master, character, rope):
         },
     )
     assert r.status_code == 200
-    assert "Only 50 ft Rope available to consume." in r.content.decode()
+    assert "Only 50 ft of Rope available to consume." in r.content.decode()
     assert LedgerEntry.objects.count() == before
 
 

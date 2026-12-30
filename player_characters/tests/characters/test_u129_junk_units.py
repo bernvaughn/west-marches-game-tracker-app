@@ -43,7 +43,7 @@ def test_over_owned_refused(owned, parchment, player):
 
 
 def test_error_uses_unit_name(owned, parchment, player):
-    with pytest.raises(JunkError, match="7 ft Rope|7 sheet Parchment"):
+    with pytest.raises(JunkError, match="7 ft of Rope|7 sheets of Parchment"):
         set_junk(owned, parchment, 8, player)
 
 
@@ -105,7 +105,7 @@ def test_junk_view_shows_unit_aware_text(club, login, player, owned, parchment):
     c = login(player)
     body = c.get(junk_url(club, owned, parchment), HTTP_HX_REQUEST="true").content.decode()
     assert "How many sheet are junk?" in body
-    assert "owns 7 sheet Parchment" in body
+    assert "owns 7 sheets Parchment" in body
 
 
 def test_junk_view_shows_normal_text_unchanged(club, login, player, character, item):
