@@ -74,9 +74,51 @@ def test_queue_coordinates_and_secret(
     assert "Old Watchtower" in gm_body
 
 
-def test_visit_page_shows_tile(login, club, player, hex_map, character):
-    resp = login(player).get(_url("request_visit", club, hex_map.pk) + "?q=2&r=4")
-    assert "Tile: 2, 4" in resp.content.decode()
+def _visit_get(client, club, hex_map, query):
+    return client.get(_url("request_visit", club, hex_map.pk) + query).content.decode()
+
+
+@pytest.mark.story("U9000")
+def test_visit_form_from_tile_hides_column_and_row(login, club, player, hex_map, character):
+    body = _visit_get(login(player), club, hex_map, "?q=2&r=4")
+    assert 'type="hidden" name="q"' in body and 'type="hidden" name="r"' in body
+    assert "Column" not in body and "Tile: 2, 4" not in body
+    assert "The Marches, tile (2, 4)" in body
+
+
+@pytest.mark.story("U9000")
+def test_visit_post_from_tile_files_request(login, club, player, hex_map, character):
+    resp = login(player).post(
+        _url("request_visit", club, hex_map.pk) + "?q=2&r=4",
+        {"q": 2, "r": 4, "characters": [character.pk], "date": "2026-01-02", "note": ""},
+    )
+    assert resp.status_code == 302
+    req = MapRequest.objects.get()
+    assert (req.kind, req.q, req.r) == (MapRequest.Kind.VISIT, 2, 4)
+
+
+@pytest.mark.story("U9000")
+@pytest.mark.parametrize("query", ["", "?q=2", "?q=x&r=1"])
+def test_visit_form_without_tile_shows_boxes(login, club, player, hex_map, character, query):
+    body = _visit_get(login(player), club, hex_map, query)
+    assert 'type="number"' in body and "Column" in body and "Row" in body
+    assert "Find them under the tile&#x27;s name on its page." in body or (
+        "Find them under the tile's name on its page." in body
+    )
+
+
+@pytest.mark.story("U9000")
+def test_visit_form_hides_unfound_name(login, club, player, hex_map, character, tile_location):
+    body = _visit_get(login(player), club, hex_map, "?q=1&r=0")
+    assert "The Marches, tile (1, 0)" in body
+    assert "Old Watchtower" not in body
+
+
+@pytest.mark.story("U9000")
+def test_visit_form_names_found_location(login, club, player, hex_map, character, loc):
+    add_found_marks(loc, [character])
+    body = _visit_get(login(player), club, hex_map, "?q=1&r=0")
+    assert "Old Watchtower, The Marches" in body
 
 
 def test_cross_club_isolation(login, club, other_club_member, game_master, loc):

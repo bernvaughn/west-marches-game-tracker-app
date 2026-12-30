@@ -20,7 +20,14 @@ from player_items.notices import join_names, notify_decision
 from ..forms_requests import CreditRequestForm, VisitRequestForm
 from ..models import HexMap, Location, LocationCredit, MapRequest, Tile
 from ..services import apply_credit
-from ..visibility import found_location_ids, is_map_editor, own_characters, visible_positions
+from ..visibility import (
+    found_location_ids,
+    is_map_editor,
+    location_reveal,
+    own_characters,
+    resolve_view,
+    visible_positions,
+)
 
 LOCATION_KINDS = {
     LocationCredit.Kind.DISCOVERED,
@@ -93,14 +100,30 @@ def _annotate_tile(req):
     req.tile_r = req.r if req.q is not None else (src.r if src else None)
 
 
+def _visit_place_label(request, hex_map, q, r):
+    """Subtitle for a visit form. Names only the locations this viewer may see."""
+    if q is None or r is None:
+        return hex_map.name
+    reveal = location_reveal(hex_map, resolve_view(request, hex_map))
+    locations = Location.objects.filter(tile__map=hex_map, tile__q=q, tile__r=r).order_by("pk")
+    names = [
+        loc.name for loc in locations if reveal is None or loc.pk in reveal["found"]
+    ]
+    if names:
+        return f"{join_names(names)}, {hex_map.name}"
+    return f"{hex_map.name}, tile ({q}, {r})"
+
+
 @club_member_required
 def visit_new(request, club_slug, map_id):
     is_editor = is_map_editor(request.user, request.club)
     hex_map = _get_map(request, map_id, is_editor)
     _need_membership(request)
     chars = own_characters(request)
+    gq, gr = int_or(request.GET.get("q")), int_or(request.GET.get("r"))
+    fixed_tile = gq is not None and gr is not None
     if request.method == "POST":
-        form = VisitRequestForm(request.POST, characters_qs=chars)
+        form = VisitRequestForm(request.POST, characters_qs=chars, fixed_tile=fixed_tile)
         if form.is_valid():
             blocked = _blocked_picks(form.cleaned_data["characters"])
             if blocked:
@@ -125,9 +148,10 @@ def visit_new(request, club_slug, map_id):
     else:
         form = VisitRequestForm(
             characters_qs=chars,
+            fixed_tile=fixed_tile,
             initial={
-                "q": int_or(request.GET.get("q"), 0),
-                "r": int_or(request.GET.get("r"), 0),
+                "q": gq if fixed_tile else 0,
+                "r": gr if fixed_tile else 0,
                 **_default_character(request),
             },
         )
@@ -139,7 +163,7 @@ def visit_new(request, club_slug, map_id):
             "form": form,
             "title": "Request a visit",
             "hex_map": hex_map,
-            "subtitle": f"Map: {hex_map.name}. Tile: {form['q'].value()}, {form['r'].value()}",
+            "subtitle": _visit_place_label(request, hex_map, gq, gr),
             "has_characters": chars.exists(),
         },
     )

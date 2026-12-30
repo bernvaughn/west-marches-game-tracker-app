@@ -17,9 +17,15 @@ class _CharactersMixin(forms.Form):
 
 
 class VisitRequestForm(_CharactersMixin):
-    q = forms.IntegerField(label="Column (q)")
-    r = forms.IntegerField(label="Row (r)")
+    q = forms.IntegerField(label="Column", help_text="Find them under the tile's name on its page.")
+    r = forms.IntegerField(label="Row", help_text="Find them under the tile's name on its page.")
     field_order = ["q", "r", "characters", "date", "note"]
+
+    def __init__(self, *args, fixed_tile=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if fixed_tile:
+            self.fields["q"].widget = forms.HiddenInput()
+            self.fields["r"].widget = forms.HiddenInput()
 
 
 class CreditRequestForm(_CharactersMixin):
