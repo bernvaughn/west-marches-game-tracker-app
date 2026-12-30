@@ -1,4 +1,5 @@
-<div class="hexmap{% if fit_screen %} hexmap--fit{% endif %}">
+{% if fit_screen %}<div class="map-main">
+{% endif %}<div class="hexmap{% if fit_screen %} hexmap--fit{% endif %}">
 <svg viewBox="{{ viewbox }}"{% if fit_screen %} data-min-w="{{ min_w }}" data-min-h="{{ min_h }}"{% endif %} role="group" aria-label="Hex map">
 {% if terrains %}{% include "map/_terrain_defs.html" %}{% endif %}
 {% for c in cells %}{% if c.url %}<a href="{{ c.url }}" aria-label="Tile ({{ c.q }}, {{ c.r }}){% if c.safe %} Safe town{% endif %}{% if c.terrain_label %} {{ c.terrain_label }}{% endif %}"{% if tile_modal %} hx-get="{{ c.url }}" hx-target="#app-modal .modal-content" data-app-modal{% endif %}>{% endif %}<g>
@@ -12,3 +13,6 @@
 </g>{% if c.url %}</a>{% endif %}{% endfor %}
 </svg>
 </div>
+{% if fit_screen %}<p class="hexmap-hint no-print" hidden>Drag the map sideways to see more.</p>
+</div>
+{% endif %}

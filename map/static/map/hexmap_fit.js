@@ -24,10 +24,10 @@
     var below = end - (top + rect.height);
     // A side item taller than the map makes the page taller; leave that out.
     var extra = 0;
-    var layout = box.parentElement;
+    var layout = box.closest(".map-layout");
     for (var i = 0; layout && i < layout.children.length; i++) {
       var item = layout.children[i];
-      if (item === box) continue;
+      if (item.contains(box)) continue;
       var r = item.getBoundingClientRect();
       if (r.top < rect.bottom && r.bottom > rect.top) {
         extra = Math.max(extra, r.bottom - rect.bottom);
@@ -36,15 +36,42 @@
     var offset = Math.max(0, Math.ceil(top + below - extra));
     box.style.setProperty("--hexmap-offset", offset + "px");
   }
+  // Show the hint only when the map is wider than its box.
+  function hint(box) {
+    var note = document.querySelector(".hexmap-hint");
+    if (note) note.hidden = box.scrollWidth <= box.clientWidth + 1;
+  }
+  // The view is a hex around its center tile, so the center is the middle of the SVG.
+  function center(box) {
+    box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+    box.scrollTop = (box.scrollHeight - box.clientHeight) / 2;
+  }
+  var centered = false;
+  function start() {
+    fit();
+    var box = document.querySelector(".hexmap--fit");
+    if (!box) return;
+    requestAnimationFrame(function () {
+      if (!centered) {
+        centered = true;
+        center(box);
+      }
+      hint(box);
+    });
+  }
   var timer;
   function later() {
     clearTimeout(timer);
-    timer = setTimeout(fit, 100);
+    timer = setTimeout(function () {
+      fit();
+      var box = document.querySelector(".hexmap--fit");
+      if (box) hint(box);
+    }, 100);
   }
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", fit);
+    document.addEventListener("DOMContentLoaded", start);
   } else {
-    fit();
+    start();
   }
   window.addEventListener("resize", later);
 })();
