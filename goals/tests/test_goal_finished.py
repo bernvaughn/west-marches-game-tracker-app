@@ -16,8 +16,6 @@ from quests.models import Quest
 
 pytestmark = [pytest.mark.django_db]
 
-TODAY = timezone.localdate()
-
 
 @pytest.fixture
 def giver(character, player, item):
@@ -73,11 +71,12 @@ def test_text_for_coins_only(club, giver, player, make_goal):
 def test_text_for_a_mixed_goal_with_an_opened_reward(
     club, giver, player, item, make_goal, game_master
 ):
+    today = timezone.localdate()
     quest = Quest.objects.create(
-        club=club, name="Future Quest", start_date=TODAY + datetime.timedelta(days=5)
+        club=club, name="Future Quest", start_date=today + datetime.timedelta(days=5)
     )
     goal = make_goal(club, coins=100, points=0, items={item: 2})
-    plan_rewards(goal, [f"quest:{quest.pk}"], game_master, today=TODAY)
+    plan_rewards(goal, [f"quest:{quest.pk}"], game_master, today=today)
     give(goal, giver, coins=100, items={item: 2}, by=player)
     text = (
         f"The club finished Rebuild the bridge. Most given by Aria "
@@ -141,11 +140,12 @@ def test_open_goal_wins_and_newest_finished_wins(club, player, character, login,
 def test_card_links_what_the_goal_opened(
     club, player, character, login, make_goal, game_master, giver
 ):
+    today = timezone.localdate()
     quest = Quest.objects.create(
-        club=club, name="Future Quest", start_date=TODAY + datetime.timedelta(days=5)
+        club=club, name="Future Quest", start_date=today + datetime.timedelta(days=5)
     )
     goal = make_goal(club, coins=100)
-    plan_rewards(goal, [f"quest:{quest.pk}"], game_master, today=TODAY)
+    plan_rewards(goal, [f"quest:{quest.pk}"], game_master, today=today)
     give(goal, giver, coins=100, by=player)
     html = _dash(login(player), club)
     card = html[html.index('id="dashboard-card-goal"') :]
@@ -157,11 +157,12 @@ def test_card_links_what_the_goal_opened(
 def test_opened_reward_without_a_link_is_plain_text(
     club, player, character, login, make_goal, game_master, giver, monkeypatch
 ):
+    today = timezone.localdate()
     quest = Quest.objects.create(
-        club=club, name="Future Quest", start_date=TODAY + datetime.timedelta(days=5)
+        club=club, name="Future Quest", start_date=today + datetime.timedelta(days=5)
     )
     goal = make_goal(club, coins=100)
-    plan_rewards(goal, [f"quest:{quest.pk}"], game_master, today=TODAY)
+    plan_rewards(goal, [f"quest:{quest.pk}"], game_master, today=today)
     give(goal, giver, coins=100, by=player)
     monkeypatch.setattr("goals.rewards._url", lambda club, row: None)
     html = _dash(login(player), club)

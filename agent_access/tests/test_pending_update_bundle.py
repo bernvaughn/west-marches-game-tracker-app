@@ -6,17 +6,12 @@ no-op retry, pending cap untouched, MAX_BUNDLE_CHILDREN, note limit,
 dependency-ordered approve/undo, and the review page notice.
 """
 
-from datetime import timedelta
-
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 
 from agent_access.change_kinds.bundle import propose_bundle as propose_bundle_svc
 from agent_access.models import ProposedChange, TokenAuditLog
 from agent_access.services.pending_update import PendingUpdateError, update_pending
-
-_NOW = timezone.now()
 
 pytestmark = [pytest.mark.django_db]
 
@@ -71,8 +66,8 @@ ACTION_CREATE = {
         "name": "Open a box",
         "description": "Open the mystery box",
         "cost": 1,
-        "start_date": _NOW.date().isoformat(),
-        "end_date": (_NOW + timedelta(days=7)).date().isoformat(),
+        "start_date": "2026-06-01",
+        "end_date": "2026-06-08",
         "entries": [{"label": "Box contents", "items": [{"item_ref": "$rope", "quantity": 1}]}],
     },
 }

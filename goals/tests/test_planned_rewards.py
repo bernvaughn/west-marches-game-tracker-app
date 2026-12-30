@@ -1,4 +1,5 @@
 import datetime
+from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
@@ -23,8 +24,10 @@ from shops.services import open_shops
 
 pytestmark = [pytest.mark.django_db]
 
-TODAY = timezone.localdate()
-LATER = TODAY + datetime.timedelta(days=5)
+
+@pytest.fixture
+def later():
+    return timezone.localdate() + datetime.timedelta(days=5)
 
 
 def _shop(club):
@@ -40,14 +43,14 @@ def _shop(club):
 
 
 @pytest.fixture
-def world(club):
+def world(club, later):
     hex_map = HexMap.objects.create(club=club, name="Map")
     tile = Tile.objects.create(map=hex_map, q=1, r=2)
     return {
         "shop": _shop(club),
-        "quest": Quest.objects.create(club=club, name="Future Quest", start_date=LATER),
+        "quest": Quest.objects.create(club=club, name="Future Quest", start_date=later),
         "action": DowntimeAction.objects.create(
-            club=club, name="Future Action", cost=1, start_date=LATER
+            club=club, name="Future Action", cost=1, start_date=later
         ),
         "location": Location.objects.create(tile=tile, name="Hidden Ruin"),
     }
@@ -70,21 +73,22 @@ def goal(club, make_goal):
 
 @pytest.mark.story("U870")
 def test_plan_holds_targets(goal, world, keys, game_master):
-    plan_rewards(goal, keys, game_master, today=TODAY)
+    today = timezone.localdate()
+    plan_rewards(goal, keys, game_master, today=today)
     rows = GoalReward.objects.filter(goal=goal)
     assert rows.count() == 4
     assert all(r.opened_at is None and r.planned_by == game_master for r in rows)
     world["quest"].refresh_from_db()
     world["action"].refresh_from_db()
     assert world["quest"].held_by_goal and world["action"].held_by_goal
-    assert plannable_rewards(goal, TODAY) == []
+    assert plannable_rewards(goal, today) == []
     assert len(planned_rewards(goal)) == 4
 
 
 @pytest.mark.story("U870")
 def test_plan_all_or_nothing(goal, world, keys, game_master):
     with pytest.raises(RewardError):
-        plan_rewards(goal, [keys[0], "quest:999999"], game_master, today=TODAY)
+        plan_rewards(goal, [keys[0], "quest:999999"], game_master, today=timezone.localdate())
     assert GoalReward.objects.count() == 0
 
 
@@ -93,39 +97,41 @@ def test_plan_needs_an_open_goal(club, make_goal, keys, game_master):
     for status in (ClubGoal.Status.CLOSED, ClubGoal.Status.FINISHED):
         goal = make_goal(club, status=status)
         with pytest.raises(RewardError):
-            plan_rewards(goal, keys[:1], game_master, today=TODAY)
+            plan_rewards(goal, keys[:1], game_master, today=timezone.localdate())
 
 
 @pytest.mark.story("U870")
 def test_target_planned_on_another_goal_is_refused(club, goal, make_goal, keys, game_master):
-    plan_rewards(goal, keys[:2], game_master, today=TODAY)
+    today = timezone.localdate()
+    plan_rewards(goal, keys[:2], game_master, today=today)
     other = make_goal(club, "Other", coins=5)
-    assert [w.key for w in plannable_rewards(other, TODAY)] == keys[2:]
+    assert [w.key for w in plannable_rewards(other, today)] == keys[2:]
     with pytest.raises(RewardError):
-        plan_rewards(other, keys[:1], game_master, today=TODAY)
+        plan_rewards(other, keys[:1], game_master, today=today)
 
 
 @pytest.mark.story("U870")
 def test_plannable_leaves_out_ended_archived_and_off(club, goal, world, club_features_off):
-    world["quest"].end_date = TODAY - datetime.timedelta(days=1)
+    today = timezone.localdate()
+    world["quest"].end_date = today - datetime.timedelta(days=1)
     world["quest"].start_date = None
     world["quest"].save()
     world["location"].tile.map.archived = True
     world["location"].tile.map.save()
-    kinds = {w.kind for w in plannable_rewards(goal, TODAY)}
+    kinds = {w.kind for w in plannable_rewards(goal, today)}
     assert "quest" not in kinds and "location" not in kinds
 
 
 @pytest.mark.story("U870")
 def test_live_quest_gets_the_live_hint(club, goal):
     Quest.objects.create(club=club, name="Live")
-    (row,) = plannable_rewards(goal, TODAY)
+    (row,) = plannable_rewards(goal, timezone.localdate())
     assert row.hint == "Live now. Planning hides it until the goal finishes."
 
 
 @pytest.mark.story("U870")
 def test_unplan_clears_hold_on_open_and_closed(club, goal, world, keys, game_master):
-    plan_rewards(goal, keys[1:2], game_master, today=TODAY)
+    plan_rewards(goal, keys[1:2], game_master, today=timezone.localdate())
     (row,) = GoalReward.objects.filter(goal=goal)
     ClubGoal.objects.filter(pk=goal.pk).update(status=ClubGoal.Status.CLOSED)
     unplan_reward(goal, row.pk)
@@ -144,22 +150,24 @@ def giver(character, player):
 
 @pytest.mark.story("U871")
 def test_finishing_gift_opens_everything(club, goal, world, keys, game_master, giver, player):
-    plan_rewards(goal, keys, game_master, today=TODAY)
-    result = give(goal, giver, coins=100, by=player)
+    with patch.object(timezone, "now", return_value=timezone.now()):
+        today = timezone.localdate()
+        plan_rewards(goal, keys, game_master, today=today)
+        result = give(goal, giver, coins=100, by=player)
     assert result.finished and len(result.opened) == 4
     rows = GoalReward.objects.filter(goal=goal)
     assert all(r.opened_at is not None and r.opened_by is None for r in rows)
-    assert open_shops(club, TODAY).filter(pk=world["shop"].pk).exists()
+    assert open_shops(club, today).filter(pk=world["shop"].pk).exists()
     for key in ("quest", "action"):
         world[key].refresh_from_db()
-        assert world[key].status_on(TODAY) == "live"
+        assert world[key].status_on(today) == "live"
     world["location"].refresh_from_db()
     assert world["location"].revealed_to_club
 
 
 @pytest.mark.story("U871")
 def test_unfinished_gift_opens_nothing(goal, world, keys, game_master, giver, player):
-    plan_rewards(goal, keys, game_master, today=TODAY)
+    plan_rewards(goal, keys, game_master, today=timezone.localdate())
     result = give(goal, giver, coins=50, by=player)
     assert not result.finished and result.opened == ()
     assert GoalReward.objects.filter(opened_at__isnull=True).count() == 4
@@ -169,7 +177,7 @@ def test_unfinished_gift_opens_nothing(goal, world, keys, game_master, giver, pl
 def test_failure_in_open_planned_rolls_back_the_gift(
     goal, world, keys, game_master, giver, player, monkeypatch
 ):
-    plan_rewards(goal, keys, game_master, today=TODAY)
+    plan_rewards(goal, keys, game_master, today=timezone.localdate())
 
     def boom(*a, **k):
         raise RuntimeError("boom")
@@ -184,9 +192,10 @@ def test_failure_in_open_planned_rolls_back_the_gift(
 
 @pytest.mark.story("U871")
 def test_gm_can_still_open_more_by_hand(club, goal, world, keys, game_master, giver, player):
-    plan_rewards(goal, keys[:1], game_master, today=TODAY)
+    today = timezone.localdate()
+    plan_rewards(goal, keys[:1], game_master, today=today)
     give(goal, giver, coins=100, by=player)
-    made = open_rewards(goal, keys[1:2], game_master, today=TODAY)
+    made = open_rewards(goal, keys[1:2], game_master, today=today)
     assert len(made) == 1
 
 
@@ -209,7 +218,7 @@ def test_gm_plans_and_removes_through_the_views(club, goal, world, keys, login, 
 def test_player_sees_no_planned_section_and_cannot_plan(
     club, goal, world, keys, login, player, game_master
 ):
-    plan_rewards(goal, keys[:1], game_master, today=TODAY)
+    plan_rewards(goal, keys[:1], game_master, today=timezone.localdate())
     client = login(player)
     html = client.get(reverse("goals:detail", args=[club.slug, goal.pk])).content.decode()
     assert "Opens when the goal finishes" not in html
@@ -226,7 +235,7 @@ def test_player_sees_no_planned_section_and_cannot_plan(
 def test_give_view_message_names_what_opened(
     club, goal, world, keys, login, player, game_master, giver
 ):
-    plan_rewards(goal, keys[1:2], game_master, today=TODAY)
+    plan_rewards(goal, keys[1:2], game_master, today=timezone.localdate())
     client = login(player)
     resp = client.post(
         reverse("goals:give", args=[club.slug, goal.pk]),

@@ -16,12 +16,10 @@ from rewards.todo import reward_rows
 
 pytestmark = [pytest.mark.django_db]
 
-LONG_AGO = timezone.now().replace(year=2000)
-
 
 @pytest.fixture(autouse=True)
 def tracked_everything():
-    with override_settings(SESSION_REWARDS_START=LONG_AGO):
+    with override_settings(SESSION_REWARDS_START=timezone.now().replace(year=2000)):
         yield
 
 

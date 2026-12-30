@@ -12,8 +12,6 @@ from accounts.tests._inbox_fake import FakeSource
 
 pytestmark = pytest.mark.story("U574")
 
-NOW = timezone.now()
-
 
 @pytest.fixture
 def fake():
@@ -59,9 +57,10 @@ def test_empty_state_with_no_sources(gm, club):
 
 
 def test_list_is_oldest_first_across_sources_and_filters(gm, club, fake, other_fake):
-    fake.add("a", NOW - timedelta(days=1), title="Middle")
-    other_fake.add("b", NOW - timedelta(days=3), title="Oldest")
-    fake.add("c", NOW, title="Newest")
+    now = timezone.now()
+    fake.add("a", now - timedelta(days=1), title="Middle")
+    other_fake.add("b", now - timedelta(days=3), title="Oldest")
+    fake.add("c", now, title="Newest")
     body = gm.get(_url("review_inbox", club)).content.decode()
     assert body.index("Oldest") < body.index("Middle") < body.index("Newest")
     filtered = gm.get(_url("review_inbox", club) + "?source=fake").content.decode()
@@ -69,7 +68,7 @@ def test_list_is_oldest_first_across_sources_and_filters(gm, club, fake, other_f
 
 
 def test_htmx_list_returns_the_fragment(gm, club, fake):
-    fake.add("a", NOW, title="Only")
+    fake.add("a", timezone.now(), title="Only")
     response = gm.get(_url("review_inbox", club), HTTP_HX_REQUEST="true")
     body = response.content.decode()
     assert "Only" in body and "<html" not in body
@@ -77,7 +76,7 @@ def test_htmx_list_returns_the_fragment(gm, club, fake):
 
 def test_players_get_404_on_every_route(login, player, club, fake):
     client = login(player)
-    fake.add("a", NOW)
+    fake.add("a", timezone.now())
     assert client.get(_url("review_inbox", club)).status_code == 404
     assert client.get(_url("review_inbox_preview", club, "fake", "a")).status_code == 404
     data = {"source": "fake", "item_key": "a", "action": "approve"}
@@ -86,7 +85,7 @@ def test_players_get_404_on_every_route(login, player, club, fake):
 
 
 def test_hidden_source_gives_404_everywhere(gm, club, fake):
-    fake.add("a", NOW)
+    fake.add("a", timezone.now())
     fake.visible_rule = lambda request: False
     assert gm.get(_url("review_inbox", club) + "?source=fake").status_code == 404
     assert gm.get(_url("review_inbox_preview", club, "fake", "a")).status_code == 404
@@ -96,14 +95,14 @@ def test_hidden_source_gives_404_everywhere(gm, club, fake):
 
 
 def test_preview_shows_source_html_and_unknown_key_is_404(gm, club, fake):
-    fake.add("a", NOW, title="Rope")
+    fake.add("a", timezone.now(), title="Rope")
     response = gm.get(_url("review_inbox_preview", club, "fake", "a"))
     assert "Preview: Rope" in response.content.decode()
     assert gm.get(_url("review_inbox_preview", club, "fake", "zzz")).status_code == 404
 
 
 def test_decide_calls_source_once_in_atomic_and_second_post_says_already_decided(gm, club, fake):
-    fake.add("a", NOW)
+    fake.add("a", timezone.now())
     data = {"source": "fake", "item_key": "a", "action": "approve", "reason": " ok "}
     first = gm.post(_url("review_inbox_decide", club), data, HTTP_HX_REQUEST="true")
     assert first.status_code == 200
@@ -116,7 +115,7 @@ def test_decide_calls_source_once_in_atomic_and_second_post_says_already_decided
 
 
 def test_quick_flag_false_refuses_that_action_only(gm, club, fake):
-    fake.add("a", NOW, quick_approve=False)
+    fake.add("a", timezone.now(), quick_approve=False)
     url = _url("review_inbox_decide", club)
     base = {"source": "fake", "item_key": "a"}
     refused = gm.post(url, {**base, "action": "approve"}, HTTP_HX_REQUEST="true")
@@ -126,7 +125,7 @@ def test_quick_flag_false_refuses_that_action_only(gm, club, fake):
 
 
 def test_decision_error_becomes_a_toast(gm, club, fake):
-    fake.add("a", NOW)
+    fake.add("a", timezone.now())
 
     def boom(request, item_key, action, reason):
         raise InboxDecisionError("Nope, not today.")
@@ -139,7 +138,7 @@ def test_decision_error_becomes_a_toast(gm, club, fake):
 
 
 def test_bad_action_is_400_and_plain_post_redirects(gm, club, fake):
-    fake.add("a", NOW)
+    fake.add("a", timezone.now())
     url = _url("review_inbox_decide", club)
     assert gm.post(url, {"source": "fake", "item_key": "a", "action": "x"}).status_code == 400
     response = gm.post(url, {"source": "fake", "item_key": "a", "action": "reject"})
@@ -156,7 +155,7 @@ def test_nav_entry_and_dropdown_link(gm, login, player, club, fake):
 
 @pytest.mark.story("U575")
 def test_page_loads_the_keyboard_script_and_hint(gm, club, fake):
-    fake.add("a", NOW)
+    fake.add("a", timezone.now())
     body = gm.get(_url("review_inbox", club)).content.decode()
     assert "js/review_inbox.js" in body
     assert "j/k move, a approve, r reject, o open" in body
@@ -165,8 +164,9 @@ def test_page_loads_the_keyboard_script_and_hint(gm, club, fake):
 
 @pytest.mark.story("U575")
 def test_rows_have_approve_reject_and_open_buttons(gm, club, fake):
-    fake.add("a", NOW)
-    fake.add("b", NOW, quick_approve=False)
+    now = timezone.now()
+    fake.add("a", now)
+    fake.add("b", now, quick_approve=False)
     body = gm.get(_url("review_inbox", club)).content.decode()
     decide = _url("review_inbox_decide", club)
     assert body.count(f'action="{decide}"') == 3
@@ -179,7 +179,7 @@ def test_rows_have_approve_reject_and_open_buttons(gm, club, fake):
 
 @pytest.mark.story("U575")
 def test_row_form_posts_a_plain_approve(gm, club, fake):
-    fake.add("a", NOW)
+    fake.add("a", timezone.now())
     response = gm.post(
         _url("review_inbox_decide", club),
         {"source": "fake", "item_key": "a", "action": "approve", "filter": ""},
