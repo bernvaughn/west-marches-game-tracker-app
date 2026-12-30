@@ -84,7 +84,12 @@ def _set_reset_modes(actor, members):
             allowed = True
         else:
             target_clubs = clubs.get(target.pk, set())
-            allowed = not target.is_superuser and bool(target_clubs) and target_clubs <= admin_clubs
+            allowed = (
+                not target.is_superuser
+                and not target.is_staff
+                and bool(target_clubs)
+                and target_clubs <= admin_clubs
+            )
         if not allowed:
             m.reset_mode = None
         elif actor.is_superuser or target.must_change_password:

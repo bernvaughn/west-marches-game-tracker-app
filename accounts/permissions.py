@@ -63,12 +63,12 @@ def can_see_gm_details(user, club):
 
 
 def can_reset_password(actor, target):
-    """Site admin always; a club admin only if they administer every club the target is in."""
+    """Site admins can reset anyone. Club admins must manage all of a non-staff user's clubs."""
     if not actor.is_authenticated:
         return False
     if actor.is_superuser:
         return True
-    if target.is_superuser:
+    if target.is_superuser or target.is_staff:
         return False
     target_clubs = set(
         Membership.objects.current().filter(user=target).values_list("club_id", flat=True)
