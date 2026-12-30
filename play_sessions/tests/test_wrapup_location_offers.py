@@ -85,12 +85,15 @@ def test_split_use_starts_split_and_keeps_location(login, game_master, url, cast
 def test_per_character_link_fills_and_keeps_location(login, game_master, url, cast, tower, club):
     parcel = make(club, tower, one_time=True)
     client = login(game_master)
-    offers = client.get(url, {"location": tower.pk}).context["location_offers"]
+    offers = client.get(url, {"location": tower.pk, "credit_kind": "explored"}).context[
+        "location_offers"
+    ]
     link = offers[0]["url"]
     assert f"parcel={parcel.pk}" in link and f"location={tower.pk}" in link
     resp = client.get(link)
     assert resp.context["form"].fields["parcel"].initial == parcel.pk
     assert resp.context["form"]["locations"].value() == [tower.pk]
+    assert resp.context["form"]["credit_kind"].value() == "explored"
     assert resp.context["location_offers"] == []
 
 
@@ -121,7 +124,10 @@ def test_given_out_one_time_parcel_is_not_offered_again(
     assert resp.context["location_offers"] == []
 
 
-def test_guest_and_read_only_modes_show_no_offer(login, club, session, cast, tower, club_admin):
+@pytest.mark.story("U2384")
+def test_guest_sees_offer_and_read_only_mode_does_not(
+    login, club, session, cast, tower, club_admin
+):
     make(club, tower, kind="shared")
     guest = User.objects.create_user("g@example.com", password="pw", display_name="Guest")
     Membership.objects.create(user=guest, club=club)
@@ -129,7 +135,9 @@ def test_guest_and_read_only_modes_show_no_offer(login, club, session, cast, tow
     base = reverse("play_sessions:wrapup", args=[club.slug, session.pk])
     resp = login(guest).get(base, {"table": table.pk, "location": tower.pk})
     assert resp.status_code == 200
-    assert "holds:" not in resp.content.decode()
+    assert "Locations to credit" in resp.content.decode()
+    assert "The Old Watchtower holds:" in resp.content.decode()
+    assert "Use this parcel" in resp.content.decode()
     resp = login(User.objects.get(pk=cast[0].owner.user_id)).get(base)
     assert "holds:" not in resp.content.decode()
 

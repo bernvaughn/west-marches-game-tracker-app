@@ -9,6 +9,7 @@ from django.urls import reverse
 from accounts.models import Membership
 from items.models import Item
 from ledger.models import LedgerLine, LootParcel, LootParcelLine
+from map.models import HexMap, Location, LocationCredit, Tile
 from play_sessions.models import (
     PlayerRSVP,
     PlaySession,
@@ -18,6 +19,7 @@ from play_sessions.models import (
     TableUpdate,
 )
 from play_sessions.table_updates import PayloadError, taken_parcels, validate_payload
+from play_sessions.tables import table_link
 from player_characters.models import Character
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U2369")]
@@ -177,6 +179,86 @@ def errors_of(payload, table, user):
     with pytest.raises(PayloadError) as info:
         validate_payload(payload, table, user)
     return info.value.errors
+
+
+@pytest.fixture
+def den(club):
+    tile = Tile.objects.create(map=HexMap.objects.create(club=club, name="Map"), q=1, r=1)
+    return Location.objects.create(tile=tile, name="Wolf Den")
+
+
+@pytest.mark.story("U2384")
+def test_guest_proposes_location_and_split_for_approval(
+    login, club, table, guest, cast, den, club_admin
+):
+    cache = LootParcel.objects.create(
+        club=club, location=den, name="Wolf den cache", coins=100, kind="shared"
+    )
+    url = table_link("wrapup", table)
+    client = login(guest)
+    data = review_post(cast, None, extra={"locations": [den.pk], "credit_kind": "explored"})
+    data.pop("action")
+    resp = client.post(url, {**data, "split_use": cache.pk})
+    assert resp.context["form"]["locations"].value() == [str(den.pk)]
+    assert resp.context["form"].split_parcels == [cache]
+    data["splits"] = [cache.pk]
+    data.update(split_fields(cache, cast[0], coins=60))
+    data.update(split_fields(cache, cast[1], coins=40))
+    assert client.post(url, data).status_code == 302
+    update = TableUpdate.objects.get()
+    assert update.payload["locations"] == [den.pk]
+    assert update.payload["credit_kind"] == "explored"
+    assert update.payload["splits"][0]["parcel_id"] == cache.pk
+    assert not den.credits.exists()
+    assert not given(cast[0])
+
+    client = login(club_admin)
+    review = review_url(club, update)
+    resp = client.get(review)
+    assert "Wolf Den (Explored)" in resp.content.decode()
+    assert "From Wolf den cache: 60 cp" in resp.content.decode()
+    form = resp.context["form"]
+    assert form["locations"].value() == [den.pk]
+    assert form["credit_kind"].value() == "explored"
+    assert client.post(review, {**data, "action": "approve", "once_token": "gm"}).status_code == 302
+    assert set(den.credits.get(kind="explored").characters.all()) == set(cast)
+    assert given(cast[0]) == {"coins": 60}
+    assert given(cast[1]) == {"coins": 40}
+
+
+@pytest.mark.story("U2384")
+@pytest.mark.parametrize("action", ["send_back", "reject"])
+def test_location_waits_for_approval(login, club, table, guest, cast, den, club_admin, action):
+    payload = validate_payload(make_payload(cast, locations=[den.pk]), table, guest)
+    update = make_update(table, guest, payload)
+    data = review_post(cast, update, action=action, extra={"note": "Check the route."})
+    assert login(club_admin).post(review_url(club, update), data).status_code == 302
+    update.refresh_from_db()
+    assert update.status == (
+        TableUpdate.Status.RETURNED if action == "send_back" else TableUpdate.Status.REJECTED
+    )
+    assert not LocationCredit.objects.exists()
+    if action == "send_back":
+        form = login(guest).get(table_link("wrapup", table)).context["form"]
+        assert form["locations"].value() == [den.pk]
+        assert form["credit_kind"].value() == "discovered"
+
+
+@pytest.mark.story("U2384")
+@pytest.mark.parametrize("locations", [None, "1", [True], [1.5]])
+def test_invalid_location_list(table, guest, cast, locations):
+    assert "locations" in errors_of(make_payload(cast, locations=locations), table, guest)[0]
+
+
+@pytest.mark.story("U2384")
+def test_map_off_hides_guest_locations_and_refuses_credit(
+    login, club, guest, cast, table, den, club_features_off
+):
+    club_features_off(club, "map")
+    page = login(guest).get(table_link("wrapup", table))
+    assert "Locations to credit" not in page.content.decode()
+    errors = errors_of(make_payload(cast, locations=[den.pk]), table, guest)
+    assert "map is off" in errors[0]
 
 
 # --- the guest sends ---------------------------------------------------------------------
