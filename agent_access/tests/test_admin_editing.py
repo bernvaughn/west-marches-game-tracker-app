@@ -419,3 +419,71 @@ class TestAdminEditing:
         assert "user" in TokenAuditLogAdmin.list_select_related
         assert "club" in TokenAuditLogAdmin.list_select_related
         assert "connection" in TokenAuditLogAdmin.list_select_related
+
+
+def _autocomplete_ids(html):
+    import re
+
+    return {
+        m
+        for tag in re.findall(r"<select[^>]*>", html)
+        if "admin-autocomplete" in tag
+        for m in re.findall(r'id="(id_[a-z_0-9-]+)"', tag)
+    }
+
+
+@pytest.mark.story("U2401")
+@pytest.mark.django_db
+class TestFkWidgets:
+    @pytest.fixture
+    def user(self):
+        return User.objects.create_user("w@example.com", password="pw", display_name="W")
+
+    @pytest.fixture
+    def connection(self, club, user):
+        return AgentConnection.objects.create(
+            club=club, user=user, label="C", token_hash="h", token_prefix="p"
+        )
+
+    def test_proposed_change_form(self, site_admin, login, club, connection):
+        from agent_access.models import ProposedChange
+
+        change = ProposedChange.objects.create(
+            club=club, connection=connection, kind="note", payload={}
+        )
+        client = login(site_admin)
+        assert (
+            client.get(reverse("admin:agent_access_proposedchange_changelist")).status_code == 200
+        )
+        response = client.get(reverse("admin:agent_access_proposedchange_change", args=[change.pk]))
+        assert response.status_code == 200
+        html = response.content.decode()
+        assert {"id_site_feedback", "id_parent"} <= _autocomplete_ids(html)
+        assert 'name="target_content_type"' in html
+        from django.contrib import admin
+        from django.contrib.admin.widgets import ForeignKeyRawIdWidget
+        from django.test import RequestFactory
+
+        request = RequestFactory().get("/")
+        request.user = site_admin
+        model_admin = admin.site._registry[ProposedChange]
+        field = model_admin.get_form(request, change)().fields["target_content_type"]
+        assert isinstance(getattr(field.widget, "widget", field.widget), ForeignKeyRawIdWidget)
+
+    def test_proposed_line_form(self, site_admin, login, club, connection, user, character, item):
+        batch = ProposedBatch.objects.create(
+            club=club, connection=connection, user=user, date="2024-01-15", idempotency_key="k"
+        )
+        line = ProposedLine.objects.create(
+            batch=batch, character=character, item=item, quantity=1, coins=0, date="2024-01-15"
+        )
+        client = login(site_admin)
+        response = client.get(reverse("admin:agent_access_proposedline_change", args=[line.pk]))
+        assert response.status_code == 200
+        assert "id_enchantment" in _autocomplete_ids(response.content.decode())
+        response = client.get(reverse("admin:agent_access_proposedbatch_change", args=[batch.pk]))
+        assert response.status_code == 200
+        assert "id_lines-0-enchantment" in _autocomplete_ids(response.content.decode())
+
+    def test_no_admin_check_errors(self):
+        assert [e for e in run_checks() if e.id.startswith("admin.")] == []

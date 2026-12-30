@@ -50,6 +50,7 @@ class UserAdmin(BaseUserAdmin):
 class ClubAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     list_display = ["name", "slug", "created"]
     search_fields = ["name", "slug"]
+    autocomplete_fields = ["owner"]
     date_hierarchy = "created"
     ordering = ["name"]
 
@@ -64,7 +65,7 @@ class MembershipAdmin(admin.ModelAdmin):
     list_display = ["user", "club", "is_club_admin", "is_game_master", "created"]
     list_filter = ["club", "is_club_admin", "is_game_master"]
     search_fields = ["user__email", "user__display_name", "club__name"]
-    autocomplete_fields = ["user", "club"]
+    autocomplete_fields = ["user", "club", "deactivated_by"]
     date_hierarchy = "created"
     ordering = ["-created"]
 
@@ -94,7 +95,13 @@ class SiteFeedbackAdmin(admin.ModelAdmin):
     list_display = ["kind", "status", "user", "club", "created"]
     list_filter = ["club", "kind", "status"]
     search_fields = ["body", "user__email", "club__name"]
-    autocomplete_fields = ["user", "club"]
+    autocomplete_fields = [
+        "user",
+        "club",
+        "status_changed_by",
+        "status_changed_by_token",
+        "previous_report",
+    ]
     date_hierarchy = "created"
     ordering = ["-created"]
 
