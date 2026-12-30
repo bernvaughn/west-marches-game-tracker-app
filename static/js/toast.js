@@ -9,6 +9,17 @@
   const container = document.getElementById("wm-toast-container");
   if (!container) return;
 
+  // Hide toasts when a Bootstrap modal starts to avoid covering its footer buttons
+  document.addEventListener("show.bs.modal", (event) => {
+    const toastContainer = document.getElementById("wm-toast-container");
+    if (!toastContainer) return;
+    const toasts = toastContainer.querySelectorAll(".wm-toast:not(.wm-toast-hide)");
+    toasts.forEach((toast) => {
+      toast.classList.add("wm-toast-hide");
+      setTimeout(() => toast.remove(), 200);
+    });
+  });
+
   function showToast(message, type = "info") {
     const toast = document.createElement("div");
     toast.className = `wm-toast wm-toast-${type}`;
