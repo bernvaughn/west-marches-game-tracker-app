@@ -50,8 +50,8 @@ def validate_shops(club, raw):
     """Validate and clean the shops list.
 
     Returns a list of {"shop_id": n}, de-duplicated and sorted by id.
-    Accepts bare ints and {"shop_id": n} objects. Lists every unknown or
-    other-club id in a single message.
+    Accepts bare ints and {"shop_id": n} objects. Reports all ids outside
+    this club as unknown.
     """
     from shops.models import Shop
 
@@ -69,11 +69,9 @@ def validate_shops(club, raw):
             errors={"shops": "At least one shop is required."},
         )
 
-    all_shops = Shop.objects.in_bulk()
     club_shop_ids = set(Shop.objects.for_club(club).values_list("id", flat=True))
 
     unknown = []
-    other_club = []
 
     for index, item in enumerate(raw):
         prefix = f"shops[{index}]"
@@ -89,10 +87,8 @@ def validate_shops(club, raw):
             errors[prefix] = f"{prefix} shop_id must be a whole number."
             continue
 
-        if shop_id not in all_shops:
+        if shop_id not in club_shop_ids:
             unknown.append(shop_id)
-        elif shop_id not in club_shop_ids:
-            other_club.append(shop_id)
         elif shop_id in seen:
             # Silently de-duplicate.
             continue
@@ -100,13 +96,8 @@ def validate_shops(club, raw):
             seen.add(shop_id)
             cleaned.append({"shop_id": shop_id})
 
-    messages = []
     if unknown:
-        messages.append(f"Unknown shop id(s): {', '.join(map(str, sorted(unknown)))}.")
-    if other_club:
-        messages.append(f"Shop(s) not in this club: {', '.join(map(str, sorted(other_club)))}.")
-    if messages:
-        errors["shops"] = " ".join(messages)
+        errors["shops"] = f"Unknown shop id(s): {', '.join(map(str, sorted(unknown)))}."
     if errors:
         raise ChangeInvalid("Shops validation failed", errors=errors)
 

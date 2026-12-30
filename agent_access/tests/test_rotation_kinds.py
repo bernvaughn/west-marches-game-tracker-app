@@ -207,19 +207,18 @@ def test_validate_create_unknown_and_other_club_ids_one_message(gm_connection, c
             },
         )
     assert "shops" in exc.value.errors
-    msg = exc.value.errors["shops"]
-    assert "99999" in msg and "99998" in msg
-    assert str(other_shop.pk) in msg
-    assert "Unknown shop id" in msg
-    assert "not in this club" in msg
+    ids = sorted([other_shop.pk, 99998, 99999])
+    assert exc.value.errors["shops"] == f"Unknown shop id(s): {', '.join(map(str, ids))}."
 
 
-def test_validate_create_other_club_shop_id_refused(gm_connection, club, other_club):
+def test_validate_create_other_club_shop_id_refused(
+    gm_connection, club, other_club, django_assert_num_queries
+):
     conn, _ = gm_connection
     other_shop = _make_shop(other_club, "Elsewhere")
     from agent_access.change_kinds.rotation_create import validate
 
-    with pytest.raises(ChangeInvalid) as exc:
+    with django_assert_num_queries(1), pytest.raises(ChangeInvalid) as exc:
         validate(
             conn.club,
             {
@@ -931,7 +930,8 @@ def test_mcp_propose_create_bad_shop_ids(call, gm_connection, club, other_club):
     text = res["content"][0]["text"]
     assert "99999" in text
     assert str(other_shop.pk) in text
-    assert "Unknown shop id" in text or "not in this club" in text
+    assert "Unknown shop id" in text
+    assert "not in this club" not in text
     assert not ProposedChange.objects.exists()
 
 

@@ -25,7 +25,11 @@ urlpatterns = [
     ),
     path("oauth/authorize/", views.ConsentView.as_view(), name="authorize"),
     path("oauth/token/", views.cors(views.RateLimitedTokenView.as_view()), name="token"),
-    path("oauth/revoke_token/", views.cors(dot.RevokeTokenView.as_view()), name="revoke-token"),
+    path(
+        "oauth/revoke_token/",
+        views.cors(views.RateLimitedRevokeTokenView.as_view()),
+        name="revoke-token",
+    ),
     path(
         "oauth/register/",
         views.cors(
