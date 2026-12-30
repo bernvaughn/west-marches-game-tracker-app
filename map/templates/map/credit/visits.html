@@ -28,7 +28,7 @@
   <fieldset class="wm-check-list"><legend class="visually-hidden">Characters who visited</legend>
   {% for c in characters %}
   <div class="form-check"><input class="form-check-input" type="checkbox" id="vis-{{ c.pk }}" name="characters" value="{{ c.pk }}"><label class="form-check-label" for="vis-{{ c.pk }}">{{ c.name }}</label></div>
-  {% empty %}<p>Every character already has a visit here.</p>
+  {% empty %}{% include "components/empty_state.html" with compact=True text="Every character already has a visit here." %}
   {% endfor %}
   </fieldset>
   <div class="map-short">{% include "forms/field.html" with field=form.date %}</div>
