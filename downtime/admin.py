@@ -143,7 +143,7 @@ class AdventureChoiceAdmin(admin.ModelAdmin):
     list_select_related = ["prompt__action__club"]
     list_filter = ["prompt__action__club", "gate_kind"]
     search_fields = ["label", "hint"]
-    autocomplete_fields = ["prompt", "next_prompt", "outcome"]
+    autocomplete_fields = ["prompt", "next_prompt", "outcome", "gate_item", "gate_tag"]
     ordering = ["order"]
 
 

@@ -532,3 +532,34 @@ def test_downtimepointrequest_admin_bulk_actions_absent(site_admin, login, club,
     assert "decline_requests" not in content
     assert "Approve selected requests" not in content
     assert "Decline selected requests" not in content
+
+
+@pytest.mark.story("U0")
+@pytest.mark.django_db
+def test_adventurechoice_admin_gate_widgets(site_admin, login, action):
+    """AdventureChoice change form renders gate_item and gate_tag as autocompletes."""
+    from downtime.models import AdventureChoice, AdventureOutcome, AdventurePrompt
+
+    prompt = AdventurePrompt.objects.create(action=action, text="Go?", is_root=True)
+    outcome = AdventureOutcome.objects.create(action=action)
+    choice = AdventureChoice.objects.create(prompt=prompt, label="Yes", outcome=outcome)
+    client = login(site_admin)
+
+    response = client.get(reverse("admin:downtime_adventurechoice_changelist"))
+    assert response.status_code == 200
+    response = client.get(reverse("admin:downtime_adventurechoice_change", args=[choice.pk]))
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert 'data-field-name="gate_item"' in html
+    assert 'data-field-name="gate_tag"' in html
+    assert "admin-autocomplete" in html
+
+
+@pytest.mark.story("U0")
+@pytest.mark.django_db
+def test_downtime_admin_checks_have_no_errors():
+    """run_checks() reports no admin errors."""
+    from django.core.checks import run_checks
+
+    errors = [error for error in run_checks() if error.id.startswith("admin.")]
+    assert not errors, [str(error) for error in errors]
