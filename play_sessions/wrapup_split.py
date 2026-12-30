@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from ledger.coins import format_coins
 from ledger.services import Line
 
 COINS = "coins"
@@ -21,7 +22,7 @@ class Piece:
         return self.key == COINS
 
     def text(self, amount):
-        return f"{amount} cp" if self.is_coins else f"{amount} {self.name}"
+        return format_coins(amount) if self.is_coins else f"{amount} {self.name}"
 
 
 def parcel_pieces(parcel):

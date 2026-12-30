@@ -19,7 +19,7 @@
     <fieldset class="border rounded p-2">
       <legend class="fs-6">From {{ group.block.parcel.name }}</legend>
       <div class="d-flex flex-wrap gap-2">
-        {% for inp in group.inputs %}<div><label class="form-label mb-1" for="{{ inp.bound.id_for_label }}">{{ inp.label }}</label>{{ inp.bound }}{{ inp.bound.errors }}</div>{% endfor %}
+        {% for inp in group.inputs %}<div><label class="form-label mb-1"{% if not inp.piece.is_coins %} for="{{ inp.bound.id_for_label }}"{% endif %}>{{ inp.label }}</label>{{ inp.bound }}{{ inp.bound.errors }}</div>{% endfor %}
       </div>
     </fieldset>
   </div>

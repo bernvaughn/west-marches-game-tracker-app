@@ -78,21 +78,33 @@
     row.querySelectorAll("[data-split-input]").forEach(function (el) {
       var n = num(el);
       if (!(n > 0)) return;
-      if (el.dataset.key === "coins") out.cp += n;
+      if (el.dataset.key === "coins") out.cp += n * FACTORS[el.name.slice(-2)];
       else out.items += 1;
     });
     return out;
   }
 
-  function coinText(cp) {
-    var parts = [];
-    [["pp", 1000], ["gp", 100], ["sp", 10], ["cp", 1]].forEach(function (pair) {
-      var n = Math.floor(cp / pair[1]);
-      cp -= n * pair[1];
-      if (n) parts.push(n + " " + pair[0]);
+  // Match ledger.coins.display_parts: keep gold up to 10,000 gp.
+  function coinParts(cp) {
+    var parts = {};
+    Object.keys(FACTORS).forEach(function (unit) {
+      var n = unit === "pp" && cp < 1000000 ? 0 : Math.floor(cp / FACTORS[unit]);
+      parts[unit] = n;
+      cp -= n * FACTORS[unit];
     });
-    return parts.join(" ");
+    return parts;
   }
+
+  function coinText(cp) {
+    var parts = coinParts(cp);
+    return Object.keys(parts).filter(function (unit) {
+      return parts[unit];
+    }).map(function (unit) {
+      return parts[unit].toLocaleString("en-US") + " " + unit;
+    }).join(" ") || "0 cp";
+  }
+
+  window.wmWrapupCoins = { read: coinsCp, parts: coinParts, text: coinText };
 
   // Short text for a closed fold: "no extras" or "+2 gp, 1 item".
   function extrasText(row) {

@@ -156,7 +156,11 @@ def review_post(chars, update, *, action="approve", splits=(), parcel="", extra=
 
 
 def split_fields(parcel, char, **by_key):
-    return {f"split-{parcel.pk}-c{char.pk}-{key}": str(n) for key, n in by_key.items()}
+    prefix = f"split-{parcel.pk}-c{char.pk}"
+    if "coins" in by_key:
+        cp = by_key.pop("coins")
+        by_key.update(cp_gp=cp // 100, cp_sp=cp % 100 // 10, cp_cp=cp % 10)
+    return {f"{prefix}-{key}": str(n) for key, n in by_key.items()}
 
 
 def line_key(parcel, item):
@@ -321,9 +325,9 @@ def update(table, guest, cast, hoard, torch):
 def test_review_summary_names_the_parcel_and_the_leftover(login, club_admin, club, update, cast):
     resp = login(club_admin).get(review_url(club, update))
     html = resp.content.decode()
-    assert "From Hoard: 400 cp" in html
-    assert "From Hoard: 4 Torch, 300 cp" in html
-    assert "Unassigned from Hoard: 1 Sword, 6 Torch, 300 cp" in html
+    assert "From Hoard: 4 gp" in html
+    assert "From Hoard: 4 Torch, 3 gp" in html
+    assert "Unassigned from Hoard: 1 Sword, 6 Torch, 3 gp" in html
 
 
 def test_approve_gives_each_character_the_stated_share(
@@ -343,7 +347,7 @@ def test_approve_gives_each_character_the_stated_share(
 
 def test_the_reviewer_changes_the_split(login, club_admin, club, update, cast, hoard, torch):
     page = login(club_admin).get(review_url(club, update))
-    assert f'name="split-{hoard.pk}-c{cast[0].pk}-coins"' in page.content.decode()
+    assert f'name="split-{hoard.pk}-c{cast[0].pk}-cp_gp"' in page.content.decode()
     data = review_post(cast, update, splits=[hoard.pk])
     data.update(split_fields(hoard, cast[0], coins=250))
     data.update(split_fields(hoard, cast[2], coins=750))

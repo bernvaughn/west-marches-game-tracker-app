@@ -97,7 +97,11 @@ def base(chars, tok="t1", unticked=(), **extra):
 
 
 def shares(parcel, char, **by_key):
-    return {f"split-{parcel.pk}-c{char.pk}-{key}": str(n) for key, n in by_key.items()}
+    prefix = f"split-{parcel.pk}-c{char.pk}"
+    if "coins" in by_key:
+        cp = by_key.pop("coins")
+        by_key.update(cp_gp=cp // 100, cp_sp=cp % 100 // 10, cp_cp=cp % 10)
+    return {f"{prefix}-{key}": str(n) for key, n in by_key.items()}
 
 
 def given(char):
@@ -150,7 +154,7 @@ def test_add_remove_and_reset_never_save(login, game_master, url, cast, hoard, c
     resp = client.post(url, {**edited, "split_reset": str(hoard.pk)})
     assert not SessionWrapup.objects.exists()
     row = resp.context["form"].rows[0]
-    assert row.split_groups[0]["inputs"][-1]["bound"].value() == "250"
+    assert row.split_groups[0]["inputs"][-1]["bound"].value() == ["0", "2", "5", "0"]
 
     resp = client.post(url, {**edited, "split_remove": str(hoard.pk)})
     assert resp.context["form"].split_blocks == []
@@ -161,7 +165,7 @@ def test_reset_uses_only_the_characters_still_ticked(login, game_master, url, ca
     data = base(cast[:2], unticked=cast[2:], splits=str(hoard.pk), split_reset=str(hoard.pk))
     resp = login(game_master).post(url, data)
     row = next(r for r in resp.context["form"].rows if r.split_target)
-    assert row.split_groups[0]["inputs"][-1]["bound"].value() == "501"
+    assert row.split_groups[0]["inputs"][-1]["bound"].value() == ["0", "5", "0", "1"]
 
 
 def test_save_gives_each_share_and_leftovers_ask_once(login, game_master, url, cast, hoard):
@@ -231,7 +235,7 @@ def test_unticked_character_share_counts_as_unassigned(login, game_master, url, 
         data.update(shares(hoard, ch, coins=250, **{ids["Torch"]: 2}))
     resp = login(game_master).post(url, data)
     form = resp.context["form"]
-    assert form.split_blocks[0].unassigned_text == "1 Sword, 1 Dagger, 4 Torch, 253 cp"
+    assert form.split_blocks[0].unassigned_text == "1 Sword, 1 Dagger, 4 Torch, 2 gp 5 sp 3 cp"
 
 
 def test_two_parcels_merge_with_typed_loot(login, game_master, url, cast, club, torch, hoard):
