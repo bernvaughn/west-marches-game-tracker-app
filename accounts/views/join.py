@@ -10,6 +10,7 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.cache import patch_cache_control, patch_vary_headers
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from accounts.ratelimit import client_limit_key, rate_limit
@@ -17,6 +18,7 @@ from mail import tokens
 
 from .. import invites
 from ..forms.join import JoinSignUpForm
+from ..forms.join_confirm import JoinConfirmPasswordForm
 from ..join_confirm import (
     PURPOSE,
     SEND_FAILED,
@@ -262,57 +264,66 @@ def _pending_on_auto_link(user, club):
     ).exists()
 
 
-def _sign_in_same_browser(request, user):
-    """Sign the person in when this is the browser that signed up. Returns True if signed in."""
+def _is_signup_browser(request, user):
     if request.user.is_authenticated:
         return request.user.pk == user.pk
-    if request.session.get("join_signup_user") != user.pk or not user.is_active:
-        return False
-    auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    return True
+    return user.is_active and request.session.get("join_signup_user") == user.pk
 
 
 @require_http_methods(["GET", "POST"])
+@sensitive_post_parameters("new_password1", "new_password2")
 def join_confirm(request, raw):
-    """GET shows a Confirm button. POST confirms the email.
+    """Only the sign-up browser can keep the original password."""
+    tok = tokens.peek(raw, PURPOSE)
+    if tok is not None:
+        form = None
+        if not _is_signup_browser(request, tok.user):
+            data = request.POST if request.method == "POST" else None
+            form = JoinConfirmPasswordForm(tok.user, data)
 
-    Only the browser that signed up (the session marker) is signed in. Any other
-    browser is not (story U585). In that browser, an automatic approval goes to
-    the club home without an approved email.
-    """
-    posted = request.method == "POST"
-    tok = confirm(raw) if posted else tokens.peek(raw, PURPOSE)
+        if request.method == "GET" or (form is not None and not form.is_valid()):
+            context = {
+                "link_token": tok.extra.get("link"),
+                "auto": _pending_on_auto_link(tok.user, tok.club),
+                "form": form,
+            }
+            return _no_shared_cache(render(request, "accounts/invites/join_confirm.html", context))
+
+        password = form.cleaned_data["new_password1"] if form is not None else None
+        tok = confirm(raw, new_password=password)
+
     if tok is None:
         found = tokens.find(raw, PURPOSE)
-        link_token = found.extra.get("link") if found is not None else None
-        template, context = "accounts/invites/join_confirmed.html", {"ok": False}
+        context = {"ok": False, "link_token": found.extra.get("link") if found else None}
+        return _no_shared_cache(render(request, "accounts/invites/join_confirmed.html", context))
+
+    return _no_shared_cache(_after_confirmation(request, tok))
+
+
+def _after_confirmation(request, tok):
+    user = tok.user
+    link_token = tok.extra.get("link")
+    signed_in = request.user.is_authenticated and request.user.pk == user.pk
+    if request.user.is_anonymous and user.is_active:
+        auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        signed_in = True
+    if signed_in:
+        request.session.pop("join_signup_user", None)
+        request.session.pop("join_check_email", None)
+
+    approved = invites.auto_approve(user, tok.club)
+    email_admins_for_user(request, user)
+    if signed_in and approved is not None:
+        messages.success(request, f"You joined {approved.club.name} as a player.")
+        return redirect("club_home", approved.club.slug)
+    if signed_in and link_token:
+        messages.success(request, "Email confirmed.")
+        return redirect("join", token=link_token)
+
+    context = {"ok": True, "link_token": link_token}
+    if approved is not None:
+        email_approved(request, approved)
+        context["joined_club"] = approved.club
     else:
-        link_token = tok.extra.get("link")
-        template = (
-            "accounts/invites/join_confirmed.html"
-            if posted
-            else ("accounts/invites/join_confirm.html")
-        )
-        context = {"ok": True}
-        if not posted:
-            context["auto"] = _pending_on_auto_link(tok.user, tok.club)
-        else:
-            signed_in = _sign_in_same_browser(request, tok.user)
-            if signed_in:
-                request.session.pop("join_signup_user", None)
-                request.session.pop("join_check_email", None)
-            approved = invites.auto_approve(tok.user, tok.club)
-            email_admins_for_user(request, tok.user)
-            if signed_in and approved is not None:
-                messages.success(request, f"You joined {approved.club.name} as a player.")
-                return redirect("club_home", approved.club.slug)
-            if signed_in and link_token:
-                messages.success(request, "Email confirmed.")
-                return redirect("join", token=link_token)
-            if approved is not None:
-                email_approved(request, approved)
-                context["joined_club"] = approved.club
-            else:
-                context["waiting_on_auto"] = _pending_on_auto_link(tok.user, tok.club)
-    context["link_token"] = link_token
-    return _no_shared_cache(render(request, template, context))
+        context["waiting_on_auto"] = _pending_on_auto_link(user, tok.club)
+    return render(request, "accounts/invites/join_confirmed.html", context)

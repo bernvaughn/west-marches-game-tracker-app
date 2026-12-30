@@ -59,8 +59,11 @@ def confirm_path_from_mail():
     return re.search(r"/join/confirm/[^/\s]+/", msg.payload.text).group(0)
 
 
+NEW_PASSWORD = {"new_password1": "Fresh5678!x", "new_password2": "Fresh5678!x"}
+
+
 def press_confirm(path, client=None):
-    return (client or Client()).post(path)
+    return (client or Client()).post(path, NEW_PASSWORD)
 
 
 def join_page(client, link):
@@ -83,19 +86,18 @@ def test_request_hidden_until_confirmed(club, link, club_admin_client):
     assert user.display_name not in page.content.decode()
 
     response = press_confirm(confirm_path_from_mail())
-    assert response.status_code == 200
-    assert "Email confirmed" in response.content.decode()
+    assert response.url == reverse("join", args=[link.token])
     assert invites.pending_for_club(club).count() == 1
     page = club_admin_client.get(reverse("invites:requests", args=[club.slug]))
     assert user.display_name in page.content.decode()
 
 
-def test_confirm_works_once_and_does_not_sign_in(link):
+def test_confirm_works_once_and_signs_in(link):
     client, user = sign_up(link)
     path = confirm_path_from_mail()
     anon = Client()
-    assert "Email confirmed" in anon.post(path).content.decode()
-    assert "_auth_user_id" not in anon.session
+    assert press_confirm(path, anon).status_code == 302
+    assert anon.session["_auth_user_id"] == str(user.pk)
     assert "This link no longer works" in anon.get(path).content.decode()
 
 
@@ -119,7 +121,7 @@ def test_resend_replaces_link_and_is_limited(link):
     assert client.post(url).status_code == 429
     assert EmailMessage.objects.filter(kind="join_confirm").count() == 4
     assert "This link no longer works" in Client().get(old).content.decode()
-    assert "Email confirmed" in press_confirm(confirm_path_from_mail()).content.decode()
+    assert press_confirm(confirm_path_from_mail()).status_code == 302
 
 
 def test_resend_after_confirm_sends_nothing(link):
@@ -196,12 +198,12 @@ def test_post_confirms_and_uses_token(link):
     client, user = sign_up(link)
     anon = Client()
     response = press_confirm(confirm_path_from_mail(), anon)
-    assert "Email confirmed" in response.content.decode()
+    assert response.url == reverse("join", args=[link.token])
     assert "no-store" in response["Cache-Control"]
     user.refresh_from_db()
     assert user.email_unconfirmed_since is None
     assert _token(user).used_at is not None
-    assert "_auth_user_id" not in anon.session
+    assert anon.session["_auth_user_id"] == str(user.pk)
 
 
 @pytest.mark.story("U951")
@@ -232,13 +234,13 @@ def test_post_needs_csrf_token(link):
     client, user = sign_up(link)
     path = confirm_path_from_mail()
     strict = Client(enforce_csrf_checks=True)
-    assert strict.post(path).status_code == 403
+    assert strict.post(path, NEW_PASSWORD).status_code == 403
     user.refresh_from_db()
     assert user.email_unconfirmed_since is not None
     page = strict.get(path).content.decode()
     csrf = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page).group(1)
-    response = strict.post(path, {"csrfmiddlewaretoken": csrf})
-    assert "Email confirmed" in response.content.decode()
+    response = strict.post(path, {**NEW_PASSWORD, "csrfmiddlewaretoken": csrf})
+    assert response.url == reverse("join", args=[link.token])
 
 
 @pytest.fixture
@@ -253,9 +255,9 @@ def test_confirm_on_auto_link_makes_a_player(club, auto_link):
     assert client.get(path).status_code == 200
     assert not club.memberships.filter(user=user).exists()
     response = press_confirm(path)
-    assert "You joined" in response.content.decode()
+    assert response.url == reverse("club_home", args=[club.slug])
     assert club.memberships.filter(user=user, is_game_master=False, is_club_admin=False).exists()
-    assert EmailMessage.objects.filter(kind="join_approved", user=user).count() == 1
+    assert EmailMessage.objects.filter(kind="join_approved", user=user).count() == 0
 
 
 @pytest.mark.story("U926")
@@ -286,8 +288,12 @@ def test_new_person_confirms_signs_in_and_sees_waiting_state(club, link):
     client, user = sign_up(link, "walk@example.com")
     client.logout()
     path = confirm_path_from_mail()
-    press_confirm(path)
-    response = client.post(reverse("login"), {"username": user.email, "password": "Abcd1234!"})
+    press_confirm(path, client)
+    assert client.session["_auth_user_id"] == str(user.pk)
+    client.logout()
+    response = client.post(
+        reverse("login"), {"username": user.email, "password": NEW_PASSWORD["new_password1"]}
+    )
     assert response.status_code == 302
     body = join_page(client, link)
     assert "Check your email" not in body
@@ -331,22 +337,20 @@ def test_same_browser_auto_link_goes_to_club_home_without_email(club, club_admin
 
 
 @pytest.mark.story("U1365")
-def test_other_browser_signs_nobody_in_and_still_gets_email(club, club_admin):
-    auto = invites.create_link(club, created_by=club_admin, auto_approve=True)
-    _client, _user = sign_up_only(auto)
+def test_other_browser_signs_in_and_skips_approval_email(club, auto_link):
+    _, user = sign_up_only(auto_link)
     other = Client()
-    response = other.post(confirm_path_from_mail())
-    assert response.status_code == 200
-    assert "_auth_user_id" not in other.session
-    assert EmailMessage.objects.filter(kind="join_approved").count() == 1
-    assert "Sign in to open" in response.content.decode()
+    response = press_confirm(confirm_path_from_mail(), other)
+    assert response.url == reverse("club_home", args=[club.slug])
+    assert other.session["_auth_user_id"] == str(user.pk)
+    assert not EmailMessage.objects.filter(kind="join_approved").exists()
 
 
 @pytest.mark.story("U1365")
 def test_inactive_user_is_not_signed_in(link):
     client, user = sign_up_only(link)
     User.objects.filter(pk=user.pk).update(is_active=False)
-    client.post(confirm_path_from_mail())
+    press_confirm(confirm_path_from_mail(), client)
     assert "_auth_user_id" not in client.session
 
 
@@ -362,10 +366,15 @@ def test_marker_for_another_user_signs_nobody_in(link):
 
 @pytest.mark.story("U1365")
 def test_browser_signed_in_as_another_account_is_not_swapped(link, player):
-    client, _user = sign_up_only(link)
+    client, user = sign_up_only(link)
     client.force_login(player)
-    client.post(confirm_path_from_mail())
+    path = confirm_path_from_mail()
+    assert b"new_password1" in client.get(path).content
+    response = press_confirm(path, client)
+    assert b"Email confirmed" in response.content
     assert client.session["_auth_user_id"] == str(player.pk)
+    user.refresh_from_db()
+    assert user.check_password(NEW_PASSWORD["new_password1"])
 
 
 def sign_up_signed_out(link, email="newbie@example.com"):
