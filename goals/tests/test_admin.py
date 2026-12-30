@@ -7,7 +7,7 @@ from django.urls import reverse
 from goals.models import GoalItemNeed, GoalReward
 from quests.models import Quest
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U0000")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2399")]
 
 
 def _get(client, name, *args):

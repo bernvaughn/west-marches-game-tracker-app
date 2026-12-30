@@ -430,7 +430,7 @@ def test_pet_history_admin_list_filter():
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U0000")
+@pytest.mark.story("U2399")
 class TestPetAdminWidgets:
     def test_change_form_widgets(self, site_admin, login, character):
         client = login(site_admin)
