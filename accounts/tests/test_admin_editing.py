@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from accounts.models import Membership, SiteFeedback
 
-pytestmark = pytest.mark.story("U__PR__")
+pytestmark = pytest.mark.story("U2401")
 
 
 def autocomplete_ids(html):

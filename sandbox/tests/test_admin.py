@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from sandbox.models import DemoSandbox
 
-pytestmark = pytest.mark.story("U__PR__")
+pytestmark = pytest.mark.story("U2401")
 
 
 @pytest.mark.django_db

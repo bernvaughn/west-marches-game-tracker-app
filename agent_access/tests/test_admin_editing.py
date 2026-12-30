@@ -432,7 +432,7 @@ def _autocomplete_ids(html):
     }
 
 
-@pytest.mark.story("U__PR__")
+@pytest.mark.story("U2401")
 @pytest.mark.django_db
 class TestFkWidgets:
     @pytest.fixture
