@@ -1,11 +1,13 @@
 """The sheet and the dashboard count a stall the same way, and Manage opens the stall."""
 
+from types import SimpleNamespace
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
 from django.urls import reverse
 
-from accounts.dashboard_providers import PlayerShopDashboardProvider
+from accounts.dashboard_providers import PlayerShopDashboardProvider, get_provider
 from accounts.models import Membership
 from items.models import Item
 from ledger.services import Line, record
@@ -61,6 +63,28 @@ def test_counts_agree_after_a_unit_sells(login, club, character, player, stall):
     JunkMark.objects.filter(character=character, item=stall["Rope"]).delete()
     assert _card(club, character, player)["listed_count"] == 2
     assert "2 items</a>" in _sheet(login, club, character, player)
+
+
+def test_one_item_five_units_counts_as_one_item_everywhere(login, club, character, player):
+    item = Item.objects.create(club=club, name="Parchment", value_cp=100)
+    record(character, "award", [Line(item=item, quantity=5)])
+    JunkMark.objects.create(character=character, item=item, quantity=5)
+    character.shop_open = True
+    character.save()
+
+    req = SimpleNamespace()
+    req.club, req.user = club, player
+    membership = Membership.objects.get(user=player, club=club)
+    result = get_provider("ready").get_context(req, club, character, membership)
+    row = next((row for row in result["rows"] if row["key"] == "junk"), None)
+    assert row is not None
+    assert row["label"] == "1 item for sale in your stall"
+
+    assert _card(club, character, player)["listed_count"] == 1
+
+    body = _sheet(login, club, character, player)
+    assert "For sale in your stall:" in body
+    assert "1 item</a>" in body
 
 
 def test_manage_opens_inventory_stall(login, club, character, player, stall):

@@ -531,7 +531,7 @@ def build_ready(request, club, character, membership, now):
                 label = f"Sell {len(pending)} junk item{'s' if len(pending) != 1 else ''}"
                 done = False
             elif stall_done:
-                listed_total = sum(listed.values())
+                listed_total = len(listed)
                 label = (
                     f"{listed_total} item{'s' if listed_total != 1 else ''} for sale in your stall"
                 )
