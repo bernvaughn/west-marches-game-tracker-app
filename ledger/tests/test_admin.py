@@ -59,7 +59,7 @@ def test_ledgerline_admin_no_add(site_admin, login):
     assert response.status_code == 403
 
 
-@pytest.mark.story("U0000")
+@pytest.mark.story("U2398")
 @pytest.mark.django_db
 def test_lootparcel_admin_pages_are_read_only(site_admin, login, club, item):
     """LootParcel and its lines load; add is 403 and delete does not delete."""
