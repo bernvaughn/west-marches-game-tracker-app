@@ -56,8 +56,9 @@ def test_plain_challenge_is_unchanged(club):
     assert "mcp/" not in response["WWW-Authenticate"].split("oauth-protected-resource")[1]
 
 
-def test_unknown_slug_is_404(db):
-    assert post("/mcp/nope").status_code == 404
+def test_unknown_slug_refuses_valid_token(gm_connection):
+    _, secret = gm_connection
+    assert post("/mcp/nope", secret).status_code == 401
 
 
 def test_token_of_other_club_gets_401(club, other_club, game_master, gm_connection):

@@ -14,12 +14,12 @@ def connectable_clubs(user):
 
     if user.is_superuser:
         return Club.objects.all().order_by("name")
-    pks = set(
-        Membership.objects.filter(user=user, is_game_master=True).values_list("club_id", flat=True)
-    )
-    for membership in Membership.objects.current().filter(user=user).select_related("club"):
-        if guest_tables(user, membership.club).exists():
-            pks.add(membership.club_id)
+    memberships = Membership.objects.current().filter(user=user, club__archived_at__isnull=True)
+    pks = [
+        membership.club_id
+        for membership in memberships.select_related("club")
+        if membership.is_game_master or guest_tables(user, membership.club).exists()
+    ]
     return Club.objects.filter(pk__in=pks).order_by("name")
 
 

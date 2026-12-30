@@ -13,6 +13,7 @@ from oauth2_provider.views import (
     AuthorizationView,
     DynamicClientRegistrationManagementView,
     DynamicClientRegistrationView,
+    RevokeTokenView,
     TokenView,
 )
 from oauth2_provider.www_authenticate import build_bearer_challenge
@@ -104,6 +105,13 @@ class RateLimitedTokenView(RateLimitMixin, TokenView):
     ratelimit_key_func = staticmethod(client_limit_key)
 
 
+class RateLimitedRevokeTokenView(RateLimitMixin, RevokeTokenView):
+    ratelimit_prefix = "oauth_revoke"
+    ratelimit_limit = settings.RATELIMIT_OAUTH_REVOKE_ATTEMPTS
+    ratelimit_window = settings.RATELIMIT_OAUTH_REVOKE_WINDOW
+    ratelimit_key_func = staticmethod(client_limit_key)
+
+
 def resource_metadata_path(club_slug=None):
     base = "/.well-known/oauth-protected-resource/mcp"
     return f"{base}/{club_slug}" if club_slug else base
@@ -154,12 +162,9 @@ def cors(view):
 @cors
 @_mcp_limits
 def mcp_entry(request, slug=None):
-    club_slug = slug
-    if club_slug is not None and not Club.objects.filter(slug=club_slug).exists():
-        return HttpResponse("Unknown club.", status=404, content_type="text/plain")
-    response = mcp_view(request, club_slug=club_slug)
+    response = mcp_view(request, club_slug=slug)
     if response.status_code == 401:
-        url = request.build_absolute_uri(resource_metadata_path(club_slug))
+        url = request.build_absolute_uri(resource_metadata_path(slug))
         response["WWW-Authenticate"] = build_bearer_challenge(request, resource_metadata_url=url)
     return response
 

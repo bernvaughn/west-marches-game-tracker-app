@@ -316,6 +316,8 @@ RATELIMIT_EMAIL_CHANGE_WINDOW = int(
 )  # seconds
 RATELIMIT_OAUTH_TOKEN_ATTEMPTS = int(os.environ.get("RATELIMIT_OAUTH_TOKEN_ATTEMPTS", "10"))
 RATELIMIT_OAUTH_TOKEN_WINDOW = int(os.environ.get("RATELIMIT_OAUTH_TOKEN_WINDOW", "60"))  # seconds
+RATELIMIT_OAUTH_REVOKE_ATTEMPTS = int(os.environ.get("RATELIMIT_OAUTH_REVOKE_ATTEMPTS", "10"))
+RATELIMIT_OAUTH_REVOKE_WINDOW = int(os.environ.get("RATELIMIT_OAUTH_REVOKE_WINDOW", "60"))
 RATELIMIT_MCP_ATTEMPTS = int(os.environ.get("RATELIMIT_MCP_ATTEMPTS", "60"))
 RATELIMIT_MCP_WINDOW = int(os.environ.get("RATELIMIT_MCP_WINDOW", "60"))  # seconds
 # Per-client-IP rate limit for the public, unauthenticated healthz endpoint.
