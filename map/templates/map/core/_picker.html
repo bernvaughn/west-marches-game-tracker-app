@@ -7,6 +7,11 @@
 </nav>
 {% endif %}
 {% if players_view %}
+{% if choices|length == 1 and picked %}
+<p class="map-picker-line">Showing: {{ picked.0.name }}</p>
+{% else %}
+<details class="map-picker-fold"{% if not picked %} open{% endif %}>
+<summary class="map-picker-summary"><span>Showing: {% for c in picked|slice:":3" %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}no characters{% endfor %}{% if picked|length > 3 %} and {{ picked|length|add:"-3" }} more{% endif %}</span><span class="map-picker-change">Change</span></summary>
 <form method="get" class="map-picker-form">
 {% if hex_map and radius %}<input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="r" value="{{ r }}"><input type="hidden" name="radius" value="{{ radius }}">{% endif %}
 {% if view_param %}<input type="hidden" name="view" value="{{ view_param }}">{% endif %}
@@ -19,5 +24,7 @@
 <button class="btn btn-outline-secondary" type="submit">Show</button>
 {% if view_param != "players" %}<small class="form-text">Starts with the character you act as. Changing it here changes only the map.</small>{% endif %}
 </form>
+</details>
+{% endif %}
 {% endif %}
 </div>

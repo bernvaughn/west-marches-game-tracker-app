@@ -273,9 +273,15 @@ class Walker:
             boxes.nth(i).uncheck()
         self.char_box(name, scope).check()
 
+    def open_picker(self) -> None:
+        fold = self.page.locator("details.map-picker-fold")
+        if fold.count() and fold.get_attribute("open") is None:
+            fold.locator("summary.map-picker-summary").click()
+
     def check_player_picker(self) -> None:
         """The player's own picker: 'Show the map for' one character, then Show."""
         page = self.page
+        self.open_picker()
         picker = page.locator("form.map-picker-form")
         self.ck("player picker form", "1", picker.count(), picker.count() == 1)
         names = [t.strip() for t in picker.locator("label").all_inner_texts()]
@@ -291,12 +297,15 @@ class Walker:
         )
         links = page.locator('a[aria-label^="Tile (1, 0)"]').count()
         self.ck("Wren has not visited (1, 0)", "0", links, links == 0)
+        self.open_picker()
         wren = self.char_box("Wren", page.locator("form.map-picker-form")).is_checked()
         self.ck("picker choice survives Show", "Wren ticked", wren, wren)
         self.reload("picker reload")
+        self.open_picker()
         wren = self.char_box("Wren", page.locator("form.map-picker-form")).is_checked()
         self.ck("picker choice survives reload", "Wren ticked", wren, wren)
         # Back to Aria so the rest of the flow sees her tiles.
+        self.open_picker()
         picker = page.locator("form.map-picker-form")
         self.pick_only("Aria", picker)
         self.click_nav(
@@ -781,6 +790,7 @@ class Walker:
             ticked = page.locator("form.map-picker-form input[name=characters]:checked").count()
             self.ck("picker choice survives Show", ">=1", ticked, ticked >= 1)
             self.reload("picker reload")
+            self.open_picker()
             ticked = page.locator("form.map-picker-form input[name=characters]:checked").count()
             self.ck("picker choice survives reload", ">=1", ticked, ticked >= 1)
         mine = page.locator("nav.view-switch a:text-is('My characters')")

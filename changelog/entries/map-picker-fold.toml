@@ -1,0 +1,3 @@
+summary = "The map and tile pages now show which characters the map is for on one line. Tap Change to pick other characters."
+audience = "everyone"
+stories = ["U2391"]
