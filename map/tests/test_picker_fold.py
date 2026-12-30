@@ -14,7 +14,7 @@ def page(client, name, club, *args, query=""):
     return client.get(url(name, club, *args) + query).content.decode()
 
 
-@pytest.mark.story("UPRNUM")
+@pytest.mark.story("U2391")
 def test_two_characters_fold_the_picker(
     login, club, hex_map, tile_location, player, player_character, second_character
 ):
@@ -30,7 +30,7 @@ def test_two_characters_fold_the_picker(
     assert "Aria" in body and "Borin" in fold
 
 
-@pytest.mark.story("UPRNUM")
+@pytest.mark.story("U2391")
 def test_picking_another_character_changes_the_map(
     login, club, hex_map, tile_location, player, player_character, second_character
 ):
@@ -44,7 +44,7 @@ def test_picking_another_character_changes_the_map(
     assert tile not in body
 
 
-@pytest.mark.story("UPRNUM")
+@pytest.mark.story("U2391")
 def test_one_character_sees_only_the_line(login, club, hex_map, player, player_character):
     body = page(login(player), "detail", club, hex_map.pk)
     assert "Showing: Aria" in body
@@ -52,7 +52,7 @@ def test_one_character_sees_only_the_line(login, club, hex_map, player, player_c
     assert "<details" not in body.split("map-picker")[1]
 
 
-@pytest.mark.story("UPRNUM")
+@pytest.mark.story("U2391")
 def test_many_picked_characters_are_shortened(
     login, club, hex_map, game_master, player, player_character, second_character
 ):
@@ -64,14 +64,14 @@ def test_many_picked_characters_are_shortened(
     assert "and 1 more" in body
 
 
-@pytest.mark.story("UPRNUM")
+@pytest.mark.story("U2391")
 def test_nothing_picked_opens_the_fold(login, club, hex_map, game_master, player_character):
     body = page(login(game_master), "detail", club, hex_map.pk, query="?view=players")
     assert '<details class="map-picker-fold" open>' in body
     assert "Showing: no characters" in body
 
 
-@pytest.mark.story("UPRNUM")
+@pytest.mark.story("U2391")
 def test_tile_page_puts_the_picker_after_actions_and_terrain(
     login, club, hex_map, tile_location, player, player_character, second_character
 ):
