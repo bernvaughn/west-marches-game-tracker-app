@@ -23,7 +23,7 @@ pytestmark = [
 ]
 
 
-def make_table(club, players, contents):
+def make_table(club, players, contents, *, coins=1003):
     session = PlaySession.objects.create(
         club=club,
         title="Raid",
@@ -38,7 +38,7 @@ def make_table(club, players, contents):
             char = Character.objects.create(club=club, owner=m, name=name)
             SessionAttendance.objects.create(session=session, character=char, played=True)
             chars.append(char)
-    parcel = LootParcel.objects.create(club=club, name="Hoard", coins=1003, kind="shared")
+    parcel = LootParcel.objects.create(club=club, name="Hoard", coins=coins, kind="shared")
     for name, qty in contents:
         item = Item.objects.create(club=club, name=name, value_cp=100)
         LootParcelLine.objects.create(parcel=parcel, item=item, quantity=qty)
@@ -67,38 +67,69 @@ def split_page(club, session, game_master, live_server):
             browser.close()
 
 
+@pytest.mark.story("U2383")
 def test_split_by_tapping_on_a_phone(club, game_master, player, other_player, live_server):
     session, chars = make_table(
         club,
         [(player, ("Aria", "Bo")), (other_player, ("Cy", "Di"))],
         [("Sword", 1), ("Dagger", 1), ("Torch", 10)],
+        coins=3100,
     )
     with split_page(club, session, game_master, live_server) as page:
+        aria = page.locator('[data-wrapup-name="Aria"]')
+        aria.locator("summary").click()
+        aria.locator('[data-split-input][data-key="coins"][name$="_gp"]').fill("0")
+        page.get_by_role("button", name="Split evenly").click()
+        page.wait_for_load_state("networkidle")
         line = page.locator("[data-split-unassigned]")
-        expect(line).to_have_text("Unassigned: 1 Sword, 1 Dagger, 2 Torch, 3 cp")
+        expect(line).to_have_text("Unassigned: 1 Sword, 1 Dagger, 2 Torch")
         page.get_by_role("button", name="1 Sword (Unassigned)").click()
         page.locator("[data-split-target]", has_text="Aria").click()
-        expect(line).to_have_text("Unassigned: 1 Dagger, 2 Torch, 3 cp")
+        expect(line).to_have_text("Unassigned: 1 Dagger, 2 Torch")
         page.get_by_role("button", name="1 Dagger (Unassigned)").click()
         page.locator("[data-split-target]", has_text="Bo").click()
         page.locator("[data-wrapup-fold] summary", has_text="Cy").click()
         expect(page.locator("[data-wrapup-fold][open]")).to_have_count(1)
         page.get_by_role("button", name="Fewer Torch for Cy").first.click()
-        expect(line).to_have_text("Unassigned: 3 Torch, 3 cp")
+        expect(line).to_have_text("Unassigned: 3 Torch")
         page.locator("[data-wrapup-fold] summary", has_text="Di").click()
         page.get_by_role("button", name="More Torch for Di").first.click()
-        expect(line).to_have_text("Unassigned: 2 Torch, 3 cp")
+        expect(line).to_have_text("Unassigned: 2 Torch")
+        chips = page.locator("[data-split-chips]")
+        expect(chips).to_contain_text("7 gp 7 sp 5 cp (Aria)")
+        expect(aria.locator("[data-wrapup-extras]")).to_contain_text("+7 gp 7 sp 5 cp")
+        aria.locator("summary").click()
+        boxes = aria.locator('[data-split-input][data-key="coins"]')
+        assert boxes.evaluate_all("els => els.map(el => el.value)") == ["0", "7", "7", "5"]
+        boxes.last.fill("0")
+        expect(line).to_have_text("Unassigned: 2 Torch, 5 cp")
+        page.get_by_role("button", name="More Coins for Aria").click()
+        expect(line).to_have_text("Unassigned: 2 Torch")
+        page.get_by_role("button", name="Fewer Coins for Aria").click()
+        expect(line).to_have_text("Unassigned: 2 Torch, 1 gp")
+        page.locator("[data-wrapup-fold] summary", has_text="Bo").click()
+        page.get_by_role("button", name="More Coins for Bo").click()
+        expect(line).to_have_text("Unassigned: 2 Torch")
+        expect(chips).to_contain_text("8 gp 7 sp 5 cp (Bo)")
+        page.get_by_role("button", name="6 gp 7 sp 5 cp (Aria)").click()
+        page.locator('[data-split-target="u"]').click()
+        expect(line).to_have_text("Unassigned: 2 Torch, 6 gp 7 sp 5 cp")
+        page.get_by_role("button", name="6 gp 7 sp 5 cp (Unassigned)").click()
+        page.locator("[data-split-target]", has_text="Bo").click()
+        expect(chips).to_contain_text("15 gp 5 sp (Bo)")
+        page.get_by_role("button", name="Fewer Coins for Bo").click()
+        expect(page.locator('[data-split-piece="coins"]')).to_have_text("31 gp: 1 gp not assigned")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
         page.get_by_role("button", name="Save wrap-up").click()
         dialog = page.get_by_role("dialog")
-        expect(dialog).to_contain_text("2 Torch and 3 cp are not assigned. Save without them?")
+        expect(dialog).to_contain_text("2 Torch and 1 gp are not assigned. Save without them?")
         dialog.get_by_role("button", name="Save").click()
         expect(page.get_by_role("heading", name="Wrapped up")).to_be_visible()
 
     assert SessionWrapup.objects.count() == 1
     coins = sum(line.coins or 0 for line in LedgerLine.objects.filter(item__isnull=True))
-    assert coins == 1000
+    assert coins == 3000
     got = LedgerLine.objects.filter(entry__character=chars[0], item__name="Sword")
     assert got.get().quantity == 1
 

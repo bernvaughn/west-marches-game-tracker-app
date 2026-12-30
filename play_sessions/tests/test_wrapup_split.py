@@ -8,7 +8,9 @@ from django.urls import reverse
 
 from accounts.models import Membership
 from items.models import Item
+from ledger.coins import UNITS, display_parts
 from ledger.models import LedgerLine, LootParcel, LootParcelLine
+from ledger.templatetags.coins import coins
 from play_sessions.models import (
     PlayerRSVP,
     PlaySession,
@@ -97,7 +99,11 @@ def base(chars, tok="t1", unticked=(), **extra):
 
 
 def shares(parcel, char, **by_key):
-    return {f"split-{parcel.pk}-c{char.pk}-{key}": str(n) for key, n in by_key.items()}
+    prefix = f"split-{parcel.pk}-c{char.pk}"
+    if "coins" in by_key:
+        for unit, part in zip(UNITS, display_parts(by_key.pop("coins")), strict=True):
+            by_key[f"cp_{unit}"] = part
+    return {f"{prefix}-{key}": str(n) for key, n in by_key.items()}
 
 
 def given(char):
@@ -171,7 +177,7 @@ def test_add_remove_and_reset_never_save(login, game_master, url, cast, hoard, c
     resp = client.post(url, {**edited, "split_reset": str(hoard.pk)})
     assert not SessionWrapup.objects.exists()
     row = resp.context["form"].rows[0]
-    assert row.split_groups[0]["inputs"][-1]["bound"].value() == "250"
+    assert row.split_groups[0]["inputs"][-1]["bound"].value() == ["0", "2", "5", "0"]
 
     resp = client.post(url, {**edited, "split_remove": str(hoard.pk)})
     assert resp.context["form"].split_blocks == []
@@ -182,7 +188,7 @@ def test_reset_uses_only_the_characters_still_ticked(login, game_master, url, ca
     data = base(cast[:2], unticked=cast[2:], splits=str(hoard.pk), split_reset=str(hoard.pk))
     resp = login(game_master).post(url, data)
     row = next(r for r in resp.context["form"].rows if r.split_target)
-    assert row.split_groups[0]["inputs"][-1]["bound"].value() == "501"
+    assert row.split_groups[0]["inputs"][-1]["bound"].value() == ["0", "5", "0", "1"]
 
 
 def test_save_gives_each_share_and_leftovers_ask_once(login, game_master, url, cast, hoard):
@@ -252,7 +258,7 @@ def test_unticked_character_share_counts_as_unassigned(login, game_master, url, 
         data.update(shares(hoard, ch, coins=250, **{ids["Torch"]: 2}))
     resp = login(game_master).post(url, data)
     form = resp.context["form"]
-    assert form.split_blocks[0].unassigned_text == "1 Sword, 1 Dagger, 4 Torch, 253 cp"
+    assert form.split_blocks[0].unassigned_text == "1 Sword, 1 Dagger, 4 Torch, 2 gp 5 sp 3 cp"
 
 
 def test_two_parcels_merge_with_typed_loot(login, game_master, url, cast, club, torch, hoard):
@@ -328,3 +334,39 @@ def test_each_kind_parcel_is_not_a_split_parcel(login, game_master, url, cast, c
     plain = LootParcel.objects.create(club=club, name="Plain", coins=50)
     resp = login(game_master).get(url, {"split": plain.pk})
     assert resp.context["form"].split_blocks == []
+
+
+@pytest.mark.story("U2383")
+@pytest.mark.parametrize(
+    ("count", "share", "shown", "left"),
+    [
+        (2, 1550, "15 gp 5 sp", "nothing"),
+        (3, 1033, "10 gp 3 sp 3 cp", "1 cp"),
+    ],
+)
+def test_split_gold_and_save_copper(
+    login, game_master, club, session, url, cast, count, share, shown, left
+):
+    client = login(game_master)
+    parcel = make_parcel(club, coins=3100)
+    data = base(cast[:count], unticked=cast[count:], splits=str(parcel.pk))
+    resp = client.post(url, {**data, "split_reset": str(parcel.pk)})
+    form = resp.context["form"]
+    assert form.split_blocks[0].unassigned_text == left
+    html = resp.content.decode()
+    assert "31 gp:" in html
+    assert html.count(f"+{shown}") == count
+    assert "3100 cp" not in html
+    for row in form.split_blocks[0].targets():
+        assert row.split_cp == share
+        data.update(shares(parcel, row.character, coins=share))
+    if count == 3:
+        resp = client.post(url, data)
+        assert resp.context["leftover_ask"] == "1 cp is not assigned. Save without it?"
+        data.update(once_token="t2", split_leftovers_ok="1")
+    assert client.post(url, data).status_code == 302
+    assert [given(ch) for ch in cast[:count]] == [{"coins": share}] * count
+    overview = reverse("play_sessions:wrapup_tables", args=[club.slug, session.pk])
+    html = client.get(overview).content.decode()
+    assert html.count(str(coins(share))) == count
+    assert f"{share} cp" not in html

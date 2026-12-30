@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from accounts.models import Membership
 from items.models import Item
+from ledger.coins import UNITS, display_parts
 from ledger.models import LedgerLine, LootParcel, LootParcelLine
 from map.models import HexMap, Location, LocationCredit, Tile
 from play_sessions.models import (
@@ -158,7 +159,11 @@ def review_post(chars, update, *, action="approve", splits=(), parcel="", extra=
 
 
 def split_fields(parcel, char, **by_key):
-    return {f"split-{parcel.pk}-c{char.pk}-{key}": str(n) for key, n in by_key.items()}
+    prefix = f"split-{parcel.pk}-c{char.pk}"
+    if "coins" in by_key:
+        for unit, part in zip(UNITS, display_parts(by_key.pop("coins")), strict=True):
+            by_key[f"cp_{unit}"] = part
+    return {f"{prefix}-{key}": str(n) for key, n in by_key.items()}
 
 
 def line_key(parcel, item):
@@ -216,7 +221,7 @@ def test_guest_proposes_location_and_split_for_approval(
     review = review_url(club, update)
     resp = client.get(review)
     assert "Wolf Den (Explored)" in resp.content.decode()
-    assert "From Wolf den cache: 60 cp" in resp.content.decode()
+    assert "From Wolf den cache: 6 sp" in resp.content.decode()
     form = resp.context["form"]
     assert form["locations"].value() == [den.pk]
     assert form["credit_kind"].value() == "explored"
@@ -403,9 +408,9 @@ def update(table, guest, cast, hoard, torch):
 def test_review_summary_names_the_parcel_and_the_leftover(login, club_admin, club, update, cast):
     resp = login(club_admin).get(review_url(club, update))
     html = resp.content.decode()
-    assert "From Hoard: 400 cp" in html
-    assert "From Hoard: 4 Torch, 300 cp" in html
-    assert "Unassigned from Hoard: 1 Sword, 6 Torch, 300 cp" in html
+    assert "From Hoard: 4 gp" in html
+    assert "From Hoard: 4 Torch, 3 gp" in html
+    assert "Unassigned from Hoard: 1 Sword, 6 Torch, 3 gp" in html
 
 
 def test_approve_gives_each_character_the_stated_share(
@@ -425,7 +430,7 @@ def test_approve_gives_each_character_the_stated_share(
 
 def test_the_reviewer_changes_the_split(login, club_admin, club, update, cast, hoard, torch):
     page = login(club_admin).get(review_url(club, update))
-    assert f'name="split-{hoard.pk}-c{cast[0].pk}-coins"' in page.content.decode()
+    assert f'name="split-{hoard.pk}-c{cast[0].pk}-cp_gp"' in page.content.decode()
     data = review_post(cast, update, splits=[hoard.pk])
     data.update(split_fields(hoard, cast[0], coins=250))
     data.update(split_fields(hoard, cast[2], coins=750))
@@ -536,3 +541,13 @@ def test_an_old_update_shows_and_approves(login, club_admin, club, table, guest,
     assert client.post(review_url(club, update), data).status_code == 302
     update.refresh_from_db()
     assert update.status == TableUpdate.Status.APPLIED
+
+
+@pytest.mark.story("U2383")
+def test_xp_before_a_parcel_has_no_trailing_comma(login, club_admin, club, update, cast):
+    update.payload["characters"] = [{"character_id": cast[0].pk, "xp": 80}]
+    update.save()
+    html = login(club_admin).get(review_url(club, update)).content.decode()
+    assert "+80 XP<br>" in "".join(line.strip() for line in html.splitlines())
+    assert "From Hoard: 4 gp" in html
+    assert "400 cp" not in html

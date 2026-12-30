@@ -7,7 +7,7 @@ from django.forms import formset_factory
 
 from accounts.features import feature_enabled
 from items.models import Item
-from ledger.coins import CoinsField
+from ledger.coins import UNITS, CoinsField, display_parts, format_coins
 from ledger.parcels import parcel_prefill, parcels_for, shared_parcels_for
 from ledger.services import Line
 from map.models import Location, LocationCredit
@@ -132,16 +132,6 @@ def _amount(bound):
     return n if n and n > 0 else 0
 
 
-def _cp_text(cp):
-    """Copper as '2 gp 5 sp', or '' when zero."""
-    parts = []
-    for factor, unit in zip(_COIN_FACTORS, ("pp", "gp", "sp", "cp"), strict=True):
-        n, cp = divmod(cp, factor)
-        if n:
-            parts.append(f"{n} {unit}")
-    return " ".join(parts)
-
-
 class SplitBlock:
     """One shared parcel being split: its pieces and who holds what."""
 
@@ -154,7 +144,8 @@ class SplitBlock:
         return [row for row in self.form.rows if row.split_target]
 
     def share(self, row, piece):
-        return _amount(self.form[split_name(self.parcel, row.character, piece)])
+        bound = self.form[split_name(self.parcel, row.character, piece)]
+        return (_coins_cp(bound.value()) or 0) if piece.is_coins else _amount(bound)
 
     def assigned(self):
         totals = {}
@@ -172,19 +163,23 @@ class SplitBlock:
 
     @property
     def piece_rows(self):
-        assigned = self.assigned()
+        left = self.left()
         return [
             {
                 "piece": piece,
                 "text": piece.text(piece.total),
-                "left": max(piece.total - assigned.get(piece.key, 0), 0),
+                "left": format_coins(left.get(piece.key, 0))
+                if piece.is_coins
+                else left.get(piece.key, 0),
             }
             for piece in self.pieces
         ]
 
 
 def split_name(parcel, character, piece):
-    return f"split-{parcel.pk}-c{character.pk}-{piece.key}"
+    # Keep split widgets out of the regular row's "-coins_" selectors.
+    key = "cp" if piece.is_coins else piece.key
+    return f"split-{parcel.pk}-c{character.pk}-{key}"
 
 
 def split_ids_from_payload(payload):
@@ -239,7 +234,7 @@ class WrapupRow:
     @property
     def split_cp(self):
         return sum(
-            _amount(inp["bound"])
+            _coins_cp(inp["bound"].value()) or 0
             for group in self.split_groups
             for inp in group["inputs"]
             if inp["piece"].is_coins
@@ -283,7 +278,7 @@ class WrapupRow:
         if self.coins_text:
             parts.append(f"+{self.coins_text}")
         if self.split_cp:
-            parts.append(f"+{_cp_text(self.split_cp)}")
+            parts.append(f"+{format_coins(self.split_cp)}")
         xp = _amount(self.xp)
         if xp:
             parts.append(f"+{xp} XP")
@@ -431,7 +426,11 @@ class WrapupForm(forms.Form):
                     name = split_name(block.parcel, row.character, piece)
                     field = self.fields.get(name)
                     if field is None:
-                        field = forms.IntegerField(min_value=0, required=False)
+                        field = (
+                            CoinsField(required=False)
+                            if piece.is_coins
+                            else forms.IntegerField(min_value=0, required=False)
+                        )
                         field.widget.attrs.update(
                             {
                                 "data-split-input": "",
@@ -443,7 +442,7 @@ class WrapupForm(forms.Form):
                         )
                         self.fields[name] = field
                     field.initial = first.get(row.character.pk, {}).get(piece.key, 0)
-                    label = "Coins (cp)" if piece.is_coins else piece.name
+                    label = "Coins" if piece.is_coins else piece.name
                     inputs.append({"piece": piece, "label": label, "bound": self[name]})
                 if row.split_target:
                     row.split_groups.append({"block": block, "inputs": inputs})
@@ -459,7 +458,12 @@ class WrapupForm(forms.Form):
             for row in self.rows:
                 for piece in block.pieces:
                     amount = first.get(row.character.pk, {}).get(piece.key, 0)
-                    values[split_name(block.parcel, row.character, piece)] = str(amount)
+                    name = split_name(block.parcel, row.character, piece)
+                    if piece.is_coins:
+                        for unit, part in zip(UNITS, display_parts(amount), strict=True):
+                            values[f"{name}_{unit}"] = str(part)
+                    else:
+                        values[name] = str(amount)
         return values
 
     def leftovers_sentence(self):

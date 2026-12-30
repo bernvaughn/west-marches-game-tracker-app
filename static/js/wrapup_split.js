@@ -8,7 +8,16 @@
   var okFlag = root.querySelector("[data-split-ok]");
   var selected = null;
 
+  var coins = window.wmWrapupCoins;
+  // Use one input per share for steppers and transfers, even for a four-box widget.
+  var shareSelector = '[data-split-input]:is([name$="_pp"], :not([data-key="coins"]))';
+
+  function coinBoxes(el) {
+    return el.closest(".wm-coin-input").querySelectorAll("[data-split-input]");
+  }
+
   function amount(el) {
+    if (el.dataset.key === "coins") return Math.max(coins.read(coinBoxes(el)) || 0, 0);
     var n = parseInt(el.value, 10);
     return isNaN(n) || n < 0 ? 0 : n;
   }
@@ -30,12 +39,12 @@
 
   function shareInput(parcel, key, pk) {
     return form.querySelector(
-      '[data-split-input][data-parcel="' + parcel + '"][data-key="' + key + '"][data-char="' + pk + '"]'
+      shareSelector + '[data-parcel="' + parcel + '"][data-key="' + key + '"][data-char="' + pk + '"]'
     );
   }
 
   function pieceText(piece, n) {
-    return piece.key === "coins" ? n + " cp" : n + " " + piece.name;
+    return piece.key === "coins" ? coins.text(n) : n + " " + piece.name;
   }
 
   function pieces(block) {
@@ -47,7 +56,7 @@
   // Shares of the characters who still have "Played" ticked.
   function holders(parcel, key) {
     var out = [];
-    form.querySelectorAll('[data-split-input][data-parcel="' + parcel + '"][data-key="' + key + '"]').forEach(function (el) {
+    form.querySelectorAll(shareSelector + '[data-parcel="' + parcel + '"][data-key="' + key + '"]').forEach(function (el) {
       var pk = el.dataset.char;
       if (isOn(pk)) out.push({ pk: pk, el: el, n: amount(el) });
     });
@@ -76,7 +85,10 @@
     list.forEach(function (piece) {
       var rest = left(parcel, piece);
       var leftEl = piece.li.querySelector("[data-split-left]");
-      if (leftEl) leftEl.textContent = Math.max(rest, 0);
+      if (leftEl) {
+        var remaining = Math.max(rest, 0);
+        leftEl.textContent = piece.key === "coins" ? coins.text(remaining) : remaining;
+      }
       if (rest > 0) parts.push(pieceText(piece, rest));
       if (rest < 0) over.push(piece.name);
       var places = [];
@@ -116,7 +128,13 @@
   }
 
   function setAmount(el, n) {
-    el.value = String(Math.max(n, 0));
+    n = Math.max(n, 0);
+    if (el.dataset.key === "coins") {
+      var parts = coins.parts(n);
+      coinBoxes(el).forEach(function (box) { box.value = parts[box.name.slice(-2)]; });
+    } else {
+      el.value = String(n);
+    }
     el.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
@@ -151,22 +169,27 @@
   }
 
   function addSteppers() {
-    form.querySelectorAll("[data-split-input]").forEach(function (el) {
-      var label = el.labels && el.labels[0] ? el.labels[0].textContent : "";
+    form.querySelectorAll(shareSelector).forEach(function (el) {
+      var isCoins = el.dataset.key === "coins";
+      var control = isCoins ? el.closest(".wm-coin-input") : el;
+      var label = isCoins ? "Coins" : el.labels && el.labels[0] ? el.labels[0].textContent : "";
       var who = charName(el.dataset.char);
-      var size = el.dataset.key === "coins" ? 10 : 1;
+      var size = isCoins ? 100 : 1;
       var group = document.createElement("div");
-      group.className = "input-group";
+      group.className = isCoins ? "d-flex flex-wrap align-items-center gap-1" : "input-group";
       var minus = makeButton("−", "btn btn-outline-secondary");
       var plus = makeButton("+", "btn btn-outline-secondary");
       minus.setAttribute("aria-label", "Fewer " + label + " for " + who);
       plus.setAttribute("aria-label", "More " + label + " for " + who);
       minus.addEventListener("click", function () { step(el, -size); });
       plus.addEventListener("click", function () { step(el, size); });
-      el.parentNode.insertBefore(group, el);
-      group.appendChild(minus);
-      group.appendChild(el);
-      group.appendChild(plus);
+      control.parentNode.insertBefore(group, control);
+      if (isCoins) {
+        control.classList.add("w-100");
+        group.append(control, minus, plus);
+      } else {
+        group.append(minus, control, plus);
+      }
     });
   }
 

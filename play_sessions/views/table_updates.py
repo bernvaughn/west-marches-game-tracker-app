@@ -137,11 +137,18 @@ def _summary(form, own_ids):
     for row in form.rows:
         if not row.is_played:
             continue
-        items = []
+        extras = []
+        if row.coins_text:
+            extras.append(f"+{row.coins_text}")
+        if xp := row.xp.value():
+            extras.append(f"+{xp} XP")
+        if row.points and (points := row.points.value()):
+            extras.append(f"+{points} point{'s' if str(points) != '1' else ''}")
         for sub in row.formset.forms:
             pk = sub["item"].value()
             if pk:
-                items.append((names.get(str(pk), "An item"), sub["quantity"].value() or 1))
+                name = names.get(str(pk), "An item")
+                extras.append(f"{sub['quantity'].value() or 1} × {name}")
         shares = []
         if row.split_target:
             for block in form.split_blocks:
@@ -158,10 +165,7 @@ def _summary(form, own_ids):
                 "name": row.character.name,
                 "player_name": row.player_name,
                 "no_reward": row.character.pk in own_ids,
-                "coins_text": row.coins_text,
-                "xp": row.xp.value() or 0,
-                "points": (row.points.value() or 0) if row.points else 0,
-                "items": items,
+                "text": ", ".join(extras),
             }
         )
     return out
