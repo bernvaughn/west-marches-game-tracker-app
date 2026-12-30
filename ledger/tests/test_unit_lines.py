@@ -1,7 +1,7 @@
 import pytest
 from django.urls import reverse
 
-from items.tests.factories import make_rope
+from items.tests.factories import make_arrows, make_parchment, make_rope
 from ledger.services import Line, record
 from ledger.templatetags.coins import downtime_reward_text
 
@@ -71,6 +71,26 @@ def test_downtime_reward_text_negative_stacked(club, character, rope):
     entry = record(character, "consumed", [Line(item=rope, quantity=-10)])
     text = downtime_reward_text(entry)
     assert "-10 ft of Rope" in text
+
+
+@pytest.mark.story("U127")
+def test_history_uses_plural_unit(login, player, club, character):
+    parchment = make_parchment(club)
+    record(character, "award", [Line(item=parchment, quantity=5)])
+    record(character, "consumed", [Line(item=parchment, quantity=-1)])
+    html = login(player).get(history_url(club, character)).content.decode()
+    assert "+5 sheets" in html
+    assert "-1 sheet" in html
+
+
+@pytest.mark.story("U127")
+def test_history_leaves_out_unit_held_in_name(login, player, club, character):
+    arrows = make_arrows(club)
+    record(character, "award", [Line(item=arrows, quantity=40)])
+    html = login(player).get(history_url(club, character)).content.decode()
+    assert "+40" in html
+    assert "arrow Arrows" not in html
+    assert "arrows Arrows" not in html
 
 
 @pytest.fixture

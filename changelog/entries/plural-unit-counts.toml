@@ -1,0 +1,3 @@
+summary = "Inventory counts and history lines now use plural unit names, such as \"40 arrows\" and \"25 sheets\"."
+audience = "everyone"
+stories = ["U127"]

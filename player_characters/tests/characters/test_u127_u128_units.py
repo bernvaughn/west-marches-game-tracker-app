@@ -73,6 +73,32 @@ def test_sheet_shows_units_for_stacked_item(login, club, player, character, rope
     assert "3 × " not in body
 
 
+QTY = '<td class="num wm-col-qty" data-label="Qty">'
+
+
+@pytest.mark.story("U127")
+def test_sheet_count_is_singular_for_one(login, club, player, character, parchment):
+    record(character, "award", [Line(item=parchment, quantity=1)])
+    body = login(player).get(sheet_url(club, character)).content.decode()
+    assert f"{QTY}1 sheet</td>" in body
+
+
+@pytest.mark.story("U127")
+def test_sheet_count_is_plural_for_many(login, club, player, character):
+    arrows = make_arrows(club)
+    record(character, "award", [Line(item=arrows, quantity=40)])
+    body = login(player).get(sheet_url(club, character)).content.decode()
+    assert f"{QTY}40 arrows</td>" in body
+
+
+@pytest.mark.story("U127")
+def test_gm_consume_list_uses_plural_unit(login, club, game_master, character):
+    arrows = make_arrows(club)
+    record(character, "award", [Line(item=arrows, quantity=40)])
+    body = login(game_master).get(gm_consume_url(club, character)).content.decode()
+    assert "40 arrows" in body
+
+
 def test_sheet_shows_bare_number_for_normal_item(login, club, player, character, item, rope):
     record(character, "award", [Line(item=item, quantity=3)])
     record(character, "award", [Line(item=rope, quantity=40)])
@@ -97,7 +123,7 @@ def test_sheet_shows_different_owned_available_and_zero(
     body = login(player).get(sheet_url(club, character)).content.decode()
     # Both Owned and Available cells show number and unit only
     assert '<td class="num wm-col-qty" data-label="Qty">40 ft</td>' in body
-    assert '<td class="num wm-col-qty" data-label="Qty">25 sheet</td>' in body
+    assert '<td class="num wm-col-qty" data-label="Qty">25 sheets</td>' in body
     # Item names not in Owned/Available cells (check cell content specifically)
     assert '<td class="num wm-col-qty" data-label="Qty">40 ft of Rope</td>' not in body
     assert '<td class="num wm-col-qty" data-label="Qty">25 sheets of Parchment</td>' not in body

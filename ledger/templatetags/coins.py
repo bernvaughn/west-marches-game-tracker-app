@@ -3,6 +3,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from items.services import StackedPricingService
+from items.stacked import count_unit
 from items.values import format_item_value
 from ledger.coins import UNIT_NAMES, coin_items, format_coins
 
@@ -64,13 +65,16 @@ def coin_parts_json(value):
 def signed_units(line):
     """Signed quantity text for a ledger line, quantity part only.
 
-    Stacked items: "+40 ft" (units plus unit name; the template adds the item
+    Stacked items: "+40 ft", "+5 sheets" (units plus plural unit name, left out
+    when the item name holds it; the template adds the item
     name via _item_name so it is not repeated). Normal items: "+3".
     """
     if line.item is None or not line.item.is_stacked:
         return f"{line.quantity:+d}"
     sign = "+" if line.quantity > 0 else "-"
-    return f"{sign}{abs(line.quantity)} {line.item.unit_name}"
+    n = abs(line.quantity)
+    unit = count_unit(line.item, n)
+    return f"{sign}{n} {unit}" if unit else f"{sign}{n}"
 
 
 @register.filter(name="downtime_reward_text")

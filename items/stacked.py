@@ -106,6 +106,17 @@ def plural_unit(unit_name, qty):
     return head + sep + new
 
 
+def count_unit(item, qty):
+    """Unit text to print between a count and the item name.
+
+    Empty when the item name already holds the unit ("40 Arrows"); else the
+    unit name for ``qty`` ("5 sheets", "40 ft").
+    """
+    if _name_has_unit(item):
+        return ""
+    return plural_unit(item.unit_name, qty)
+
+
 def unit_label(item, qty):
     """Label for a quantity of an item.
 
