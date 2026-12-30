@@ -24,6 +24,7 @@ pytestmark = [
 ]
 
 
+@pytest.mark.story("U2384")
 @pytest.mark.parametrize("guest", [False, True])
 def test_ticking_a_location_shows_and_hides_its_offer(
     club, game_master, player, live_server, guest

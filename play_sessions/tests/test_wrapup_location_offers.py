@@ -124,6 +124,7 @@ def test_given_out_one_time_parcel_is_not_offered_again(
     assert resp.context["location_offers"] == []
 
 
+@pytest.mark.story("U2384")
 def test_guest_sees_offer_and_read_only_mode_does_not(
     login, club, session, cast, tower, club_admin
 ):
