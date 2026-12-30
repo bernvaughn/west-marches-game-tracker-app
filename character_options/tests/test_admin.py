@@ -260,3 +260,40 @@ def test_every_character_options_model_is_in_the_admin():
     assert not missing, (
         f"Register these character_options models in character_options/admin.py: {sorted(missing)}"
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2397")
+def test_subclass_admin_class_fields_are_autocomplete(site_admin, login, club):
+    """Both class fields on a subclass use the autocomplete widget."""
+    from django.contrib.admin.widgets import AutocompleteSelect
+
+    from character_options.models import Subclass
+
+    cls = CharacterClass.objects.create(club=club, name="Wizard")
+    subclass = Subclass.objects.create(
+        club=club, character_class=cls, spell_list_class=cls, name="Evoker"
+    )
+    client = login(site_admin)
+
+    response = client.get(reverse("admin:character_options_subclass_changelist"))
+    assert response.status_code == 200
+
+    response = client.get(reverse("admin:character_options_subclass_change", args=[subclass.pk]))
+    assert response.status_code == 200
+    form = response.context["adminform"].form
+    for name in ("character_class", "spell_list_class"):
+        assert isinstance(form.fields[name].widget.widget, AutocompleteSelect)
+    html = response.content.decode()
+    assert "admin-autocomplete" in html
+    assert 'id="id_character_class"' in html
+    assert 'id="id_spell_list_class"' in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2397")
+def test_admin_system_checks_pass():
+    """Django reports no admin errors."""
+    from django.core.checks import run_checks
+
+    assert [m for m in run_checks() if m.id.startswith("admin.")] == []

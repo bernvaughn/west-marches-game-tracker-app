@@ -22,7 +22,7 @@ class FeatureSpellAdmin(admin.ModelAdmin):
     search_fields = ["feature__name", "spell__name"]
     list_select_related = ["feature__club"]
     readonly_fields = ["row_club"]
-    raw_id_fields = ["feature", "spell"]
+    raw_id_fields = ["feature", "option", "spell"]
 
 
 @admin.register(CharacterSpell)
