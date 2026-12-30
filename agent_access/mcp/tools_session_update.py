@@ -197,6 +197,8 @@ def propose_session_update(
     replace: bool = False,
     parcels: list[int] | None = None,
     splits: list[ParcelSplit] | None = None,
+    locations: list[int] | None = None,
+    credit_kind: str | None = None,
 ) -> dict[str, Any]:
     """Propose one table's whole update for a session. Nothing applies until a GM confirms it.
 
@@ -214,6 +216,8 @@ def propose_session_update(
     shared parcel: [{"parcel_id", "shares": [{"character_id", "coins_cp", "items"}]}]. The
     shares must fit in the parcel, and a guest GM cannot share to their own character.
     A guest GM gets parcel ids from the club GM.
+    `locations` lists map location ids to credit to everyone who played after GM approval.
+    Use `credit_kind` discovered (default) or explored.
     Example: played=[3, 4], characters=[{"character_id": 3, "xp": 150, "coins_cp": 2000,
     "items": [{"item_id": 9, "quantity": 1}]}].
     Units: coins are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp.
@@ -265,6 +269,10 @@ def propose_session_update(
         "characters": [ln.model_dump(exclude_none=True) for ln in lines],
         "recap": recap,
     }
+    if locations is not None:
+        payload["locations"] = locations
+    if credit_kind is not None:
+        payload["credit_kind"] = credit_kind
     if parcels:
         payload["parcels"] = parcels
     if splits:
