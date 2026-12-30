@@ -354,7 +354,8 @@ def test_split_gold_and_save_copper(
     form = resp.context["form"]
     assert form.split_blocks[0].unassigned_text == left
     html = resp.content.decode()
-    assert "31 gp:" in html
+    tail = "nothing left" if left == "nothing" else f"{left} not assigned"
+    assert f"31 gp: <span data-split-left>{tail}</span>" in html
     assert html.count(f"+{shown}") == count
     assert "3100 cp" not in html
     for row in form.split_blocks[0].targets():

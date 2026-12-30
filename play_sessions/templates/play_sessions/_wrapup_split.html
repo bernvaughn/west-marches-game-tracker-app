@@ -30,7 +30,7 @@
         </div>
       </div>
       <ul class="list-unstyled mb-2">
-        {% for p in block.piece_rows %}<li data-split-piece="{{ p.piece.key }}" data-total="{{ p.piece.total }}" data-name="{{ p.piece.name }}">{{ p.text }}: <span data-split-left>{{ p.left }}</span> not assigned</li>{% endfor %}
+        {% for p in block.piece_rows %}<li data-split-piece="{{ p.piece.key }}" data-total="{{ p.piece.total }}" data-name="{{ p.piece.name }}">{{ p.text }}: <span data-split-left>{{ p.left }}</span></li>{% endfor %}
       </ul>
       <p class="fw-semibold mb-2" role="status" aria-live="polite" data-split-unassigned>Unassigned: {{ block.unassigned_text }}</p>
       <div class="d-flex flex-wrap gap-2 mb-2" data-split-chips hidden></div>
