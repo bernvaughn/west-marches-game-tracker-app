@@ -187,3 +187,19 @@ def test_starting_equipment_admin_run_checks_no_errors():
     errors = checks.run_checks()
     admin_errors = [e for e in errors if e.id.startswith("admin.")]
     assert not admin_errors, f"Admin errors: {admin_errors}"
+
+
+@pytest.mark.story("U2400")
+@pytest.mark.django_db
+def test_template_admin_inline_option_widgets(site_admin, login, template):
+    """Class and background entry inlines render their option FK as autocompletes."""
+    client = login(site_admin)
+
+    response = client.get(reverse("admin:starting_equipment_startingequipmenttemplate_changelist"))
+    assert response.status_code == 200
+    url = reverse("admin:starting_equipment_startingequipmenttemplate_change", args=[template.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert 'data-field-name="class_option"' in html
+    assert 'data-field-name="background_option"' in html

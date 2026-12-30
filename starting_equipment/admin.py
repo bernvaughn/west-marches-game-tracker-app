@@ -53,6 +53,7 @@ class StartingEquipmentClassEntryInline(admin.StackedInline):
     model = StartingEquipmentClassEntry
     extra = 0
     fields = ["class_option", "min_level", "max_level", "coins_cp"]
+    autocomplete_fields = ["class_option"]
     inlines = [StartingEquipmentClassLineInline]
 
 
@@ -69,6 +70,7 @@ class StartingEquipmentBackgroundEntryInline(admin.StackedInline):
     model = StartingEquipmentBackgroundEntry
     extra = 0
     fields = ["background_option", "coins_cp"]
+    autocomplete_fields = ["background_option"]
     inlines = [StartingEquipmentBackgroundLineInline]
 
 

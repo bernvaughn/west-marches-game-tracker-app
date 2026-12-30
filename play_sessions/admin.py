@@ -32,7 +32,7 @@ class SessionAttendanceInline(admin.TabularInline):
     model = SessionAttendance
     extra = 0
     show_change_link = True
-    autocomplete_fields = ["character", "confirmed_by"]
+    autocomplete_fields = ["character", "confirmed_by", "table"]
     readonly_fields = ["confirmed_at"]
 
 
@@ -148,7 +148,7 @@ class SessionAttendanceAdmin(admin.ModelAdmin):
     row_club = club_column("session__club")
     list_filter = ["played", "session__club"]
     search_fields = ["session__title", "character__name"]
-    autocomplete_fields = ["session", "character", "confirmed_by"]
+    autocomplete_fields = ["session", "character", "confirmed_by", "table"]
     list_select_related = ["session__club", "character", "confirmed_by"]
     readonly_fields = ["confirmed_at", "row_club"]
     date_hierarchy = "confirmed_at"
@@ -265,7 +265,7 @@ class SessionTableAdmin(admin.ModelAdmin):
     search_fields = ["session__title", "name"]
     list_select_related = ["session__club", "gm"]
     readonly_fields = ["row_club"]
-    autocomplete_fields = ["gm", "created_by"]
+    autocomplete_fields = ["session", "gm", "created_by"]
 
 
 @admin.register(TableUpdate)

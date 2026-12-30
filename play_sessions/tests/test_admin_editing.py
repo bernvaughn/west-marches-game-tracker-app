@@ -304,3 +304,44 @@ def test_attendancechange_admin_readonly(site_admin, login, club, game_master, c
         ).status_code
         == 403
     )
+
+
+@pytest.mark.story("U2400")
+@pytest.mark.django_db
+def test_table_fk_widgets_on_attendance_and_session_forms(site_admin, login, club, character):
+    """The table FK is an autocomplete on the attendance admin and the session inline."""
+    session = PlaySession.objects.create(
+        club=club, title="S", starts_at=timezone.now() + timedelta(days=1)
+    )
+    attendance = SessionAttendance.objects.create(session=session, character=character, played=True)
+    client = login(site_admin)
+
+    url = reverse("admin:play_sessions_sessionattendance_change", args=[attendance.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    assert 'data-field-name="table"' in response.content.decode()
+
+    response = client.get(reverse("admin:play_sessions_playsession_change", args=[session.pk]))
+    assert response.status_code == 200
+    assert 'data-field-name="table"' in response.content.decode()
+
+
+@pytest.mark.story("U2400")
+@pytest.mark.django_db
+def test_sessiontable_admin_session_widget(site_admin, login, club):
+    """SessionTable changelist and change form load with session as an autocomplete."""
+    from play_sessions.models import SessionTable
+
+    session = PlaySession.objects.create(
+        club=club, title="S", starts_at=timezone.now() + timedelta(days=1)
+    )
+    table = SessionTable.objects.create(session=session, name="Table A")
+    client = login(site_admin)
+
+    response = client.get(reverse("admin:play_sessions_sessiontable_changelist"))
+    assert response.status_code == 200
+    response = client.get(reverse("admin:play_sessions_sessiontable_change", args=[table.pk]))
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert 'data-field-name="session"' in html
+    assert "admin-autocomplete" in html
