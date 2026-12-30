@@ -127,6 +127,27 @@ def test_first_split_is_even_with_remainders_unassigned(login, game_master, url,
     assert "From Hoard" in html
 
 
+@pytest.mark.story("U2368")
+def test_parcel_shares_stay_folded_and_only_invalid_share_opens(
+    login, game_master, url, cast, hoard
+):
+    client = login(game_master)
+    response = client.post(url, base(cast, split_do="add", split_add=str(hoard.pk)))
+    rows = response.context["form"].rows
+    assert len(rows) == len(cast)
+    for row in rows:
+        assert row.extras_text == "+2 gp 5 sp, 1 item"
+        assert not row.starts_open
+
+    data = base(cast, splits=str(hoard.pk))
+    for char in cast:
+        data.update(shares(hoard, char, coins=250))
+    data.update(shares(hoard, cast[0], coins=-1))
+    response = client.post(url, data)
+    rows = response.context["form"].rows
+    assert [row.character for row in rows if row.starts_open] == [cast[0]]
+
+
 def test_shared_parcels_are_offered_until_added(login, game_master, url, cast, hoard, club):
     make_parcel(club, name="Each", coins=5).__class__.objects.filter(name="Each").update(
         kind="each"
