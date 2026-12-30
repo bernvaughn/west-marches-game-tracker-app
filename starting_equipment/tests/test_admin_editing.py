@@ -189,7 +189,7 @@ def test_starting_equipment_admin_run_checks_no_errors():
     assert not admin_errors, f"Admin errors: {admin_errors}"
 
 
-@pytest.mark.story("U0")
+@pytest.mark.story("U2400")
 @pytest.mark.django_db
 def test_template_admin_inline_option_widgets(site_admin, login, template):
     """Class and background entry inlines render their option FK as autocompletes."""

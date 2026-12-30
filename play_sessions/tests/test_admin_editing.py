@@ -306,7 +306,7 @@ def test_attendancechange_admin_readonly(site_admin, login, club, game_master, c
     )
 
 
-@pytest.mark.story("U0")
+@pytest.mark.story("U2400")
 @pytest.mark.django_db
 def test_table_fk_widgets_on_attendance_and_session_forms(site_admin, login, club, character):
     """The table FK is an autocomplete on the attendance admin and the session inline."""
@@ -326,7 +326,7 @@ def test_table_fk_widgets_on_attendance_and_session_forms(site_admin, login, clu
     assert 'data-field-name="table"' in response.content.decode()
 
 
-@pytest.mark.story("U0")
+@pytest.mark.story("U2400")
 @pytest.mark.django_db
 def test_sessiontable_admin_session_widget(site_admin, login, club):
     """SessionTable changelist and change form load with session as an autocomplete."""

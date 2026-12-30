@@ -534,7 +534,7 @@ def test_downtimepointrequest_admin_bulk_actions_absent(site_admin, login, club,
     assert "Decline selected requests" not in content
 
 
-@pytest.mark.story("U0")
+@pytest.mark.story("U2400")
 @pytest.mark.django_db
 def test_adventurechoice_admin_gate_widgets(site_admin, login, action):
     """AdventureChoice change form renders gate_item and gate_tag as autocompletes."""
@@ -555,7 +555,7 @@ def test_adventurechoice_admin_gate_widgets(site_admin, login, action):
     assert "admin-autocomplete" in html
 
 
-@pytest.mark.story("U0")
+@pytest.mark.story("U2400")
 @pytest.mark.django_db
 def test_downtime_admin_checks_have_no_errors():
     """run_checks() reports no admin errors."""
