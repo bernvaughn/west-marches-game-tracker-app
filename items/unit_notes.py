@@ -12,7 +12,7 @@ def with_unit_summary(note: str, lines: list[Line]) -> str:
     """Append a summary of stacked-item units to ``note``.
 
     For each stacked item in ``lines``, adds a fragment like
-    `` (+10 sheet Parchment, -3 ft Rope)`` using ``stacked.unit_label``.
+    `` (+10 sheets of Parchment, -3 ft of Rope)`` using ``stacked.unit_label``.
     Non-stacked items add nothing. The original ``note`` is kept first
     (the user's text is kept first). Returns the note unchanged when
     no stacked lines are present.

@@ -38,7 +38,7 @@ def test_with_unit_summary_stacked_items(club):
         Line(item=sword, quantity=1),
     ]
     result = with_unit_summary("Award for quest", lines)
-    assert result == "Award for quest (+10 sheet Parchment, -3 ft Rope)"
+    assert result == "Award for quest (+10 sheets of Parchment, -3 ft of Rope)"
 
 
 @pytest.mark.django_db
@@ -76,7 +76,7 @@ def test_with_unit_summary_empty_note(club):
     )
     lines = [Line(item=parchment, quantity=5)]
     result = with_unit_summary("", lines)
-    assert result == "(+5 sheet Parchment)"
+    assert result == "(+5 sheets of Parchment)"
 
 
 @pytest.mark.django_db
@@ -92,7 +92,7 @@ def test_with_unit_summary_only_stacked(club):
     )
     lines = [Line(item=parchment, quantity=5)]
     result = with_unit_summary("Gave parchment", lines)
-    assert result == "Gave parchment (+5 sheet Parchment)"
+    assert result == "Gave parchment (+5 sheets of Parchment)"
 
 
 @pytest.mark.django_db
@@ -120,4 +120,4 @@ def test_with_unit_summary_mixed_positive_negative(club):
         Line(item=rope, quantity=-2),
     ]
     result = with_unit_summary("Adjusted", lines)
-    assert result == "Adjusted (+7 sheet Parchment, -2 ft Rope)"
+    assert result == "Adjusted (+7 sheets of Parchment, -2 ft of Rope)"

@@ -25,7 +25,7 @@ def _render(text, **ctx):
 @pytest.mark.story("U127")
 def test_with_units_stacked():
     rope = _item(100, 50, "Rope", "ft")
-    assert _render("{{ item|with_units:40 }}", item=rope).strip() == "40 ft Rope"
+    assert _render("{{ item|with_units:40 }}", item=rope).strip() == "40 ft of Rope"
 
 
 @pytest.mark.story("U127")
@@ -50,6 +50,6 @@ def test_bundle_label_normal_item_returns_name():
 def test_filters_work_with_factory_items(db, club):
     # DB-backed factory items render the same as pure stand-ins.
     parchment = make_parchment(club)
-    assert _render("{{ item|with_units:1 }}", item=parchment).strip() == "1 sheet Parchment"
+    assert _render("{{ item|with_units:1 }}", item=parchment).strip() == "1 sheet of Parchment"
     arrows = make_arrows(club)
     assert _render("{{ item|bundle_label:5 }}", item=arrows).strip() == "bundle of 5"

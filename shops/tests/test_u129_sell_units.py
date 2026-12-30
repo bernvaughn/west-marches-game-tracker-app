@@ -144,7 +144,7 @@ def test_confirm_modal_shows_units_and_exact_coins(
     r = c.post(url, {"character": character.id, "quantity": 5}, HTTP_HX_REQUEST="true")
     assert r.status_code == 200
     body = coin_plain(r.content.decode())
-    assert StackedPricingService.unit_label(parchment, 5) in body  # "5 sheet Parchment"
+    assert StackedPricingService.unit_label(parchment, 5) in body  # "5 sheets of Parchment"
     # 5 sheets at 50%: floor(100 * 5 * 50 / 1000) = 25 cp = 2 sp 5 cp
     assert "2 sp" in body and "5 cp" in body
 
@@ -160,7 +160,7 @@ def test_confirm_page_shows_units_and_exact_coins_without_htmx(
     r = c.post(url, {"character": character.id, "quantity": 5})
     assert r.status_code == 200
     body = coin_plain(r.content.decode())
-    assert StackedPricingService.unit_label(parchment, 5) in body  # "5 sheet Parchment"
+    assert StackedPricingService.unit_label(parchment, 5) in body  # "5 sheets of Parchment"
     # 5 sheets at 50%: floor(100 * 5 * 50 / 1000) = 25 cp = 2 sp 5 cp
     assert "2 sp" in body and "5 cp" in body
     # Confirming sells and redirects to the shop detail.

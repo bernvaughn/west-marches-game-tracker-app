@@ -170,13 +170,13 @@ def test_zero_percent_prices_to_zero(n):
 @pytest.mark.story("U127")
 def test_unit_label_stacked():
     rope = item(100, 50, "Rope", "ft")
-    assert StackedPricingService.unit_label(rope, 40) == "40 ft Rope"
+    assert StackedPricingService.unit_label(rope, 40) == "40 ft of Rope"
 
 
 @pytest.mark.story("U127")
 def test_unit_label_one_sheet_parchment():
     parchment = item(100, 10, "Parchment", "sheet")
-    assert StackedPricingService.unit_label(parchment, 1) == "1 sheet Parchment"
+    assert StackedPricingService.unit_label(parchment, 1) == "1 sheet of Parchment"
 
 
 @pytest.mark.story("U127")
@@ -215,5 +215,5 @@ def test_unit_label_leaves_out_unit_the_name_holds():
 def test_bundle_label_unit_rule():
     parchment = item(100, 10, "Parchment", "sheet")
     spikes = item(100, 10, "Spikes, Iron", "spike")
-    assert StackedPricingService.bundle_label(parchment, 10) == "bundle of 10 sheet"
+    assert StackedPricingService.bundle_label(parchment, 10) == "bundle of 10 sheets"
     assert StackedPricingService.bundle_label(spikes, 10) == "bundle of 10"

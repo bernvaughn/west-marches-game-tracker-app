@@ -66,7 +66,7 @@ class TestAdjustStacked:
         from ledger.models import LedgerEntry
 
         entry = LedgerEntry.objects.filter(character=character, kind="award").latest("date")
-        assert "7 sheet Parchment" in entry.note
+        assert "7 sheets of Parchment" in entry.note
 
     def test_take_stacked_units_names_unit_in_note(self, login, game_master, character, parchment):
         # First give some
@@ -91,7 +91,7 @@ class TestAdjustStacked:
         from ledger.models import LedgerEntry
 
         entry = LedgerEntry.objects.filter(character=character, kind="adjustment").latest("date")
-        assert "-3 sheet Parchment" in entry.note
+        assert "-3 sheets of Parchment" in entry.note
         # Balance should be 7
         assert available_items(character)[parchment.pk] == 7
 
@@ -214,7 +214,7 @@ class TestConsumeStacked:
         from ledger.models import LedgerEntry
 
         entry = LedgerEntry.objects.filter(character=character, kind="consumed").latest("date")
-        assert "-3 sheet Parchment" in entry.note
+        assert "-3 sheets of Parchment" in entry.note
 
     def test_consume_to_zero_removes_item(self, login, game_master, character, parchment):
         record(character, "award", [Line(item=parchment, quantity=5)], note="Initial")
@@ -273,8 +273,8 @@ class TestBulkAwardStacked:
         entries = LedgerEntry.objects.filter(kind="award").order_by("date")
         assert entries.count() == 2
         # Check notes contain unit names
-        assert "10 sheet Parchment" in entries[0].note
-        assert "20 ft Rope" in entries[1].note
+        assert "10 sheets of Parchment" in entries[0].note
+        assert "20 ft of Rope" in entries[1].note
 
     def test_non_integer_quantity_rejected(self, login, game_master, character, parchment):
         c = login(game_master)

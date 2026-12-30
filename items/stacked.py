@@ -9,10 +9,13 @@ that ``value_units`` units cover; for normal items ``value_units`` is 1.
 Decisions made without the owner, recorded here so slice owners can rely on
 them:
 
-- Unit names are never pluralised, so ``bundle_label`` says "bundle of 10
-  sheet" for Parchment. When a word of the item name starts with the unit
-  name (ignoring case), the labels leave the unit out: "105 Arrows",
-  "10 Spikes, Iron", "bundle of 100".
+- Unit names are pluralised when the count is not one (see
+  ``plural_unit``), so ``bundle_label`` says "bundle of 10 sheets" for
+  Parchment and ``unit_label`` says "5 sheets of Parchment". The item has no
+  plural field, so the rule works on the last word of the unit name. When a
+  word of the item name starts with the unit name (ignoring case), the
+  labels leave the unit out: "105 Arrows", "10 Spikes, Iron",
+  "bundle of 100".
 - A 0 cp sale is refused by the slices; ``sale_price`` itself returns 0 with
   no minimum (no 1 cp floor).
 - ``bundle_price`` uses ceil with no 1 cp minimum; ``percent_price`` for
@@ -79,25 +82,49 @@ def _name_has_unit(item):
     return bool(unit) and re.search(rf"\b{re.escape(unit)}", item.name, re.I) is not None
 
 
+def plural_unit(unit_name, qty):
+    """Unit name for ``qty`` units: plural unless ``qty`` is 1.
+
+    Names of 2 letters or fewer and names ending in "." stay as they are
+    ("ft", "pc"). Only the last word changes ("ball bearing" becomes
+    "ball bearings"). A word ending in "s" but not "ss" is plural already.
+    "ss", "x", "z", "ch" and "sh" add "es"; a consonant plus "y" becomes
+    "ies"; any other word adds "s".
+    """
+    if qty == 1 or len(unit_name) <= 2 or unit_name.endswith("."):
+        return unit_name
+    head, sep, word = unit_name.rpartition(" ")
+    low = word.lower()
+    if low.endswith("s") and not low.endswith("ss"):
+        new = word
+    elif low.endswith(("ss", "x", "z", "ch", "sh")):
+        new = word + "es"
+    elif len(low) > 1 and low.endswith("y") and low[-2] not in "aeiou":
+        new = word[:-1] + "ies"
+    else:
+        new = word + "s"
+    return head + sep + new
+
+
 def unit_label(item, qty):
     """Label for a quantity of an item.
 
-    Stacked: "40 ft Rope", or "20 Arrows" when the name already holds the
-    unit. Normal: "3 × Rope".
+    Stacked: "40 ft of Rope", "5 sheets of Parchment", or "20 Arrows" when
+    the name already holds the unit. Normal: "3 × Rope".
     """
     if not isinstance(qty, Integral) or isinstance(qty, bool) or qty < 1:
         raise ValueError("qty must be a positive integer")
     if item.is_stacked:
         if _name_has_unit(item):
             return f"{qty} {item.name}"
-        return f"{qty} {item.unit_name} {item.name}"
+        return f"{qty} {plural_unit(item.unit_name, qty)} of {item.name}"
     return f"{qty} × {item.name}"
 
 
 def bundle_label(item, bundle_units):
     """Label for a shop bundle line.
 
-    Stacked: "bundle of 10 sheet" (unit name never pluralised), or
+    Stacked: "bundle of 10 sheets", or
     "bundle of 100" when the item name already holds the unit.
     Non-stacked: the item name (bundle_units is 1 for non-stacked items).
     """
@@ -105,5 +132,5 @@ def bundle_label(item, bundle_units):
     if item.is_stacked:
         if _name_has_unit(item):
             return f"bundle of {bundle_units}"
-        return f"bundle of {bundle_units} {item.unit_name}"
+        return f"bundle of {bundle_units} {plural_unit(item.unit_name, bundle_units)}"
     return item.name

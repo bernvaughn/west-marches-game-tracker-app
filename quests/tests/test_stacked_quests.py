@@ -76,7 +76,7 @@ class TestQuestStackedRequirements:
 
         assert r.status_code == 200
         assert "Missing" in r.content.decode()
-        assert "1 sheet Parchment" in r.content.decode() or "1 sheet" in r.content.decode()
+        assert "1 sheet of Parchment" in r.content.decode() or "1 sheet" in r.content.decode()
         # No completion created
         assert QuestCompletion.objects.filter(quest=quest_with_stacked_req).count() == 0
         # Ledger unchanged
@@ -127,7 +127,7 @@ class TestQuestStackedRequirements:
 
         assert r.status_code == 200
         content = r.content.decode()
-        # Should show unit name next to item name in requirements ("20 sheet Parchment")
+        # Should show unit name next to item name in requirements ("20 sheets of Parchment")
         assert "20 sheet" in content and "Parchment" in content
         # Should show in turn-in card
         assert "Needed" in content or "Has" in content
@@ -149,7 +149,7 @@ class TestQuestStackedRequirements:
         reward_entry = LedgerEntry.objects.filter(character=character, kind="quest_reward").latest(
             "date"
         )
-        assert "2 sheet Parchment" in reward_entry.note
+        assert "2 sheets of Parchment" in reward_entry.note
 
     def test_other_club_character_refused(
         self, login, other_club, game_master, character, quest_with_stacked_req

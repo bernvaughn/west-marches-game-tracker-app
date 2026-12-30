@@ -1,6 +1,6 @@
-{% load coins %}
+{% load coins units %}
 {% if item.is_stacked and item.value_units > 1 %}
-<dt>Base value per {{ item.value_units }} {{ item.unit_name }}</dt>
+<dt>Base value per {{ item.value_units }} {{ item|unit_noun:item.value_units }}</dt>
 {% else %}
 <dt>Base value</dt>
 {% endif %}
