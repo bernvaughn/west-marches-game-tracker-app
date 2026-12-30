@@ -1,0 +1,3 @@
+summary = "When you add a shared parcel during wrap-up, each character’s section stays folded. The summary shows their share of coins and items."
+audience = "gm"
+stories = ["U2382"]

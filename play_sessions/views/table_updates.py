@@ -276,6 +276,15 @@ def table_update(request, club_slug, pk, update_pk):
     if form is None:
         form = shown
     own_ids = _own_ids(table, form)
+    if shown.initial.get("locations"):
+        context["proposed_locations"] = (
+            shown.fields["locations"]
+            .queryset.filter(pk__in=shown.initial["locations"])
+            .order_by("name")
+        )
+        context["proposed_kind"] = dict(shown.fields["credit_kind"].choices)[
+            shown["credit_kind"].value()
+        ]
     context.update(
         summary=_summary(shown, own_ids),
         own_ids=own_ids,

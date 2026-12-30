@@ -302,6 +302,37 @@ def _parcel(club):
         LootParcelLine.objects.get_or_create(parcel=parcel, item=item, defaults={"quantity": 2})
 
 
+def _guest_wrapup(club, aria):
+    """An open guest table for Bob and a pending location for the GM to review."""
+    from django.utils import timezone
+
+    from ledger.models import LootParcel
+    from map.models import Location
+    from play_sessions.models import PlaySession, SessionAttendance, SessionTable, TableUpdate
+
+    den = Location.objects.for_club(club).get(name="Wolf Den")
+    LootParcel.objects.get_or_create(
+        club=club, name="Wolf den cache", defaults={"location": den, "kind": "shared", "coins": 100}
+    )
+    pending = TableUpdate.objects.get(
+        table__session__club=club,
+        status=TableUpdate.Status.PENDING,
+        source=TableUpdate.Source.GUEST,
+    )
+    if "locations" not in pending.payload:
+        pending.payload.update(locations=[den.pk], credit_kind="explored")
+        pending.save(update_fields=["payload"])
+    session, _ = PlaySession.objects.get_or_create(
+        club=club, title="Tracks in the snow", defaults={"starts_at": timezone.now()}
+    )
+    table, _ = SessionTable.objects.get_or_create(
+        session=session, gm=pending.table.gm, defaults={"gm_is_guest": True, "name": "Forest"}
+    )
+    SessionAttendance.objects.get_or_create(
+        session=session, character=aria, defaults={"played": True, "table": table}
+    )
+
+
 def _starting_reveal(club):
     """Wren claims her starting gear, so the reveal page has something to show."""
     from accounts.models import User
@@ -443,6 +474,7 @@ def extra_fixtures(password=None):
     _invites(club, password)
     _goal(club)
     _parcel(club)
+    _guest_wrapup(club, aria)
     _starting_reveal(club)
     _wrapup(club)
     _play_copy(aria, alice)
@@ -457,7 +489,8 @@ def demo_objects() -> SimpleNamespace:
     from ledger.services import available_items
     from map.models import Encounter, HexMap, Location, MapRequest
     from newsletter.models import NewsletterIssue
-    from play_sessions.models import PlaySession, Rumour, TableUpdate
+    from play_sessions.models import PlaySession, Rumour, SessionTable, TableUpdate
+    from play_sessions.tables import table_link
     from play_tracker.models import PlayCopy
     from player_characters.models import Character
     from quests.models import Quest
@@ -549,6 +582,13 @@ def demo_objects() -> SimpleNamespace:
         bakery=DowntimeAction.objects.get(club=club, name="Work at a bakery"),
         adventure=DowntimeAction.objects.get(club=club, name="Explore the old watchtower"),
         play_session=play_session,
+        guest_wrapup=table_link(
+            "wrapup",
+            SessionTable.objects.get(
+                session__club=club, session__title="Tracks in the snow", gm_is_guest=True
+            ),
+        )
+        + f"&location={wolf_den.pk}",
         character_class=character_class,
         mastery_feature=OptionFeature.objects.get(
             club=club, character_class__name="Fighter", name="Melee Weapon Mastery", edition="2024"
@@ -1774,6 +1814,7 @@ def _build_pages() -> list[Page]:
         P("invites-link-poster", "club_admin", _c("invites:link_poster", "invite_link.pk")),
         P("invites-requests", "club_admin", _c("invites:requests")),
         P("review-inbox", "gm", _c("accounts:review_inbox")),
+        P("play-sessions-guest-wrapup", "bob", lambda d: d.guest_wrapup),
         P("play-sessions-table-update", "gm", table_update_url),
         P("play-sessions-table-update-club-admin", "club_admin", table_update_url),
         P(

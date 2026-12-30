@@ -250,23 +250,18 @@ class WrapupRow:
         )
 
     @property
-    def has_value(self):
+    def has_typed_value(self):
+        """Parcel shares already have controls in the split panel."""
         xp = _amount(self.xp)
         points = _amount(self.points) if self.points else 0
-        return bool(
-            self.coins_text
-            or xp
-            or points
-            or self._item_count()
-            or self.split_cp
-            or self.split_item_count
-        )
+        return bool(self.coins_text or xp or points or self._item_count())
 
     @property
     def has_errors(self):
         if not self.formset.is_bound:
             return False
         fields = [self.coins, self.xp] + ([self.points] if self.points else [])
+        fields.extend(inp["bound"] for group in self.split_groups for inp in group["inputs"])
         return (
             any(f.errors for f in fields)
             or bool(self.formset.non_form_errors())
@@ -275,7 +270,7 @@ class WrapupRow:
 
     @property
     def starts_open(self):
-        return self.has_value or self.has_errors or self.has_request
+        return self.has_typed_value or self.has_errors or self.has_request
 
     @property
     def extras_text(self):
@@ -515,6 +510,11 @@ class WrapupForm(forms.Form):
 
     def initial_from_payload(self, payload):
         """Fill an unbound form from a table update payload."""
+        if self.map_on and payload.get("locations"):
+            places = self.fields["locations"].queryset.filter(pk__in=payload["locations"])
+            self.initial["locations"] = list(places.values_list("pk", flat=True))
+            if payload.get("credit_kind") in LocationCredit.Kind.values:
+                self.initial["credit_kind"] = payload["credit_kind"]
         played = set(payload.get("played", []))
         for pk in self.characters:
             if pk in played:

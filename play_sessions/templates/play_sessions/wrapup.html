@@ -49,7 +49,7 @@
 {% endfor %}
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
 {% elif not form %}
-<div class="alert alert-info" role="status">Waiting for another GM. A GM checks your wrap-up before anyone gets loot, points or XP.</div>
+<div class="alert alert-info" role="status">Waiting for another GM. A GM checks your wrap-up before anyone gets loot, points, XP or map credit.</div>
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
 {% else %}
 {% if form.marked %}
@@ -70,7 +70,7 @@
   {% with parcel=form.one_time_parcel %}
     {% if parcel %}<p>Saving marks <strong>{{ parcel.name }}</strong> as given out.</p>{% endif %}
   {% endwith %}
-  {% if mode == "guest" %}<p class="text-body-secondary">A GM checks your wrap-up before anyone gets loot, points or XP. Your own character is not rewarded at a table you run as a guest.</p>{% endif %}
+  {% if mode == "guest" %}<p class="text-body-secondary">A GM checks your wrap-up before anyone gets loot, points, XP or map credit. Your own character is not rewarded at a table you run as a guest.</p>{% endif %}
   {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   {% if leftover_ask %}<div class="alert alert-warning" role="alert" data-split-ask>{{ leftover_ask }} Press {% if mode == "guest" %}Send to a GM{% else %}Save wrap-up{% endif %} again to {% if mode == "guest" %}send{% else %}save{% endif %} without them.</div>{% endif %}
   <fieldset {% if not form.marked %}disabled{% endif %}>
@@ -165,7 +165,7 @@
     {{ form.recap }}{{ form.recap.errors }}
   </div>
 
-  {% if form.locations and mode == "gm" %}
+  {% if form.locations %}
   <div class="row g-2 mb-3">
     <div class="col-12 col-md-8">
       <fieldset>
