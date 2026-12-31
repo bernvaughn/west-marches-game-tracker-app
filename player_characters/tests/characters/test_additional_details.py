@@ -1,7 +1,7 @@
 import pytest
 from django.urls import reverse
 
-pytestmark = pytest.mark.story("U@PR@02")
+pytestmark = pytest.mark.story("U241002")
 
 
 def url(character, page):

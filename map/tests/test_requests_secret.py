@@ -141,21 +141,21 @@ def _title(client, club, hex_map, query):
     ].strip()
 
 
-@pytest.mark.story("U@PR@")
+@pytest.mark.story("U2410")
 def test_visit_form_title_unfound_place_is_unknown(login, club, player, hex_map, character, loc):
     body, title = _title(login(player), club, hex_map, "?q=1&r=0")
     assert title == "Unknown location"
     assert "Old Watchtower" not in body
 
 
-@pytest.mark.story("U@PR@")
+@pytest.mark.story("U2410")
 def test_visit_form_title_empty_tile(login, club, player, hex_map, character):
     TileVisit.objects.create(map=hex_map, q=2, r=4, character=character)
     _, title = _title(login(player), club, hex_map, "?q=2&r=4")
     assert title == "Uncharted land"
 
 
-@pytest.mark.story("U@PR@")
+@pytest.mark.story("U2410")
 def test_visit_form_title_matches_tile_page(login, club, player, hex_map, character, loc):
     add_found_marks(loc, [character])
     client = login(player)
