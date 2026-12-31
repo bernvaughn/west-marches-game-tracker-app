@@ -5,7 +5,7 @@ from django import forms
 from character_options import movement
 from character_options.editions import BOTH, EDITION_CHOICES
 from character_options.kinds import get_kind
-from character_options.models import HIT_DICE
+from character_options.models import HIT_DICE, PROMPT_FIELDS, split_prompts
 from character_options.services import create_option
 from character_options.srd_edits import RANGE_FIELDS
 from player_characters import portraits
@@ -39,6 +39,27 @@ def _range_field(label, maximum):
     )
 
 
+class PromptField(forms.CharField):
+    def __init__(self, label):
+        super().__init__(
+            label=label,
+            required=False,
+            help_text=(
+                "One question or sentence starter per line. "
+                "Players see these as ideas under the field."
+            ),
+            widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+        )
+
+    def clean(self, value):
+        lines = split_prompts(super().clean(value))
+        if len(lines) > 5:
+            raise forms.ValidationError("Enter at most 5 prompts.")
+        if any(len(line) > 200 for line in lines):
+            raise forms.ValidationError("Keep each prompt to 200 characters or fewer.")
+        return "\n".join(lines)
+
+
 class OptionForm(forms.Form):
     """Form for creating/editing a character option (species, class, background)."""
 
@@ -70,6 +91,11 @@ class OptionForm(forms.Form):
         return " ".join(value.split())
 
     edition = edition_field()
+
+    personality_traits_prompts = PromptField("Personality trait prompts")
+    ideals_prompts = PromptField("Ideal prompts")
+    bonds_prompts = PromptField("Bond prompts")
+    flaws_prompts = PromptField("Flaw prompts")
 
     hit_die = forms.TypedChoiceField(
         choices=[("", "Not set"), *HIT_DICE],
@@ -170,6 +196,24 @@ class OptionForm(forms.Form):
                 del self.fields[f"{speed_kind}_speed"]
                 del self.fields[f"{speed_kind}_walk"]
 
+        for name in PROMPT_FIELDS.values():
+            if kind_slug != "backgrounds":
+                del self.fields[name]
+            elif instance:
+                self.fields[name].initial = getattr(instance, name)
+
+    def prompt_fields(self):
+        return [self[name] for name in PROMPT_FIELDS.values()]
+
+    def apply_prompts(self, background):
+        changed = []
+        for field in PROMPT_FIELDS.values():
+            value = self.cleaned_data[field]
+            if getattr(background, field) != value:
+                setattr(background, field, value)
+                changed.append(field)
+        return changed
+
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
         if not name:
@@ -243,6 +287,8 @@ class OptionForm(forms.Form):
                 for name in RANGE_FIELDS:
                     setattr(self.instance, name, self.cleaned_data[name])
                 update_fields.extend(["portrait_set", "speed", "sizes", "speeds", *RANGE_FIELDS])
+            elif self.kind_slug == "backgrounds":
+                update_fields.extend(self.apply_prompts(self.instance))
             if commit:
                 self.instance.save(update_fields=update_fields)
             return self.instance
@@ -267,4 +313,8 @@ class OptionForm(forms.Form):
                 option.save(
                     update_fields=["portrait_set", "speed", "sizes", "speeds", *RANGE_FIELDS]
                 )
+            elif self.kind_slug == "backgrounds":
+                changed = self.apply_prompts(option)
+                if changed:
+                    option.save(update_fields=changed)
             return option
