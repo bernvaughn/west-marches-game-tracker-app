@@ -42,7 +42,10 @@ It fills the help text (`plain_line`, `rule_label`, `good_first_pick`, `recommen
 unedited SRD feat, subclass, feature or feature option of the same edition. A field is filled
 only when it is blank, so a club's own text stays. These fields are not tracked by `srd_edited`.
 
-A hit die, speed or sizes fill skips an SRD class or species the club edited (`srd_edited`). The
+It fills the usual height and weight range on a species with an SRD name (see
+`srd.appearance`) when all four range fields are empty. A range a club set is never changed.
+
+A hit die, speed, sizes or range fill skips an SRD class or species the club edited (`srd_edited`). The
 row goes in `kept_edited`, so a value the club cleared stays blank.
 """
 
@@ -65,6 +68,7 @@ from character_options.models import (
 )
 from character_options.srd import iter_srd_modules, module_edition, resolve_edition
 from character_options.srd.hit_dice import hit_die_for
+from character_options.srd.appearance import appearance_for
 from character_options.srd.sizes import sizes_for
 from character_options.srd.speeds import speed_for
 
@@ -94,6 +98,7 @@ class SeedReport:
     filled_hit_dice: int = 0
     filled_speeds: int = 0
     filled_sizes: int = 0
+    filled_appearance: int = 0
     created_species: list = field(default_factory=list)
     kept_edited: list = field(default_factory=list)
 
@@ -763,6 +768,39 @@ def _fill_speeds(club, report):
         report.lines.append(f"  Species: {row.name}: filled speed {speed} ft")
 
 
+def _fill_appearance(club, report):
+    """Fill empty usual height and weight ranges on species with an SRD name, archived too."""
+    default_edition = club_edition(club)
+    rows = Species.objects.for_club(club).filter(
+        usual_height_min_in=None,
+        usual_height_max_in=None,
+        usual_weight_min_lb=None,
+        usual_weight_max_lb=None,
+    )
+    for row in rows:
+        values = appearance_for(row.name, row.edition or default_edition)
+        if values is None:
+            continue
+        if _kept_edited(row, "Species", report):
+            continue
+        (
+            row.usual_height_min_in,
+            row.usual_height_max_in,
+            row.usual_weight_min_lb,
+            row.usual_weight_max_lb,
+        ) = values
+        row.save(
+            update_fields=[
+                "usual_height_min_in",
+                "usual_height_max_in",
+                "usual_weight_min_lb",
+                "usual_weight_max_lb",
+            ]
+        )
+        report.filled_appearance += 1
+        report.lines.append(f"  Species: {row.name}: filled usual height and weight")
+
+
 def _fill_sizes(club, report):
     """Fill empty sizes on species with an SRD name, archived ones too."""
     default_edition = club_edition(club)
@@ -834,6 +872,7 @@ def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
         _fill_hit_dice(club, report)
         _fill_speeds(club, report)
         _fill_sizes(club, report)
+        _fill_appearance(club, report)
         report.marked_first = class_roles.mark_first_class_traits(club)
         if report.marked_first:
             report.lines.append(f"  Marked {report.marked_first} Core Traits as first class only")
