@@ -1,5 +1,6 @@
 """One form for the whole wrap-up: attendance, loot, XP, points, recap and map credit."""
 
+from collections import Counter
 from statistics import median
 
 from django import forms
@@ -94,7 +95,53 @@ def _amount_part(amounts, unit):
     return f"{sum(amounts)} {unit} in total to {_plural(n, 'character')}"
 
 
-def give_sentence(xp, points, loot_count, location_count):
+def _named_tiles(club):
+    """Place names per tile on the club's active maps, keyed "map_id:q:r"."""
+    tiles = (
+        Tile.objects.for_club(club)
+        .filter(Q(is_safe_town=True) | Q(locations__isnull=False), map__archived=False)
+        .distinct()
+        .order_by("map__name", "q", "r")
+        .prefetch_related("locations")
+    )
+    names = {}
+    for tile in tiles:
+        places = [loc.name for loc in tile.locations.all()]
+        if tile.is_safe_town:
+            places.insert(0, "Town")
+        names[f"{tile.map_id}:{tile.q}:{tile.r}"] = ", ".join(places)
+    return names
+
+
+def tile_labels(club, keys):
+    """Plain labels for "map_id:q:r" keys. A key with an unknown map or bad numbers is left out.
+
+    A named tile shows its name, with its grid numbers added when two tiles share the name.
+    A tile with no name reads "<map>, tile (q, r)", as on the tile page.
+    """
+    maps = {str(m.pk): m for m in HexMap.objects.for_club(club)}
+    several = sum(1 for m in maps.values() if not m.archived) > 1
+    names = _named_tiles(club)
+    shared = {name for name, n in Counter(names.values()).items() if n > 1}
+    labels = {}
+    for value in keys:
+        try:
+            key, q, r = value.split(":")
+            hex_map = maps[key]
+            q, r = _coordinates(q, r)
+        except (KeyError, ValueError):
+            continue
+        name = names.get(value, "")
+        if not name:
+            labels[value] = f"{hex_map.name}, tile ({q}, {r})"
+            continue
+        if name in shared:
+            name = f"{name}, tile ({q}, {r})"
+        labels[value] = f"{hex_map.name}, {name}" if several else name
+    return labels
+
+
+def give_sentence(xp, points, loot_count, location_count, tile_count=0):
     """Say what Save will give. xp and points are lists of positive per-character amounts."""
     parts = []
     if xp:
@@ -110,6 +157,8 @@ def give_sentence(xp, points, loot_count, location_count):
         parts.append(f"coins or items to {_plural(loot_count, 'character')}")
     if location_count:
         parts.append(f"map credit for {_plural(location_count, 'location')}")
+    if tile_count:
+        parts.append(f"visits on {_plural(tile_count, 'tile')}")
     if not parts:
         return "This will give no XP, points, loot or map credit."
     if len(parts) == 1:
@@ -523,19 +572,7 @@ class WrapupForm(forms.Form):
         }
         if not self.visit_maps:
             return
-        self.tile_names = {}
-        tiles = (
-            Tile.objects.for_club(self.club)
-            .filter(Q(is_safe_town=True) | Q(locations__isnull=False), map__archived=False)
-            .distinct()
-            .order_by("map__name", "q", "r")
-            .prefetch_related("locations")
-        )
-        for tile in tiles:
-            places = [loc.name for loc in tile.locations.all()]
-            if tile.is_safe_town:
-                places.insert(0, "Town")
-            self.tile_names[f"{tile.map_id}:{tile.q}:{tile.r}"] = ", ".join(places)
+        self.tile_names = _named_tiles(self.club)
         self.fields["visited_tiles"] = forms.MultipleChoiceField(
             required=False,
             label="Tiles visited",
@@ -554,7 +591,10 @@ class WrapupForm(forms.Form):
             required=False,
             label="Other tiles",
             max_length=1500,
-            help_text="Use q,r pairs. Separate tiles with a semicolon, like 2,-1; 3,-1.",
+            help_text=(
+                "For a tile with no place on it, type its two grid numbers as shown on the "
+                "tile page, like 2,-1. Separate tiles with a semicolon."
+            ),
             widget=forms.TextInput(attrs={"class": "form-control"}),
         )
         self.select_tiles(self["visited_tiles"].value() or [])
@@ -573,10 +613,8 @@ class WrapupForm(forms.Form):
             except (KeyError, ValueError):
                 continue
             self.tile_values[value] = (hex_map, q, r)
-            name = self.tile_names.get(value, "")
-            choices[value] = (
-                f"{hex_map.name}: {name} ({q}, {r})" if name else f"{hex_map.name}: ({q}, {r})"
-            )
+        labels = tile_labels(self.club, self.tile_values)
+        choices = {value: labels[value] for value in self.tile_values if value in labels}
         self.fields["visited_tiles"].choices = choices.items()
         self.initial["visited_tiles"] = [v for v in values if v in choices]
 
@@ -796,7 +834,14 @@ class WrapupForm(forms.Form):
             if (rec["coins"] or 0) > 0 or has_items:
                 loot += 1
         places = len(self["locations"].value() or []) if self.map_on else 0
-        return give_sentence(xp, points, loot, places)
+        return give_sentence(xp, points, loot, places, self._tile_count())
+
+    def _tile_count(self):
+        if "visited_tiles" not in self.fields:
+            return 0
+        count = len(self["visited_tiles"].value() or [])
+        other = self["other_tiles"].value() or ""
+        return count + len([part for part in other.split(";") if part.strip()])
 
     def odd_amounts(self):
         """Soft warnings for amounts far above the rest. They never block a save."""

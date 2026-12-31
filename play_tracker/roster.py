@@ -2,12 +2,17 @@
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models.functions import Lower
 
-from accounts.permissions import can_see_email
+from accounts.permissions import can_see_email, can_see_gm_details
+from accounts.scoping import club_queryset
 from character_ac import unworn
 from character_build.build import preload_builds
 from play_sessions.models import SessionAttendance
+from play_sessions.session_guests import is_session_guest
 from play_sessions.tables import table_characters
+from player_characters.about import about_fields
+from player_characters.classes import prefetch_classes
 from player_characters.models import Character
 from player_characters.sheet import combat_numbers, initiative_label
 from player_characters.views.character_slips import slip_queryset
@@ -59,7 +64,21 @@ def _table_ids(session, table):
 
 
 def roster_characters(request, session, ids=None, table=None):
-    """The characters on the roster, in name order, from the viewer's slip queryset."""
+    """Guest GMs see only current seats, even with explicit ids or saved rows."""
+    if not can_see_gm_details(request.user, request.club):
+        if table is None:
+            if session is None or not is_session_guest(request.user, session):
+                return []
+            wanted = session_character_ids(session) | _saved_ids(session, 0)
+        else:
+            wanted = set(table_characters(table).values_list("pk", flat=True))
+        return list(
+            prefetch_classes(club_queryset(request, Character))
+            .present()
+            .filter(pk__in=wanted)
+            .select_related("owner__user")
+            .order_by(Lower("name"))
+        )
     qs = slip_queryset(request)
     if ids is not None:
         return list(qs.filter(pk__in=ids))
@@ -103,6 +122,7 @@ def roster_rows(request, session, characters, table_key=0):
         r.character_id or f"g{r.guest_slot}": r
         for r in RosterRow.objects.filter(session=session, table_key=table_key)
     }
+    show_private = can_see_gm_details(request.user, request.club)
     rows = []
     for c in characters:
         combat = combat_numbers(c)
@@ -111,6 +131,8 @@ def roster_rows(request, session, characters, table_key=0):
             "guest": False,
             "character": c,
             "name": c.name,
+            "about": about_fields(c, show_private),
+            "about_line": c.physical_description.strip().partition("\n")[0],
             "player": _player_name(c, request),
             "class_summary": c.class_summary,
             "level": c.level,
@@ -128,6 +150,7 @@ def roster_rows(request, session, characters, table_key=0):
         row = {
             "key": f"g{n}",
             "guest": True,
+            "about": [],
             "character": None,
             "name": "",
             "player": "",

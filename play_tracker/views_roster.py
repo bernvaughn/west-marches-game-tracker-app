@@ -3,16 +3,22 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from accounts.permissions import admin_or_gm_required
+from accounts.permissions import (
+    REFUSAL_GM_OR_ADMIN,
+    admin_or_gm_required,
+    can_see_gm_details,
+    club_member_required,
+)
 from accounts.scoping import club_get_object_or_404
 from play_sessions.models import PlaySession
-from play_sessions.table_access import can_run_table
+from play_sessions.session_guests import is_session_guest
+from play_sessions.table_access import can_run_table, guest_tables
 from play_sessions.tables import default_table, my_table, tables_for
 from play_sessions.templatetags.play_sessions_tags import session_date
 
@@ -102,6 +108,7 @@ def _context(request, session, ids, sort, rows, table=None, tabled=False, **extr
     return {
         "session": session,
         "rows": rows,
+        "has_about": any(row["about"] for row in rows),
         "conditions": roster.CONDITIONS,
         "query": f"?{query}" if query else "",
         "sort": sort,
@@ -119,6 +126,19 @@ def _context(request, session, ids, sort, rows, table=None, tabled=False, **extr
 
 def _setup(request, session_pk):
     session = club_get_object_or_404(request, PlaySession, pk=session_pk)
+    if not can_see_gm_details(request.user, request.club):
+        guest = is_session_guest(request.user, session)
+        raw = request.GET.get("table")
+        if guest and raw in (None, "0"):
+            return session, None, False, True
+        table = guest_tables(request.user, request.club).filter(session=session).first()
+        if table is None or not can_run_table(request.user, table):
+            if guest and raw is not None:
+                raise Http404
+            raise PermissionDenied(REFUSAL_GM_OR_ADMIN)
+        if request.GET.get("table", str(table.pk)) != str(table.pk):
+            raise Http404
+        return session, table, False, True
     table = _table(request, session)
     tabled = bool(_others(session))
     can_edit = table is None or can_run_table(request.user, table)
@@ -129,7 +149,7 @@ def _is_fetch(request):
     return bool(request.headers.get("X-Requested-With") or request.headers.get("HX-Request"))
 
 
-@admin_or_gm_required
+@club_member_required
 @require_GET
 def roster_page(request, club_slug, session_pk):
     session, table, tabled, _ = _setup(request, session_pk)
@@ -139,7 +159,7 @@ def roster_page(request, club_slug, session_pk):
     return render(request, PAGE, _context(request, session, ids, sort, rows, table, tabled))
 
 
-@admin_or_gm_required
+@club_member_required
 @require_POST
 def roster_save(request, club_slug, session_pk):
     session, table, tabled, can_edit = _setup(request, session_pk)
@@ -195,7 +215,7 @@ def roster_save(request, club_slug, session_pk):
     return redirect(_page_url(request, session, ids, sort, key, table, tabled))
 
 
-@admin_or_gm_required
+@club_member_required
 @require_http_methods(["GET", "POST"])
 def roster_clear(request, club_slug, session_pk):
     session, table, tabled, can_edit = _setup(request, session_pk)
@@ -227,6 +247,7 @@ def roster_paper(request, club_slug):
         {
             "session": None,
             "rows": rows,
+            "has_about": any(row["about"] for row in rows),
             "conditions": roster.CONDITIONS,
             "query": "",
             "sort": False,

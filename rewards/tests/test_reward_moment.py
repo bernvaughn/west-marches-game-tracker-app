@@ -90,10 +90,13 @@ def test_declined_notice_has_no_moment(login, player, club, declined_request):
     assert login(player).get(moment_url(club, notice)).status_code == 404
 
 
-def test_undone_grant_falls_back_to_text(login, player, club, reward_request, game_master):
+def test_undone_legacy_grant_falls_back_to_text(login, player, club, reward_request, game_master):
     from rewards.grant import undo_grant
 
     grant_obj = grant(reward_request, game_master)
+    # Grants from before the notice link have no safe way to identify their notice.
+    grant_obj.notice = None
+    grant_obj.save(update_fields=["notice"])
     undo_grant(grant_obj, game_master)
     notice = PlayerNotice.objects.get()
     body = login(player).get(moment_url(club, notice), HTTP_HX_REQUEST="true").content.decode()

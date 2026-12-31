@@ -7,6 +7,10 @@
 <div class="wm-roster-head">{% include "components/page_header.html" with title="Table roster" subtitle=print_subtitle %}</div>
 <p class="no-print wm-roster-links d-flex gap-3 flex-wrap align-items-center">
   {% include "components/print_button.html" %}
+  {% if has_about %}
+    <button type="button" class="btn btn-outline-secondary" data-wm-roster-about-all hidden>Open all</button>
+    <label><input type="checkbox" id="roster-print-notes"> Include character notes</label>
+  {% endif %}
   <a href="{{ back_url }}">{% if session %}Back to session{% else %}Back to table sheets{% endif %}</a>
   {% if session %}
     {% if sort %}<a href="{{ unsorted_url }}">Sort by name</a>{% else %}<a href="{{ sort_url }}" data-wm-roster-sort data-unsorted-url="{{ unsorted_url }}">Sort by initiative</a>{% endif %}
@@ -36,7 +40,23 @@
     <th scope="col" class="wm-roster-extra">Passive Perception</th><th scope="col">Max HP</th><th scope="col">Initiative bonus</th><th scope="col" class="wm-roster-extra">Speed</th>
     <th scope="col">Initiative roll</th><th scope="col">Current HP</th><th scope="col">Conditions</th><th scope="col">Notes</th>
   </tr></thead>
-  <tbody>{% for row in rows %}{% include "play_tracker/_roster_row.html" %}{% endfor %}</tbody>
+  <tbody>
+    {% for row in rows %}
+      {% include "play_tracker/_roster_row.html" %}
+      {% if row.about %}
+      <tr class="wm-roster-about" id="about-{{ row.key }}">
+        <td colspan="12">
+          <dl>
+            {% for label, text in row.about %}
+              <dt>{{ label }}</dt>
+              <dd>{{ text|linebreaksbr }}</dd>
+            {% endfor %}
+          </dl>
+        </td>
+      </tr>
+      {% endif %}
+    {% endfor %}
+  </tbody>
 </table></div>
 {% endblock %}
 {% block extra_scripts %}<script src="{% static 'js/in_place.js' %}" defer></script><script src="{% static 'js/roster.js' %}" defer></script><script src="{% static 'js/print_page.js' %}" defer></script>{% endblock %}

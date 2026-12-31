@@ -1,0 +1,27 @@
+{% if about %}
+<details class="wm-card p-3 mb-3" data-about-played{% if not about.shown %} hidden{% endif %}>
+  <summary>About the characters who played</summary>
+  {% for entry in about.entries %}
+  <div class="mt-3" data-about-entry="{{ entry.character.pk }}"{% if entry.filled %} data-about-filled="1"{% endif %}{% if entry.hidden %} hidden{% endif %}>
+    <h3 class="h6 mb-1" id="about-{{ entry.character.pk }}-name">{{ entry.character.name }}</h3>
+    {% if entry.public %}
+    <dl class="mb-1">
+      {% for label, text, key in entry.public %}
+      <dt class="small text-body-secondary" id="{{ key }}-label">{{ label }}</dt>
+      <dd class="mb-1">{% include "player_characters/characters/_about_text.html" with key=key text=text heading_id=key|add:"-label" %}</dd>
+      {% endfor %}
+    </dl>
+    {% endif %}
+    {% if entry.private %}
+    <dl class="mb-1">
+      {% for label, text, key in entry.private %}
+      <dt class="small text-body-secondary" id="{{ key }}-label">{{ label }}</dt>
+      <dd class="mb-1">{% include "player_characters/characters/_about_text.html" with key=key text=text heading_id=key|add:"-label" %}</dd>
+      {% endfor %}
+    </dl>
+    <p class="form-text mb-0">Personality notes are private. Use them for flavor, but do not quote them in a recap other players read.</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+</details>
+{% endif %}

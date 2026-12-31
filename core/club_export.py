@@ -109,6 +109,7 @@ POLICY = {
     "play_sessions.SessionAward": Export(),
     "play_sessions.SessionRsvpAward": Export(),
     "play_sessions.SessionTable": Export(),
+    "play_sessions.SessionGuestGM": Export(),
     "play_sessions.SessionWrapup": Export(),
     "play_sessions.TableUpdate": Export(),
     "play_sessions.WrapupXP": Export(),

@@ -14,6 +14,7 @@ from accounts.scoping import club_get_object_or_404
 from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from downtime.services import DowntimeError
 from ledger.services import LedgerError
+from player_characters.about import about_section
 from player_characters.models import Character
 
 from ..core import character_is_active
@@ -294,6 +295,12 @@ def table_update(request, club_slug, pk, update_pk):
         recap=update.payload.get("recap") or "",
         form_open=form_open,
         form=form,
+        about=about_section(
+            request.user,
+            club,
+            [r.character for r in form.rows],
+            {r.character.pk for r in form.rows if r.is_played},
+        ),
         note_form=note_form,
         skipped=_skipped(update, form, club),
         give_text=form.give_text(),

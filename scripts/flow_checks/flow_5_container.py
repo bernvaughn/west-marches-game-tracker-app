@@ -24,6 +24,7 @@ Run: ``python scripts/flow_checks/flow_5_container.py`` (exit 0 clean, 1 on prob
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -37,16 +38,35 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 import scripts.flow_check_lib as lib  # noqa: E402
 from scripts.flow_check_lib import first_int, parse_coins, wait_until  # noqa: E402
-from scripts.flow_checks.flow_3_quest import SHEET_JS  # noqa: E402
 
 FLOW = "flow_5_container"
 SHEET_PATH_RE = re.compile(r"/c/demo/characters/\d+/$")
 CLUB_HOME = "/c/demo/"
 INVENTORY_TAB = '[data-wm-tab-key="inventory"]'
-# The favourite star sits inside the name and adds accessible text.
-INVENTORY_JS = SHEET_JS.replace(
-    ".wm-item-symbol, .wm-item-info", ".wm-item-symbol, .wm-item-info, .wm-fav-mark"
-)
+
+INVENTORY_JS = """() => {
+  const rows = [...document.querySelectorAll('tr[data-inv-group]')]
+    .filter(tr => tr.querySelector('.wm-sheet-item-name'))
+    .map(tr => {
+      const name = tr.querySelector('.wm-sheet-item-name').cloneNode(true);
+      name.querySelectorAll('.wm-item-symbol, .wm-item-info, .wm-sheet-note, .wm-fav-mark')
+        .forEach(e => e.remove());
+      const qty = tr.querySelector('td.wm-col-qty');
+      return {name: name.textContent.trim(), qty: qty ? qty.textContent.trim() : null,
+              group: tr.dataset.invGroup};
+    });
+  const coins = [...document.querySelectorAll('.wm-sheet-coins-total .coin')]
+    .map(e => e.textContent.trim());
+  return {rows, coins};
+}"""
+
+
+def parse_inv_qty(text: str | None) -> int | None:
+    """Owned count from a Qty cell: "5 sheets", "×2 (1 available)", "3 of 10 sheets" -> 10."""
+    text = re.sub(r"\(.*?\)", "", text or "")
+    of = re.search(r"\bof\s*\D*?(\d[\d,]*)", text)
+    return first_int(of.group(1)) if of else first_int(text)
+
 
 # Explorer's Pack contents (pack_seeding.PACKS): 8 fixed slots, chance 100.
 PACK_CONTENTS = [
@@ -85,7 +105,7 @@ print("Awarded 5 Explorer's Packs and 1 Weapon Cache to Aria")
 
 
 CACHE_NAME = "Flow 5 Weapon Cache"
-ENCHANTED_LABEL = "+1 Longsword +1"
+ENCHANTED_LABEL = "Longsword +1"
 
 
 def below_and_on_screen(item_box: dict, icon_box: dict, viewport_width: int) -> bool:
@@ -98,30 +118,19 @@ def below_and_on_screen(item_box: dict, icon_box: dict, viewport_width: int) -> 
 
 
 def contents_text(qty, name):
-    return f"+{qty} {name}"
+    return f"{name} x{qty}" if qty > 1 else name
 
 
 def expected_reveal_labels():
     return [contents_text(qty, name) for name, qty in PACK_CONTENTS]
 
 
-GLYPH_RE = re.compile(r"[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE00-\uFE0F]+")
-
-
-def normalize_label(text: str) -> str:
-    """Strip emoji/symbol glyphs so labels can be compared without asserting on glyphs."""
-    return re.sub(r"\s+", " ", GLYPH_RE.sub("", text)).strip()
-
-
-REVEAL_ROW_RE = re.compile(r"^\+(\d+)\s+(.+)$")
-
-
 def parse_reveal_row(text: str):
-    """Parse a reveal row like '+10 Torch' into (10, 'Torch'); None if unreadable."""
-    match = REVEAL_ROW_RE.match(text.strip())
+    """Read a card announcement, preserving bonuses in names like Longsword +1."""
+    match = re.fullmatch(r"([1-9]\d*)\s+(.+)", text.strip())
     if not match:
         return None
-    return int(match.group(1)), match.group(2).strip()
+    return int(match.group(1)), match.group(2)
 
 
 def inventory_delta(before: dict, after: dict) -> dict:
@@ -193,7 +202,7 @@ class Walker:
             page.locator('#site-menu a:text-is("My character")').first.click()
         page.wait_for_load_state("networkidle")
         self.sheet_url = page.evaluate("location.pathname")
-        page.locator(INVENTORY_TAB).click()
+        open_inventory_tab(page)
 
     def wait_for_modal(self, timeout: float = 15.0) -> bool:
         modal = self.page.locator("#app-modal.show")
@@ -209,7 +218,9 @@ class Walker:
         data = self.page.evaluate(INVENTORY_JS)
         items: dict[str, int | None] = {}
         for row in data["rows"]:
-            qty = first_int(row["inline"] if row["inline"] else row["owned"])
+            if row["group"] == "junk" and row["name"] in items:
+                continue  # Junk repeats items already counted in their main group.
+            qty = parse_inv_qty(row["qty"])
             if row["name"] in items and items[row["name"]] is not None and qty is not None:
                 items[row["name"]] += qty
             else:
@@ -240,12 +251,23 @@ class Walker:
         return self.page.locator("#app-modal [data-wm-reveal-item]")
 
     def reveal_labels(self) -> list[str]:
-        return [el.inner_text() for el in self.reveal_items().all()]
+        return self.reveal_items().evaluate_all(
+            """cards => cards.map(card =>
+              [...card.querySelectorAll('.wm-reward-card__name, .wm-reward-card__qty')]
+                .map(el => el.innerText.trim()).join(' '))"""
+        )
+
+
+def open_inventory_tab(page):
+    page.locator(INVENTORY_TAB).click()
+    page.locator(
+        "#sheet-tab-inventory-panel:not([hidden]):not([aria-busy]) #sheet-inventory"
+    ).wait_for()
 
 
 def reload_inventory(page):
     response = page.reload(wait_until="networkidle")
-    page.locator(INVENTORY_TAB).click()
+    open_inventory_tab(page)
     return response
 
 
@@ -260,13 +282,62 @@ def open_form(row):
     return row.locator(".wm-row-menu form:has(button:text-is('Open'))")
 
 
-def pack_row(w: Walker):
-    page = w.page
-    return (
-        page.locator("tr")
-        .filter(has=page.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
-        .first
+def pack_row(page):
+    return page.locator('tr[data-inv-group]:not([data-inv-group="junk"])').filter(
+        has=page.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack")
     )
+
+
+def check_inventory_groups(w: Walker) -> None:
+    page = w.page
+    groups = page.locator("#sheet-inventory tbody[data-inv-group-body]")
+    headings = {}
+    for body in groups.all():
+        key = body.get_attribute("data-inv-group-body")
+        if key != "junk":
+            head = body.locator(".wm-inv-group-head th:visible")
+            headings[key] = head.inner_text().split(" (")[0].strip() if head.count() else None
+    # The demo has no worn items. The sheet omits empty groups.
+    expected = {"favorites": "Favorites", "pack": "Pack"}
+    if "worn" in headings:
+        expected["worn"] = "Worn"
+    w.ck("inventory group headings", expected, headings, headings == expected)
+    row = pack_row(page)
+    group = row.get_attribute("data-inv-group")
+    w.ck("pack starts in Pack", "pack", group, group == "pack" and row.is_visible())
+
+    toggle = page.locator("button[data-wm-inv-fold]")
+    junk = page.locator("#inventory-junk-body")
+    for action, expanded in (("open", "true"), ("close", "false")):
+        toggle.click()
+        state = toggle.get_attribute("aria-expanded")
+        visible = junk.is_visible()
+        w.ck(
+            f"Junk {action}",
+            expanded,
+            (state, visible),
+            state == expanded and visible == (expanded == "true"),
+        )
+
+    for chip in page.locator("#sheet-inventory [data-inv-filter]").all():
+        key = chip.get_attribute("data-inv-filter")
+        chip.click()
+        visible = row.is_visible()
+        w.ck(
+            f"inventory filter {key}",
+            "pack visible only for All and Pack",
+            visible,
+            chip.get_attribute("aria-pressed") == "true" and visible == (key in ("all", "pack")),
+        )
+    page.locator('#sheet-inventory [data-inv-filter="all"]').click()
+    w.ck("All restores pack", "visible", row.is_visible(), row.is_visible())
+    row.locator(".wm-item-info").click()
+    opened = w.wait_for_modal()
+    title = page.locator("#app-modal").inner_text()
+    w.ck("pack details", "Explorer's Pack", title[:80], opened and "Explorer's Pack" in title)
+    page.locator("#app-modal .btn-close").first.click()
+    closed = w.wait_for_modal_closed()
+    w.ck("close pack details", "closed", closed, closed)
 
 
 # ---------------------------------------------------------------------------
@@ -295,7 +366,7 @@ def check_sheet_baseline(w: Walker) -> dict:
         ok and sheet["cp"] is not None and sheet["cp"] > 0 and pack_available == 5,
     )
     # Open button on the pack row: aria-label.
-    row = pack_row(w)
+    row = pack_row(page)
     open_btn = row.locator(".wm-row-menu button:text-is('Open')")
     w.open_url = open_form(row).get_attribute("action")
     w.ck(
@@ -314,7 +385,7 @@ def check_favourite_star(w: Walker) -> None:
     page = w.page
 
     def star():
-        return pack_row(w).locator("button.wm-row-menu-favorite")
+        return pack_row(page).locator("button.wm-row-menu-favorite")
 
     w.ck("favourite star present on the pack row", "1", star().count(), star().count() == 1)
     if star().count() != 1:
@@ -323,6 +394,12 @@ def check_favourite_star(w: Walker) -> None:
     flipped = "false" if start == "true" else "true"
     for step, want in (("on", flipped), ("off", start)):
         open_row_menu(star())
+        w.ck(
+            f"pack Actions menu {step}",
+            "Favorite visible",
+            star().is_visible(),
+            star().is_visible(),
+        )
         star().click()
         page.wait_for_load_state("networkidle")
         wait_until(lambda want=want: star().get_attribute("aria-pressed") == want, 10, 0.2)
@@ -332,7 +409,13 @@ def check_favourite_star(w: Walker) -> None:
             star().get_attribute("aria-pressed"),
             star().get_attribute("aria-pressed") == want,
         )
+        group = "favorites" if want == "true" else "pack"
+        actual = pack_row(page).get_attribute("data-inv-group")
+        w.ck(f"pack moves to {group}", group, actual, actual == group)
         reload_inventory(page)
+        body = page.locator(f'tbody[data-inv-group-body="{group}"]')
+        moved = body.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack").is_visible()
+        w.ck(f"pack moves to {group} after reload", group, moved, moved and w.pack_qty() == 5)
         w.ck(
             f"favourite star {step}: state after reload",
             want,
@@ -354,20 +437,24 @@ def wait_for_reveal_visible(w: Walker, timeout: float = 10.0) -> bool:
     return bool(wait_until(got, timeout, 0.2))
 
 
-def check_open_and_reveal(w: Walker) -> int:
+def check_open_and_reveal(w: Walker) -> int | None:
     """Open Explorer's Pack, check the result modal + reveal controls, close via X.
 
     Returns the Explorer's Pack quantity after the close.
     """
     page = w.page
-    row = pack_row(w)
-    open_btn = row.locator(".wm-row-menu button:text-is('Open')")
-    open_row_menu(open_btn.first)
-    w.ck("Open button enabled", "enabled", open_btn.is_enabled(), open_btn.is_enabled())
-    open_btn.first.click()
+    row = pack_row(page)
+    pill = row.locator(".wm-open-pill-form button")
+    w.ck(
+        "Openable pill enabled",
+        "visible and enabled",
+        pill.is_visible(),
+        pill.is_visible() and pill.is_enabled(),
+    )
+    pill.click()
     opened = w.wait_for_modal()
     w.ck(
-        "Open opens the result modal",
+        "Openable pill opens the result modal",
         "modal shows",
         "open" if opened else "modal missing",
         opened,
@@ -376,7 +463,9 @@ def check_open_and_reveal(w: Walker) -> int:
         return w.pack_qty()
     if not wait_for_reveal_visible(w):
         w.ck("reveal rows visible", "all reveal rows visible", "not all visible", False)
-    page.wait_for_timeout(600)  # let the reveal animations settle
+    replay = page.locator("#app-modal [data-wm-fanfare-replay]")
+    settled = page.locator('#app-modal [data-wm-fanfare-state="done"]')
+    settled.wait_for()
 
     # Fanfare row (#1113): reveal items sit below the container icon, inside the viewport.
     icon = page.locator("#app-modal .wm-fanfare-container-icon")
@@ -391,7 +480,7 @@ def check_open_and_reveal(w: Walker) -> int:
         and all(b and below_and_on_screen(b, icon_box, w.width) for b in boxes),
     )
 
-    # Heading + reveal rows with exact items received (glyphs stripped).
+    # Check each visible label and its accessible announcement.
     modal = page.locator("#app-modal .modal-content")
     body_text = modal.inner_text()
     w.ck(
@@ -400,7 +489,7 @@ def check_open_and_reveal(w: Walker) -> int:
         "You opened Explorer's Pack" in body_text,
         "You opened Explorer's Pack" in body_text,
     )
-    labels = [normalize_label(t) for t in w.reveal_labels()]
+    labels = w.reveal_labels()
     expected = expected_reveal_labels()
     w.ck(
         "reveal rows: exact items received",
@@ -408,75 +497,38 @@ def check_open_and_reveal(w: Walker) -> int:
         labels,
         labels == expected,
     )
-    # aria-live announcement (observed).
+    announced = [
+        parse_reveal_row(el.get_attribute("data-wm-announce") or "")
+        for el in w.reveal_items().all()
+    ]
+    amounts = [(qty, name) for name, qty in PACK_CONTENTS]
+    w.ck("reward card announcements", amounts, announced, announced == amounts)
     live = page.locator("#app-modal [data-wm-live]").inner_text().strip()
     w.ck(
-        "aria-live announces the result (observed)",
-        "live text value",
-        live or "(empty)",
-        True,
+        "live region announces pack contents",
+        amounts,
+        live,
+        all(f"{qty} {name}" in live for name, qty in PACK_CONTENTS),
     )
 
-    # Reveal controls: both Replay buttons + sound toggle. They are added by
-    # client-side init after the modal swap, so wait for them to land.
-    wait_until(
-        lambda: (
-            page.locator("#app-modal button:has-text('Replay')").count() >= 1
-            and page.locator("#app-modal [data-wm-fanfare-sound]").count() >= 1
-        ),
-        10,
-        0.2,
-    )
-    replays = page.locator("#app-modal button:has-text('Replay')")
-    w.ck(
-        "Replay buttons present",
-        "1 Replay button (fanfare owns the Replay control)",
-        replays.count(),
-        replays.count() == 1,
-    )
-    for i in range(replays.count()):
-        cls = replays.nth(i).get_attribute("class") or ""
-        label = (
-            "container_open Replay"
-            if "wm-replay" in cls and "fanfare" not in cls
-            else "fanfare Replay"
-        )
-        before = w.reveal_labels()
-        replays.nth(i).click()
-        page.wait_for_timeout(1000)
-        after = w.reveal_labels()
-        w.ck(
-            f"Replay button ({label}) re-runs the reveal",
-            "rows re-appear unchanged",
-            f"before={before} after={after}",
-            after == before and len(after) == len(expected),
-        )
-    # Sound toggle: aria-checked flips and localStorage is updated.
+    replay.click()
+    running = replay.inner_text().strip()
+    w.ck("Replay starts the reveal", "Skip", running, running == "Skip")
+    replay.click()
+    settled.wait_for()
+    replayed = w.reveal_labels()
+    w.ck("Skip restores the same cards", expected, replayed, replayed == labels == expected)
+
     sound = page.locator("#app-modal [data-wm-fanfare-sound]")
-    w.ck("sound toggle present", "1 sound toggle", sound.count(), sound.count() == 1)
-    if sound.count():
-        before = sound.get_attribute("aria-checked")
-        sound.first.click()
-        after = sound.get_attribute("aria-checked")
-        stored = page.evaluate("localStorage.getItem('containerFanfareSound')")
-        sound.first.click()
-        back = sound.get_attribute("aria-checked")
-        w.ck(
-            "sound toggle flips aria-checked and localStorage",
-            "false -> true (stored on) -> false",
-            f"{before} -> {after} (stored {stored}) -> {back}",
-            (before, after, stored, back) == ("false", "true", "on", "false"),
-        )
-    # Chest after the reveal settles (observed behaviour, logged not asserted).
-    chests = page.locator("#app-modal .wm-chest")
-    chest_display = (
-        chests.first.evaluate("el => getComputedStyle(el).display") if chests.count() else "absent"
-    )
+    before = sound.get_attribute("aria-checked")
+    sound.click()
+    after = sound.get_attribute("aria-checked")
+    stored = page.evaluate("localStorage.getItem('rewardSound')")
     w.ck(
-        "chest after reveal settles (observed)",
-        "chest display value",
-        chest_display,
-        True,
+        "sound switch turns on",
+        "false -> true (stored on)",
+        (before, after, stored),
+        (before, after, stored) == ("false", "true", "on"),
     )
 
     # Close via X: modal closes and the sheet inventory refreshes in place.
@@ -486,6 +538,7 @@ def check_open_and_reveal(w: Walker) -> int:
     if closed:
         page.wait_for_load_state("networkidle")
         w.wait_for_pack(4, "inventory after X close: pack 4")
+        reload_inventory(page)
     return w.pack_qty()
 
 
@@ -501,7 +554,7 @@ def check_close_controls(w: Walker, pack: int) -> tuple[int, int]:
     """
     opens = 0
     for close_control in ("Esc", "backdrop", "Done"):
-        row = pack_row(w)
+        row = pack_row(w.page)
         open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         if open_btn.count() == 0 or not open_btn.is_enabled():
             w.ck(f"open for {close_control}", "Open button available", "missing or disabled", False)
@@ -518,41 +571,51 @@ def check_close_controls(w: Walker, pack: int) -> tuple[int, int]:
             )
             continue
         open_row_menu(open_btn.first)
-        open_btn.first.click()
+        w.ck(
+            f"Actions menu for {close_control}",
+            "Open visible",
+            open_btn.is_visible(),
+            open_btn.is_visible() and open_btn.is_enabled(),
+        )
+        open_btn.click()
         opened = w.wait_for_modal()
         w.ck(f"open for {close_control}", "modal opens", "open" if opened else "no modal", opened)
         if not opened:
             continue
         opens += 1
         pack -= 1
-        w.page.wait_for_timeout(700)
+        w.page.locator('#app-modal [data-wm-fanfare-state="done"]').wait_for()
+        if close_control == "Esc":
+            sound = w.page.locator("#app-modal [data-wm-fanfare-sound]")
+            on = sound.get_attribute("aria-checked")
+            w.ck("sound stays on after reload", "true", on, on == "true")
+            sound.click()
+            off = sound.get_attribute("aria-checked")
+            stored = w.page.evaluate("localStorage.getItem('rewardSound')")
+            w.ck(
+                "sound turns off",
+                "false, stored off",
+                (off, stored),
+                (off, stored) == ("false", "off"),
+            )
         labels = w.reveal_labels()
         w.ck(
             f"reveal rows after open ({close_control})",
-            f"{len(expected_reveal_labels())} rows",
-            len(labels),
-            len(labels) == len(expected_reveal_labels()),
+            expected_reveal_labels(),
+            labels,
+            labels == expected_reveal_labels(),
         )
         if close_control == "Done":
-            w.page.locator("#app-modal a:has-text('Done')").first.click()
-            w.page.wait_for_load_state("networkidle")
-            w.wait_for_pack(pack, f"inventory after Done close: pack {pack}")
+            w.page.locator("#app-modal [data-wm-open-done]").click()
+        elif close_control == "Esc":
+            w.page.keyboard.press("Escape")
         else:
-            if close_control == "Esc":
-                w.page.keyboard.press("Escape")
-            else:  # backdrop
-                # backdrop: click at viewport corner (outside the dialog)
-                w.page.mouse.click(10, 10)
-            closed = w.wait_for_modal_closed()
-            w.ck(
-                f"modal close: {close_control}",
-                "modal closed",
-                "closed" if closed else "still open",
-                closed,
-            )
-            if closed:
-                w.page.wait_for_load_state("networkidle")
-                w.wait_for_pack(pack, f"inventory after {close_control} close: pack {pack}")
+            w.page.mouse.click(10, 10)
+        closed = w.wait_for_modal_closed()
+        w.ck(f"modal close: {close_control}", "closed", closed, closed)
+        if closed:
+            w.page.wait_for_load_state("networkidle")
+            w.wait_for_pack(pack, f"inventory after {close_control} close: pack {pack}")
     return pack, opens
 
 
@@ -587,6 +650,8 @@ def check_reload_and_ledger(w: Walker, base: dict, opens: int) -> None:
         ok_contents,
     )
     # Ledger "Recent changes" lists "Opened Explorer's Pack".
+    page.locator("#sheet-tab-journal").click()
+    page.locator(".wm-sheet-ledger li").first.wait_for()
     entries = page.locator(".wm-sheet-ledger li").all_inner_texts()
     latest = entries[0] if entries else ""
     w.ck(
@@ -600,6 +665,7 @@ def check_reload_and_ledger(w: Walker, base: dict, opens: int) -> None:
 def check_stale_second_open(w: Walker) -> None:
     """Open the last pack in a second tab, then submit the old form in the first tab."""
     page = w.page
+    open_inventory_tab(page)
     pack = w.pack_qty()
     w.ck("stale test: pack on main tab before", ">=1", pack, bool(pack) and pack >= 1)
     if not pack:
@@ -609,12 +675,8 @@ def check_stale_second_open(w: Walker) -> None:
     rec2.attach(tab2)
     try:
         tab2.goto(w.base_url + w.sheet_url, wait_until="networkidle")
-        tab2.locator(INVENTORY_TAB).click()
-        row = (
-            tab2.locator("tr")
-            .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
-            .first
-        )
+        open_inventory_tab(tab2)
+        row = pack_row(tab2)
         open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         w.ck("stale test: tab2 Open button present", "1", open_btn.count(), open_btn.count() == 1)
         # Tab 2 opens the remaining packs one at a time until the server has none.
@@ -632,18 +694,12 @@ def check_stale_second_open(w: Walker) -> None:
             )
             if not tab2_wait:
                 break
-            tab2.wait_for_timeout(700)
+            tab2.locator("#app-modal [data-wm-open-done]").wait_for()
             tab2.locator("#app-modal .btn-close").first.click()
             wait_until(lambda: tab2.locator("#app-modal.show").count() == 0, 10, 0.2)
             reload_inventory(tab2)
-            row = (
-                tab2.locator("tr")
-                .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
-                .first
-            )
-            open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         # pack now 0 on the server; main tab still shows a stale Open button.
-        row = pack_row(w)
+        row = pack_row(page)
         open_btn = row.locator(".wm-row-menu button:text-is('Open')")
         stale_present = open_btn.count() == 1 and open_btn.is_enabled()
         w.ck(
@@ -657,7 +713,7 @@ def check_stale_second_open(w: Walker) -> None:
             open_row_menu(open_btn.first)
             open_btn.first.click()
             opened = w.wait_for_modal()
-            page.wait_for_timeout(700)
+            page.locator("#app-modal.show .alert-danger").first.wait_for()
             alert_count = page.locator("#app-modal.show .alert-danger").count()
             alert_text = ""
             if alert_count:
@@ -676,13 +732,14 @@ def check_stale_second_open(w: Walker) -> None:
             reload_inventory(page)
             new_problems = w.rec.since(mark)
             w.ck(
-                "stale test: no 5xx and inventory unchanged",
+                "stale test: pack stays gone after reload",
                 "no new HTTP error, pack now 0 after reload",
                 f"problems={new_problems} pack={w.pack_qty()}",
-                not any("5" in str(p) and "00" in str(p) for p in new_problems)
-                and (w.pack_qty() or 0) == 0,
+                not new_problems and (w.pack_qty() or 0) == 0,
             )
     finally:
+        for problem in rec2.problems():
+            w.ck("second tab browser error", "no errors", problem, False)
         tab2.close()
 
 
@@ -721,15 +778,15 @@ def check_enchanted_cache(w: Walker) -> None:
     if not opened:
         return
     wait_until(lambda: w.reveal_items().count() >= 1, 10, 0.2)
-    page.wait_for_timeout(700)
-    labels = [normalize_label(t) for t in w.reveal_labels()]
+    page.locator('#app-modal [data-wm-fanfare-state="done"]').wait_for()
+    labels = w.reveal_labels()
     w.ck(
         "cache reveal: enchanted item received",
         [ENCHANTED_LABEL],
         labels,
         labels == [ENCHANTED_LABEL],
     )
-    page.locator("#app-modal a:has-text('Done')").first.click()
+    page.locator("#app-modal [data-wm-open-done]").first.click()
     page.wait_for_load_state("networkidle")
     reload_inventory(page)
     items = w.read_sheet()["items"]
@@ -752,7 +809,6 @@ def check_non_owner(browser, base_url, width, height, sheet_url, open_url) -> li
 
     Returns a list of problem strings.
     """
-    problems: list[str] = []
     ctx = browser.new_context(viewport={"width": width, "height": height})
     page = ctx.new_page()
     rec = lib.Recorder()
@@ -760,7 +816,11 @@ def check_non_owner(browser, base_url, width, height, sheet_url, open_url) -> li
     try:
         lib.login(page, base_url, "player2")
         page.goto(base_url + sheet_url, wait_until="networkidle")
-        open_buttons = page.locator(".wm-row-menu button:text-is('Open')")
+        page.locator(".wm-sheet-header h1").filter(has_text="Aria").wait_for()
+        # A non-owner gets the public sheet without the private Inventory tab.
+        open_buttons = page.locator(
+            ".wm-row-menu button:text-is('Open'), .wm-open-pill-form button"
+        )
         rec.check(
             FLOW,
             page.url,
@@ -769,24 +829,14 @@ def check_non_owner(browser, base_url, width, height, sheet_url, open_url) -> li
             open_buttons.count(),
             open_buttons.count() == 0,
         )
-        # Direct POST to the open URL: 403 (not the owner). Run the fetch on a
-        # recorder-free page so this expected negative test is not logged as an
-        # http/console problem (the status is still asserted below).
-        fetch_page = ctx.new_page()
-        try:
-            fetch_page.goto(base_url + sheet_url, wait_until="networkidle")
-            status = fetch_page.evaluate(
-                """async (url) => {
-            const m = document.cookie.match(/(^|; )csrftoken=([^;]+)/);
-            const token = m ? m[2] : '';
-            const resp = await fetch(url, {method: 'POST', credentials: 'include',
-                headers: {'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest'}});
-            return resp.status;
-        }""",
-                open_url,
-            )
-        finally:
-            fetch_page.close()
+        # Use Bob's page token. The CSRF cookie is HttpOnly, and a missing
+        # token would also produce 403 before the ownership check runs.
+        headers = page.locator("body").get_attribute("hx-headers")
+        token = json.loads(headers)["X-CSRFToken"]
+        response = ctx.request.post(
+            base_url + open_url, headers={"X-CSRFToken": token}, max_redirects=0
+        )
+        status = response.status
         rec.check(
             FLOW,
             page.url,
@@ -795,13 +845,9 @@ def check_non_owner(browser, base_url, width, height, sheet_url, open_url) -> li
             status,
             status == 403,
         )
-        if rec.console_errors or rec.csp_violations:
-            problems.extend(rec.console_errors)
-            problems.extend(rec.csp_violations)
     finally:
         ctx.close()
-    problems.extend(rec.problems())
-    return problems
+    return rec.problems()
 
 
 # ---------------------------------------------------------------------------
@@ -809,7 +855,7 @@ def check_non_owner(browser, base_url, width, height, sheet_url, open_url) -> li
 # ---------------------------------------------------------------------------
 
 
-def run_flow(w: Walker) -> int:
+def run_flow(w: Walker) -> int | None:
     """Run the alice flow. Returns the pack quantity on the sheet at the end."""
     lib.login(w.page, w.base_url, "player")
 
@@ -818,12 +864,17 @@ def run_flow(w: Walker) -> int:
     base = state.get("base")
     if base is None or base["cp"] is None:
         return base["items"].get("Explorer's Pack") if base else None
+    w.section("inventory groups", lambda: check_inventory_groups(w))
     w.section("favourite star", lambda: check_favourite_star(w))
     w.section("open and reveal", lambda: state.setdefault("after_open", check_open_and_reveal(w)))
+    if state.get("after_open") is None:
+        return w.pack_qty()
     w.section(
         "close controls Esc/backdrop/Done",
         lambda: state.setdefault("after_close", check_close_controls(w, state["after_open"])),
     )
+    if "after_close" not in state:
+        return w.pack_qty()
     pack, close_opens = state["after_close"]
     opens_total = 1 + close_opens  # the initial open + close-control opens
     w.section("reload and ledger", lambda: check_reload_and_ledger(w, base, opens_total))

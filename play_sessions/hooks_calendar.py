@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .core import can_manage_sessions
+from .session_guests import guest_sessions
 from .upcoming import upcoming_sessions
 
 
@@ -62,8 +63,15 @@ def _next_session_ctx(request, club, membership=None):
     """
     now = timezone.now()
     data = upcoming_sessions(club, now, membership, limit=3)
+    guest_ids = {g.pk for g in guest_sessions(request.user, club)} if data["sessions"] else set()
+    rows = []
+    for row in data["sessions"]:
+        row = dict(row)
+        if row["id"] in guest_ids:
+            row["guest_roster_url"] = reverse("play_tracker:roster", args=[club.slug, row["id"]])
+        rows.append(row)
     return {
-        "coming_up": data["sessions"],
+        "coming_up": rows,
         "club": club,
         "membership": membership,
         "can_manage_sessions": can_manage_sessions(request.user, club),

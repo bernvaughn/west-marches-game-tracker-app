@@ -540,3 +540,38 @@ def test_summary_links_point_to_existing_elements_modal(club_admin_client, club,
     for link in soup.select("[data-error-summary] a"):
         anchor = link.get("href", "").lstrip("#")
         assert soup.find(id=anchor), f"Summary link #{anchor} not found in modal HTML"
+
+
+@pytest.mark.story("U2432")
+def test_edit_page_saves_with_rendered_form_fields(club_admin_client, club, item, reward_item):
+    """Post back exactly what the edit page renders: saved rows keep their ids."""
+    quest = Quest.objects.create(club=club, name="Round trip", description="old")
+    req = QuestRequirement.objects.create(quest=quest, item=item, quantity=2)
+    rew = QuestReward.objects.create(quest=quest, item=reward_item, quantity=1, coins=5)
+    url = _url("edit", club, quest.pk)
+    html = club_admin_client.get(url).content.decode()
+    soup = BeautifulSoup(html, "html.parser")
+    assert soup.select_one('input[name="req-0-id"]')["value"] == str(req.pk)
+    assert soup.select_one('input[name="rew-0-id"]')["value"] == str(rew.pk)
+    data = {}
+    for el in soup.select("form input, form textarea, form select"):
+        name = el.get("name")
+        if not name or el.get("type") in ("submit", "button"):
+            continue
+        if el.get("type") == "checkbox":
+            if el.has_attr("checked"):
+                data[name] = el.get("value", "on")
+        elif el.name == "textarea":
+            data[name] = el.text.strip()
+        elif el.name == "select":
+            opt = el.select_one("option[selected]")
+            data[name] = opt["value"] if opt else ""
+        else:
+            data[name] = el.get("value", "")
+    data["description"] = "new"
+    resp = club_admin_client.post(url, data)
+    assert resp.status_code == 302, resp.content.decode()
+    quest.refresh_from_db()
+    assert quest.description == "new"
+    assert list(quest.requirements.values_list("pk", "quantity")) == [(req.pk, 2)]
+    assert list(quest.rewards.values_list("pk", "coins")) == [(rew.pk, 5)]

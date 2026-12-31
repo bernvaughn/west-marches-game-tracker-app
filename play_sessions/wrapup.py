@@ -138,6 +138,7 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
                 session=session,
                 table=table,
                 created_by=by,
+                visited_tiles=[{"map_id": m.pk, "q": q, "r": r} for m, q, r in data.visits],
             )
 
             # Claim in a single conditional write. A stale second save rolls back.
