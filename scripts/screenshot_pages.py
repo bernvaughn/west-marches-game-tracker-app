@@ -855,6 +855,8 @@ EXCLUDED = {
     "play_sessions:table_add": "POST only.",
     "play_sessions:table_remove": "POST only.",
     "play_sessions:table_guest": "POST only.",
+    "play_sessions:session_guest_add": "POST only.",
+    "play_sessions:session_guest_remove": "POST only.",
     "play_sessions:session_cancel": "POST only; cancels a session.",
     "play_sessions:session_cancel_reason": "POST only; saves the reason on a cancelled session.",
     # Play session attendance URLs require a session PK and club context
