@@ -46,7 +46,7 @@ def test_tile_modal_reopens_after_close(transactional_db, live_server, width, cl
             for _ in range(3):
                 cell.click()
                 page.wait_for_selector("#app-modal.show", timeout=5000)
-                assert "(1, 0)" in page.locator("#app-modal .modal-title").first.inner_text()
+                assert "(1, 0)" in page.locator("#app-modal .modal-header").first.inner_text()
                 if closer == "x":
                     page.locator("#app-modal .btn-close").click()
                 elif closer == "footer":

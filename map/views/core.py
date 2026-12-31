@@ -10,6 +10,7 @@ from accounts.htmx import render_modal_or_page
 from accounts.mixins import ClubContextMixin, ClubScopedMixin
 from accounts.permissions import club_member_required
 from ledger.models import LootParcel
+from player_items.notices import join_names
 
 from ..hexgrid import pan_links, parse_window
 from ..models import HexMap, Tile
@@ -136,6 +137,20 @@ class DetailView(ClubScopedMixin, ClubContextMixin, View):
         return render(request, "map/core/detail.html", ctx)
 
 
+def tile_title(tile, locations, placeholders):
+    """Title of a tile page: what the viewer may know about the place."""
+    names = [loc.name for loc in locations]
+    if names:
+        return join_names(names)
+    if placeholders:
+        return "Unknown location"
+    if tile is not None and tile.is_safe_town:
+        return "Safe town"
+    if tile is not None and tile.terrain:
+        return tile.get_terrain_display()
+    return "Uncharted land"
+
+
 @method_decorator(club_member_required, name="dispatch")
 class TileView(ClubScopedMixin, ClubContextMixin, View):
     def get(self, request, club_slug, map_id, q, r):
@@ -176,6 +191,8 @@ class TileView(ClubScopedMixin, ClubContextMixin, View):
         ctx.update(
             locations=locations,
             placeholders=placeholders,
+            tile_title=tile_title(tile_obj, locations, placeholders),
+            tile_spot=f"{hex_map.name}, tile ({q}, {r})",
             back_url=with_params(back, urlencode({"q": q, "r": r}), view["char_params"]),
             players_url=with_params(request.path, "view=players"),
             mine_url=with_params(request.path, "view=mine"),
