@@ -127,6 +127,7 @@
         <h2 class="wm-sheet-box-title" id="form-description">Descriptions</h2>
         {% include "player_characters/characters/_appearance_fields.html" %}
         {% include "player_characters/characters/_personality_fields.html" %}
+        {{ form.prompt_map|json_script:"personality-prompt-map" }}
         {% include "player_characters/characters/_field_current.html" with field=form.description current=current.description wide=True %}
       </section>
     </div>
@@ -139,4 +140,5 @@
 </form>
 {% endblock %}
 {% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>
+<script src="{% static 'js/personality_prompts.js' %}" defer></script>
 <script src="{% static 'js/guided_option_summary.js' %}" defer></script>{% endblock %}
