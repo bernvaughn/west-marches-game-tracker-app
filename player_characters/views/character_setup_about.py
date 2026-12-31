@@ -1,4 +1,4 @@
-"""The optional About page: pronouns, alignment and description."""
+"""The optional About page: pronouns, alignment and descriptions."""
 
 from django import forms
 from django.contrib import messages
@@ -10,10 +10,10 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from player_characters import setup
 from player_characters.access import can_edit_character
-from player_characters.character_forms import _dropdown, _dropdown_with_other
+from player_characters.character_forms import CharacterForm, _dropdown, _dropdown_with_other
 from player_characters.models import ALIGNMENT_CHOICES, OTHER, PRONOUNS_CHOICES, Character
 
-FIELDS = ["pronouns", "alignment", "description"]
+FIELDS = ["pronouns", "alignment", "physical_description", "description"]
 
 
 class AboutForm(forms.ModelForm):
@@ -38,8 +38,9 @@ class AboutForm(forms.ModelForm):
     class Meta:
         model = Character
         fields = FIELDS
+        widgets = {"physical_description": CharacterForm.Meta.widgets["physical_description"]}
 
-    field_order = ["pronouns", "pronouns_freetext", "alignment", "description"]
+    field_order = ["pronouns", "pronouns_freetext", *FIELDS[1:]]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

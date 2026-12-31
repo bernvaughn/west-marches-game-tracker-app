@@ -17,9 +17,40 @@
     if (tab) panel.hidden = tab.getAttribute("aria-selected") !== "true";
   }
 
+  // Measure the rendered lines so short text never gets a redundant button.
+  const descriptions = new ResizeObserver((entries) => {
+    for (const {target} of entries) {
+      if (!target.isConnected) {
+        descriptions.unobserve(target);
+        continue;
+      }
+      const button = target.nextElementSibling;
+      if (button.getAttribute("aria-expanded") === "false") {
+        button.hidden = target.scrollHeight <= target.clientHeight;
+      }
+    }
+  });
+
+  function initDescription(root) {
+    const button = root.querySelector("[data-wm-show-more]");
+    if (!button || button.dataset.ready) return;
+    button.dataset.ready = "true";
+    const text = document.getElementById(button.getAttribute("aria-controls"));
+    text.classList.add("is-clamped");
+    descriptions.observe(text);
+    button.addEventListener("click", () => {
+      const expanded = !text.classList.toggle("is-clamped");
+      button.setAttribute("aria-expanded", String(expanded));
+      button.textContent = expanded ? "Show less" : "Show more";
+    });
+  }
+
   function onLoaded(event) {
     const loaded = event.detail && event.detail.elt;
-    if (loaded && loaded.matches && loaded.matches(PANEL)) syncHidden(loaded);
+    if (loaded && loaded.matches && loaded.matches(PANEL)) {
+      syncHidden(loaded);
+      initDescription(loaded);
+    }
   }
 
   function fill(placeholder, html) {
@@ -29,6 +60,7 @@
     if (!panel || !placeholder.isConnected) return;
     placeholder.replaceWith(panel);
     syncHidden(panel);
+    initDescription(panel);
     if (window.htmx) window.htmx.process(panel);
   }
 
@@ -76,6 +108,7 @@
     document.addEventListener("htmx:load", onLoaded);
     window.addEventListener("beforeprint", loadForPrint);
     window.addEventListener("hashchange", loadForHash);
+    initDescription(document);
     loadForHash();
   }
 

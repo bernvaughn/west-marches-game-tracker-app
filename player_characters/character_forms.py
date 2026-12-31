@@ -198,6 +198,7 @@ class CharacterForm(forms.ModelForm):
             "armor_class",
             "max_hp",
             "description",
+            "physical_description",
             "carrying_capacity_lb",
             "portrait",
             "portrait_color",
@@ -211,6 +212,7 @@ class CharacterForm(forms.ModelForm):
             **{a[0]: forms.NumberInput(attrs={"min": 1, "max": 30}) for a in ABILITIES},
             "armor_class": forms.NumberInput(attrs={"min": 0, "max": 40}),
             "max_hp": forms.NumberInput(attrs={"min": 1}),
+            "physical_description": forms.Textarea(attrs={"rows": 4, "data-wm-count-from": 3600}),
             "description": forms.Textarea(attrs={"rows": 6}),
             "carrying_capacity_lb": forms.NumberInput(attrs={"min": 1}),
         }

@@ -199,6 +199,17 @@ class Character(models.Model):
     )
     xp = models.PositiveIntegerField("XP", null=True, blank=True)
     description = models.TextField(blank=True)
+    physical_description = models.TextField(
+        "Physical description",
+        max_length=4000,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=(
+            "What do people see when they meet your character? "
+            "Describe their build, hair, clothes, scars or how they move. A line or a page is fine."
+        ),
+    )
     shop_open = models.BooleanField(default=False)
     starting_equipment_claimed = models.BooleanField(default=False)
     setup_open = models.BooleanField(

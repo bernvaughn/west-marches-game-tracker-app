@@ -83,6 +83,16 @@
 }
 .wm-sheet-header h1 { font-family: var(--wm-font-heading); font-size: var(--wm-text-3xl); margin: 0; line-height: 1.15; }
 .wm-sheet-header p { margin: var(--wm-space-1) 0 0; color: var(--wm-text-muted); }
+.wm-sheet-physical {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wm-sheet-physical.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
 .wm-sheet-grid { display: grid; gap: var(--wm-space-3); grid-template-columns: 1fr; align-items: start; }
 .wm-sheet-box {
   border: 1px solid var(--wm-text); border-radius: var(--wm-radius-sm); background: var(--wm-surface-raised);

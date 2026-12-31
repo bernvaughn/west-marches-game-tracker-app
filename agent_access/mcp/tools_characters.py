@@ -47,6 +47,7 @@ def get_character(
       `died_on` (ISO date or null), `level`, `char_class`, `species`, `background`.
       `level` is the total level (the sum of all class levels). `char_class` is the
       name of the first class only.
+    - `physical_description` = what the character looks like, as plain text.
     - `classes` = every class, first class first: `{class_id, class_name, level,
       is_first}`. `class_id` is null for a custom first class. `level` is null when
       the total level is blank. `class_summary` is the first class name for a single
@@ -162,6 +163,7 @@ def get_character(
     return {
         "id": character.pk,
         "name": character.name,
+        "physical_description": character.physical_description,
         "owner_display_name": character.owner.user.display_name,
         "status": character_status(character),
         "died_on": character.died_on.isoformat() if character.died_on else None,
