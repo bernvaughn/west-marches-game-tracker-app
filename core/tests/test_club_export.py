@@ -49,6 +49,7 @@ def _fill(club, tag):
         owner=member,
         name=f"Hero {tag}",
         physical_description=f"Cloak {tag}",
+        appearance_bonus_given=True,
         personality_traits=f"Brave {tag}",
         ideals=f"Freedom {tag}",
         bonds=f"Sister {tag}",
@@ -62,7 +63,12 @@ def _fill(club, tag):
         token_hash=f"{SECRETS['hash']}-{tag}",
         token_prefix=f"{SECRETS['prefix']}-{tag}",
     )
-    SessionSettings.objects.create(club=club, feed_token=f"{SECRETS['feed']}-{tag}")
+    SessionSettings.objects.create(
+        club=club,
+        appearance_bonus_points=0,
+        personality_bonus_points=5,
+        feed_token=f"{SECRETS['feed']}-{tag}",
+    )
     ClubInviteLink.objects.create(
         club=club,
         token=f"{SECRETS['invite']}-{tag}",
@@ -104,6 +110,11 @@ def test_zip_holds_no_secrets_and_no_other_club(club, other_club):
     characters = json.loads(zf.read("data/player_characters.character.json"))
     assert [row["fields"]["physical_description"] for row in characters] == ["Cloak a"]
     fields = characters[0]["fields"]
+    assert fields["appearance_bonus_given"] is True
+    assert fields["personality_bonus_given"] is False
+    settings = json.loads(zf.read("data/play_sessions.sessionsettings.json"))
+    assert settings[0]["fields"]["appearance_bonus_points"] == 0
+    assert settings[0]["fields"]["personality_bonus_points"] == 5
     assert [fields[k] for k in ("personality_traits", "ideals", "bonds", "flaws")] == [
         "Brave a",
         "Freedom a",
