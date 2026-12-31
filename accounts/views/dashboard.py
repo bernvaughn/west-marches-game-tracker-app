@@ -2,7 +2,17 @@
 
 from collections import defaultdict
 
-from django.db.models import Prefetch, prefetch_related_objects
+from django.db.models import (
+    BigIntegerField,
+    F,
+    IntegerField,
+    OuterRef,
+    Prefetch,
+    Subquery,
+    Value,
+    prefetch_related_objects,
+)
+from django.db.models.functions import Concat, TruncDate
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -20,6 +30,8 @@ from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimePointEntry
 from ledger.lines import merged_items
 from ledger.models import LedgerEntry, LedgerLine
+from play_sessions.core import club_zone
+from play_sessions.models import SessionWrapup, WrapupXP
 from play_sessions.upcoming import upcoming_sessions
 from player_characters.classes import prefetch_classes
 from player_characters.models import Character, CharacterAddedClass
@@ -110,10 +122,10 @@ def _get_dashboard_context(request, club, character, membership):
 
 
 def _recent_awards(character, limit=5):
-    """Merge ledger awards and downtime point awards for a character.
+    """Merge ledger awards, downtime points and session XP for a character.
 
     Returns up to `limit` items, newest first, each a dict with keys:
-    date, created, kind, coins, items, points, note.
+    date, created, pk, kind, coins, items, points, xp, note.
     """
     ledger_entries = (
         LedgerEntry.objects.filter(
@@ -129,12 +141,56 @@ def _recent_awards(character, limit=5):
         .order_by("-created", "-id")[:limit]
     )
 
-    downtime_entries = DowntimePointEntry.objects.filter(
-        character=character,
-        kind=DowntimePointEntry.Kind.AWARD,
-    ).order_by("-created", "-id")[:limit]
-
+    # Fetch points and session XP together within the dashboard query budget.
+    downtime = (
+        DowntimePointEntry.objects.filter(character=character, kind=DowntimePointEntry.Kind.AWARD)
+        .order_by()
+        .values(
+            "pk",
+            "created",
+            "date",
+            "note",
+            points=F("delta"),
+            xp=Value(None, output_field=IntegerField()),
+            loot_id=Value(None, output_field=BigIntegerField()),
+        )
+    )
+    # A wrap-up has at most one loot entry per character. Share that row
+    # so the two-row card can show points, XP and loot from the same session.
+    loot = SessionWrapup.ledger_entries.through.objects.filter(
+        sessionwrapup_id=OuterRef("wrapup_id"), ledgerentry__character=character
+    )
+    xp_awards = (
+        WrapupXP.objects.filter(character=character, wrapup__undone_at__isnull=True, amount__gt=0)
+        .order_by()
+        .values(
+            "pk",
+            created=F("wrapup__created"),
+            date=TruncDate("wrapup__session__starts_at", tzinfo=club_zone(character.club)),
+            note=Concat(Value("Wrap-up: "), "wrapup__session__title"),
+            points=Value(None, output_field=IntegerField()),
+            xp=F("amount"),
+            loot_id=Subquery(loot.values("ledgerentry_id")[:1]),
+        )
+    )
+    # Each XP row that joins loot can displace one standalone award.
+    entries = downtime.union(xp_awards, all=True).order_by("-created", "-pk")[: 2 * limit]
     awards = []
+    xp_by_entry = {}
+    for row in entries:
+        loot_id = row.pop("loot_id")
+        if loot_id is not None:
+            xp_by_entry[loot_id] = row["xp"]
+            continue
+        awards.append(
+            {
+                **row,
+                "kind": "xp" if row["xp"] else "downtime",
+                "coins": 0,
+                "items": [],
+            }
+        )
+
     for entry in ledger_entries:
         coins = sum(line.coins for line in entry.lines.all())
         items = [(item.name, qty) for item, qty in merged_items(entry.lines.all())]
@@ -147,20 +203,7 @@ def _recent_awards(character, limit=5):
                 "coins": coins,
                 "items": items,
                 "points": None,
-                "note": entry.note,
-            }
-        )
-
-    for entry in downtime_entries:
-        awards.append(
-            {
-                "date": entry.date,
-                "created": entry.created,
-                "pk": entry.pk,
-                "kind": "downtime",
-                "coins": 0,
-                "items": [],
-                "points": entry.delta,
+                "xp": xp_by_entry.get(entry.pk),
                 "note": entry.note,
             }
         )
