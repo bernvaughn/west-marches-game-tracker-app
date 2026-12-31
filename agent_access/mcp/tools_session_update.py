@@ -61,6 +61,14 @@ class ParcelSplit(BaseModel):
     shares: list[ParcelShare] = Field(description="What each character gets from the parcel.")
 
 
+class VisitedTile(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    map_id: int = Field(description="Id of a map of this club that is not archived.")
+    q: int = Field(description="Tile column.")
+    r: int = Field(description="Tile row.")
+
+
 def _pending(table):
     return TableUpdate.objects.filter(table=table, status=TableUpdate.Status.PENDING).first()
 
@@ -199,6 +207,7 @@ def propose_session_update(
     splits: list[ParcelSplit] | None = None,
     locations: list[int] | None = None,
     credit_kind: str | None = None,
+    visited_tiles: list[VisitedTile] | None = None,
 ) -> dict[str, Any]:
     """Propose one table's whole update for a session. Nothing applies until a GM confirms it.
 
@@ -217,7 +226,10 @@ def propose_session_update(
     shares must fit in the parcel, and a guest GM cannot share to their own character.
     A guest GM gets parcel ids from the club GM.
     `locations` lists map location ids to credit to everyone who played after GM approval.
-    Use `credit_kind` discovered (default) or explored.
+    Use `credit_kind` discovered (default) or explored. Crediting a location also records a
+    visit on its tile. `visited_tiles` lists up to 50 tiles, [{"map_id", "q", "r"}], the table
+    visited. After GM approval each character who played gets a visit on each tile. Visits
+    that exist are skipped, and undoing the wrap-up keeps them. The map must be on.
     Example: played=[3, 4], characters=[{"character_id": 3, "xp": 150, "coins_cp": 2000,
     "items": [{"item_id": 9, "quantity": 1}]}].
     Units: coins are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp.
@@ -273,6 +285,8 @@ def propose_session_update(
         payload["locations"] = locations
     if credit_kind is not None:
         payload["credit_kind"] = credit_kind
+    if visited_tiles is not None:
+        payload["visited_tiles"] = [t.model_dump() for t in visited_tiles]
     if parcels:
         payload["parcels"] = parcels
     if splits:

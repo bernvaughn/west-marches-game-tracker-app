@@ -13,7 +13,7 @@ from accounts.permissions import membership_in
 from items.models import Item
 from ledger.models import LootParcel
 from ledger.services import Line
-from map.models import Location, LocationCredit
+from map.models import HexMap, Location, LocationCredit
 from play_sessions.core import character_is_active
 from play_sessions.models import TableUpdate
 from play_sessions.table_access import can_finalize_table
@@ -140,6 +140,9 @@ def _shape(payload):
     if locations:
         cleaned["locations"] = locations
         cleaned["credit_kind"] = kind
+    visited = _visited_tiles(payload.get("visited_tiles"), errors)
+    if visited:
+        cleaned["visited_tiles"] = visited
     parcels = _id_list(payload.get("parcels"), "parcels", errors)
     splits = _splits(payload.get("splits"), errors)
     if parcels:
@@ -147,6 +150,37 @@ def _shape(payload):
     if splits:
         cleaned["splits"] = splits
     return cleaned, errors
+
+
+MAX_VISITED_TILES = 50
+TILE_KEYS = {"map_id", "q", "r"}
+
+
+def _visited_tiles(raw, errors):
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        errors.append("visited_tiles must be a list.")
+        return []
+    if len(raw) > MAX_VISITED_TILES:
+        errors.append(f"visited_tiles has at most {MAX_VISITED_TILES} tiles.")
+        return []
+    tiles = []
+    for entry in raw:
+        if not isinstance(entry, dict) or not all(_is_int(entry.get(k)) for k in TILE_KEYS):
+            errors.append("Each tile in visited_tiles must have a map_id, q and r as whole numbers.")
+            continue
+        unknown = sorted(str(k) for k in set(entry) - TILE_KEYS)
+        if unknown:
+            errors.append(
+                f"A tile in visited_tiles has unknown keys {', '.join(unknown)}. "
+                "Allowed keys: map_id, q, r."
+            )
+            continue
+        tile = {"map_id": entry["map_id"], "q": entry["q"], "r": entry["r"]}
+        if tile not in tiles:
+            tiles.append(tile)
+    return tiles
 
 
 def _id_list(raw, field, errors):
@@ -293,6 +327,18 @@ def validate_payload(payload, table, proposer):
                 if pk not in found:
                     errors.append(f"Location {pk} is not a location of this club.")
 
+    if visited := cleaned.get("visited_tiles"):
+        if not feature_enabled(club, "map"):
+            errors.append("The map is off in this club, so an update cannot record visits.")
+        else:
+            good = set(
+                HexMap.objects.filter(
+                    club=club, archived=False, pk__in={t["map_id"] for t in visited}
+                ).values_list("pk", flat=True)
+            )
+            for map_id in sorted({t["map_id"] for t in visited} - good):
+                errors.append(f"Map {map_id} is not a map of this club that you can use.")
+
     if any("points" in line for line in lines) and not feature_enabled(club, "downtime"):
         errors.append("Downtime is off in this club, so a line cannot give points.")
 
@@ -426,6 +472,9 @@ def payload_to_wrapup_data(payload, table):
             (location, payload["credit_kind"])
             for location in Location.objects.for_club(club).filter(pk__in=locations)
         ]
+    if visited := payload.get("visited_tiles"):
+        maps = HexMap.objects.in_bulk({t["map_id"] for t in visited})
+        data.visits = [(maps[t["map_id"]], t["q"], t["r"]) for t in visited if t["map_id"] in maps]
     _add_parcels(data, payload, club, characters)
     return data
 
