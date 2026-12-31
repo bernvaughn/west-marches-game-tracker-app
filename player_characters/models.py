@@ -78,6 +78,9 @@ class CharacterQuerySet(ClubScopedQuerySet):
 CharacterManager = models.Manager.from_queryset(CharacterQuerySet)
 
 
+PERSONALITY_FIELDS = ("personality_traits", "ideals", "bonds", "flaws")
+
+
 class Character(models.Model):
     club_path = "club"
 
@@ -210,6 +213,38 @@ class Character(models.Model):
             "Describe their build, hair, clothes, scars or how they move. A line or a page is fine."
         ),
     )
+    personality_traits = models.TextField(
+        "Personality traits",
+        max_length=2000,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="How does your character act? A habit, a mood, a way of talking.",
+    )
+    ideals = models.TextField(
+        "Ideals",
+        max_length=2000,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="What do they believe in?",
+    )
+    bonds = models.TextField(
+        "Bonds",
+        max_length=2000,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="Who or what do they care about most?",
+    )
+    flaws = models.TextField(
+        "Flaws",
+        max_length=2000,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="What gets them into trouble?",
+    )
     shop_open = models.BooleanField(default=False)
     starting_equipment_claimed = models.BooleanField(default=False)
     setup_open = models.BooleanField(
@@ -251,6 +286,23 @@ class Character(models.Model):
     def clean(self):
         if self.owner_id and self.owner.club_id != self.club_id:
             raise ValidationError("Owner must be a member of the character's club.")
+
+    def personality_entries(self):
+        """Return (field name, label, text) for each filled personality field."""
+        entries = []
+        for name in PERSONALITY_FIELDS:
+            text = getattr(self, name)
+            if text.strip():
+                entries.append((name, self._meta.get_field(name).verbose_name, text))
+        return entries
+
+    def has_about_text(self):
+        """Tell whether the About step has any text."""
+        return bool(
+            self.description.strip()
+            or self.physical_description.strip()
+            or self.personality_entries()
+        )
 
     @property
     def class_summary(self):

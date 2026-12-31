@@ -130,6 +130,10 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
                     "alignment",
                     "description",
                     "physical_description",
+                    "personality_traits",
+                    "ideals",
+                    "bonds",
+                    "flaws",
                 ]
             },
         ),

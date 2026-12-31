@@ -32,17 +32,18 @@
   });
 
   function initDescription(root) {
-    const button = root.querySelector("[data-wm-show-more]");
-    if (!button || button.dataset.ready) return;
-    button.dataset.ready = "true";
-    const text = document.getElementById(button.getAttribute("aria-controls"));
-    text.classList.add("is-clamped");
-    descriptions.observe(text);
-    button.addEventListener("click", () => {
-      const expanded = !text.classList.toggle("is-clamped");
-      button.setAttribute("aria-expanded", String(expanded));
-      button.textContent = expanded ? "Show less" : "Show more";
-    });
+    for (const button of root.querySelectorAll("[data-wm-show-more]")) {
+      if (button.dataset.ready) continue;
+      button.dataset.ready = "true";
+      const text = document.getElementById(button.getAttribute("aria-controls"));
+      text.classList.add("is-clamped");
+      descriptions.observe(text);
+      button.addEventListener("click", () => {
+        const expanded = !text.classList.toggle("is-clamped");
+        button.setAttribute("aria-expanded", String(expanded));
+        button.textContent = expanded ? "Show less" : "Show more";
+      });
+    }
   }
 
   function onLoaded(event) {
