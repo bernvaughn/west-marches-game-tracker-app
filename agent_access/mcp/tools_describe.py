@@ -72,7 +72,15 @@ CHARACTER_OPTIONS_RULE = (
     "6, 8, 10 or 12, or null when not set. A proposal can set or clear it; species "
     "and backgrounds refuse it. A species has speed (walking feet), sizes (tiny, small, "
     "medium, large) and speeds (swim, fly, climb); a proposal can set or clear them, and "
-    "classes and backgrounds refuse them."
+    "classes and backgrounds refuse them. A species also has a usual height in whole "
+    "inches (usual_height_min_in, usual_height_max_in, 1 to 360) and a usual weight in "
+    "whole pounds (usual_weight_min_lb, usual_weight_max_lb, 1 to 5000), US units only. "
+    "Give both ends of a pair or neither; the lowest must not be above the highest; "
+    '"" clears a value. A background has idea prompts (personality_traits_prompts, '
+    "ideals_prompts, bonds_prompts, flaws_prompts), each a list of at most 5 prompts of "
+    "200 characters or fewer; [] clears the field. Send only what changes. Other types "
+    "refuse these fields. list_character_options returns the ranges on species rows, "
+    "and the prompts only when option_type is backgrounds."
 )
 
 

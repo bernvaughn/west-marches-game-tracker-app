@@ -48,6 +48,10 @@ def test_list_all_types_and_paging(call, gm_secret, club):
         "speed",
         "sizes",
         "speeds",
+        "usual_height_min_in",
+        "usual_height_max_in",
+        "usual_weight_min_lb",
+        "usual_weight_max_lb",
     }
     err, res = call(gm_secret, "list_character_options", offset=data["total"] - 1)
     assert not _payload(res)["has_more"]

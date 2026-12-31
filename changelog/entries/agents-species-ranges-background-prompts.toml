@@ -1,0 +1,5 @@
+summary = "A club admin's connected agent can now read and propose the usual height and weight of a species and the idea prompts of a background. You review each change before it applies."
+audience = "admin"
+stories = ["U2440"]
+agent_tools = ["propose_character_option", "propose_character_option_update", "list_character_options"]
+agent_fields = ["list_character_options.usual_height_min_in", "list_character_options.ideals_prompts"]
