@@ -96,6 +96,8 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     ]
     readonly_fields = [
         "last_printed_at",
+        "personality_bonus_given",
+        "appearance_bonus_given",
         "created",
         "magic_slots_summary",
         "magic_claim_done",
@@ -134,6 +136,8 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
                     "ideals",
                     "bonds",
                     "flaws",
+                    "personality_bonus_given",
+                    "appearance_bonus_given",
                 ]
             },
         ),

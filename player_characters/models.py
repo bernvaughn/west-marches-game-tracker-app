@@ -286,6 +286,8 @@ class Character(models.Model):
     # Death and archive
     died_on = models.DateField(null=True, blank=True)
     death_note = models.TextField(blank=True)
+    appearance_bonus_given = models.BooleanField(default=False, db_default=False)
+    personality_bonus_given = models.BooleanField(default=False, db_default=False)
     archived_at = models.DateTimeField(null=True, blank=True)
 
     objects = CharacterManager()
