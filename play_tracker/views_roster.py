@@ -17,6 +17,7 @@ from accounts.permissions import (
 )
 from accounts.scoping import club_get_object_or_404
 from play_sessions.models import PlaySession
+from play_sessions.session_guests import is_session_guest
 from play_sessions.table_access import can_run_table, guest_tables
 from play_sessions.tables import default_table, my_table, tables_for
 from play_sessions.templatetags.play_sessions_tags import session_date
@@ -126,8 +127,14 @@ def _context(request, session, ids, sort, rows, table=None, tabled=False, **extr
 def _setup(request, session_pk):
     session = club_get_object_or_404(request, PlaySession, pk=session_pk)
     if not can_see_gm_details(request.user, request.club):
+        guest = is_session_guest(request.user, session)
+        raw = request.GET.get("table")
+        if guest and raw in (None, "0"):
+            return session, None, False, True
         table = guest_tables(request.user, request.club).filter(session=session).first()
         if table is None or not can_run_table(request.user, table):
+            if guest and raw is not None:
+                raise Http404
             raise PermissionDenied(REFUSAL_GM_OR_ADMIN)
         if request.GET.get("table", str(table.pk)) != str(table.pk):
             raise Http404

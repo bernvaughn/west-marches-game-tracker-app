@@ -41,6 +41,9 @@
         {% endif %}
       {% endif %}
       {% endif %}
+      {% if session.guest_roster_url %}
+      <span class="coming-up-guest small w-100">You are a guest GM for this session. <a href="{{ session.guest_roster_url }}">Open roster</a></span>
+      {% endif %}
       {% if session.cancelled %}
       {% include "components/badge.html" with status="danger" text="Canceled" %}
       {% if session.cancel_reason %}<span class="small text-muted">{{ session.cancel_reason }}</span>{% endif %}

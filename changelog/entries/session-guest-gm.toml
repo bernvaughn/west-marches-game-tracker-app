@@ -1,0 +1,3 @@
+summary = "A player named as guest GM for a session can open that session's GM roster and track initiative. The dashboard shows a link to it."
+audience = "everyone"
+stories = ["U2438"]
