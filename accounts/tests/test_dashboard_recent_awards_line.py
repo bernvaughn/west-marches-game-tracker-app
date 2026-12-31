@@ -5,6 +5,7 @@ import re
 import pytest
 from django.urls import reverse
 
+from downtime.models import DowntimePointEntry
 from items.models import Item
 from ledger.models import LedgerEntry
 from ledger.services import Line, record
@@ -20,6 +21,16 @@ def _line_text(client, club):
 
 def _item(club, name):
     return Item.objects.create(club=club, name=name)
+
+
+@pytest.mark.story("U135")
+@pytest.mark.django_db
+@pytest.mark.parametrize("points, expected", [(1, "+1 downtime point"), (2, "+2 downtime points")])
+def test_downtime_point_wording(club, player, character, login, points, expected):
+    DowntimePointEntry.objects.create(
+        character=character, kind=DowntimePointEntry.Kind.AWARD, delta=points
+    )
+    assert _line_text(login(player), club) == expected
 
 
 @pytest.mark.story("U2356")
