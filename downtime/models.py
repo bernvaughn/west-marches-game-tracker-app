@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Exists, OuterRef, Q
@@ -47,6 +48,41 @@ class DowntimePointEntry(AppendOnlyModel):
 
     def __str__(self):
         return f"{self.character}: {self.delta:+d} ({self.kind})"
+
+
+class ClearedHeldPoints(models.Model):
+    """Snapshot of a hold the club admin chose to discard."""
+
+    club_path = "club"
+
+    class Line(models.TextChoices):
+        UPCOMING_RSVP = "upcoming_rsvp", "RSVPs for upcoming sessions"
+        PAST_RSVP = "past_rsvp", "RSVPs for past or canceled sessions"
+        ATTENDANCE = "attendance", "Attendance at past sessions"
+        QUESTS = "quests", "Quest rewards"
+
+    club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE)
+    character = models.ForeignKey(
+        "player_characters.Character",
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="cleared_held_points",
+    )
+    character_name = models.CharField(max_length=200)
+    line = models.CharField(max_length=20, choices=Line)
+    points = models.IntegerField()
+    reason = models.TextField()
+    source = models.CharField(max_length=200)
+    cleared_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    cleared_at = models.DateTimeField(auto_now_add=True, db_default=Now())
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        verbose_name_plural = "cleared held points"
+
+    def __str__(self):
+        return f"{self.character_name}: {self.points:+d} ({self.reason})"
 
 
 class DowntimeActionQuerySet(ClubScopedQuerySet):

@@ -132,37 +132,6 @@ def _apply_award_delta(session, character, delta, award_row, by):
     award_row.save()
 
 
-def pay_held_attendance_points(club, by=None):
-    """Pay held attendance points for a club when downtime comes back on.
-
-    For each SessionAward with a hold, pay the difference between the held
-    target and what was already paid, then clear the hold. Idempotent: a second
-    run finds nothing held. On InsufficientPoints the hold is left in place and
-    the failure is logged.
-    """
-    with transaction.atomic():
-        held_rows = (
-            SessionAward.objects.for_club(club)
-            .exclude(held_points__isnull=True)
-            .select_for_update()
-            .order_by("pk")
-        )
-        for row in held_rows:
-            delta = row.held_points - row.points
-            if not delta:
-                row.held_points = None
-                row.save(update_fields=["held_points"])
-                continue
-            try:
-                _apply_award_delta(row.session, row.character, delta, row, by)
-            except InsufficientPoints as e:
-                # Leave the hold in place; try again next time.
-                logger.warning("Held attendance payout failed for %s: %s", row, e)
-                continue
-            row.held_points = None
-            row.save(update_fields=["held_points"])
-
-
 def session_return_url(request, club):
     """Return the session detail URL if ?session=<id> is valid for this club.
 

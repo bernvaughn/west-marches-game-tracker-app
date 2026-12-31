@@ -156,6 +156,7 @@ POLICY = {
     "downtime.AdventurePrompt": Export(),
     "downtime.AdventureRun": Export(),
     "downtime.AdventureRunStep": Export(),
+    "downtime.ClearedHeldPoints": Export(),
     "downtime.DowntimeAction": Export(),
     "downtime.DowntimeEntry": Export(),
     "downtime.DowntimeEntryItem": Export(),

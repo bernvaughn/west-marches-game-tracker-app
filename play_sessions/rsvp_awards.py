@@ -128,22 +128,6 @@ def _pay_character(club, rsvp, character, points, *, hold):
     return False
 
 
-@transaction.atomic
-def pay_held_rsvp_points(club):
-    club = _lock_club(club.pk)
-    if not feature_enabled(club, "downtime"):
-        return
-
-    held_rows = (
-        SessionRsvpAward.objects.for_club(club)
-        .filter(held_points__isnull=False)
-        .select_related("session", "character")
-        .order_by("pk")
-    )
-    for row in held_rows:
-        _write_award(club, row, row.held_points - row.points)
-
-
 def on_character_created(sender, instance, created, raw, **kwargs):
     if not created or raw or not instance.owner_id or not core.character_is_active(instance):
         return
