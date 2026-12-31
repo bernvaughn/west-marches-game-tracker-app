@@ -7,7 +7,16 @@ Context: form (required).
 {% if describe_bonus.personality %}
 <p class="form-text">Earn {{ describe_bonus.personality }} downtime point{{ describe_bonus.personality|pluralize }} for filling this in. Write at least 10 characters in each of the four fields.</p>
 {% endif %}
-{{ form.personality_traits.as_field_group }}
-{{ form.ideals.as_field_group }}
-{{ form.bonds.as_field_group }}
-{{ form.flaws.as_field_group }}
+{% for field, prompts, expanded in form.personality_fields %}
+  {{ field.as_field_group }}
+  <button type="button" class="btn btn-link btn-sm mb-2" data-bs-toggle="collapse"
+          data-bs-target="#prompts-{{ field.name }}" aria-controls="prompts-{{ field.name }}"
+          aria-expanded="{{ expanded|yesno:'true,false' }}">
+    Need an idea?<span class="visually-hidden"> for {{ field.label }}</span>
+  </button>
+  <div class="collapse{% if expanded %} show{% endif %}" id="prompts-{{ field.name }}">
+    <ul class="small text-break" data-prompts-for="{{ field.name }}">
+      {% for prompt in prompts %}<li>{{ prompt }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endfor %}
