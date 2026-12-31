@@ -17,7 +17,7 @@ from play_sessions.tests.test_wrapup_view_tables import guest_setup as guest_set
 from play_sessions.tests.test_wrapup_view_tables import session as session
 from play_sessions.tests.test_wrapup_view_tables import two as two
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U2431")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2427")]
 
 
 @pytest.fixture
@@ -131,6 +131,7 @@ def test_map_choices_stay_in_club(login, club, session, two, game_master, wilds,
     assert not TileVisit.objects.exists()
 
 
+@pytest.mark.story("U2431")
 def test_fold_labels_use_plain_names(login, club, session, two, game_master, wilds):
     table, _, _, _ = two
     Tile.objects.create(map=wilds, q=1, r=1, is_safe_town=True)
@@ -143,6 +144,7 @@ def test_fold_labels_use_plain_names(login, club, session, two, game_master, wil
     assert "like 2,-1. Separate tiles with a semicolon." in fold.text
 
 
+@pytest.mark.story("U2431")
 def test_unnamed_tile_label_matches_tile_page(login, club, session, two, game_master, wilds):
     table, _, aria, _ = two
     client = login(game_master)
@@ -154,6 +156,7 @@ def test_unnamed_tile_label_matches_tile_page(login, club, session, two, game_ma
     )
 
 
+@pytest.mark.story("U2431")
 def test_saved_summary_names_tiles(login, club, session, two, game_master, wilds):
     table, _, aria, _ = two
     client = login(game_master)
@@ -165,6 +168,7 @@ def test_saved_summary_names_tiles(login, club, session, two, game_master, wilds
     assert "No loot, XP or points were given." not in page.text
 
 
+@pytest.mark.story("U2431")
 def test_approved_guest_update_summary_names_tiles(
     login, club, session, guest_setup, game_master, wilds
 ):
