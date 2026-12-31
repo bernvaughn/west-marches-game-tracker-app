@@ -463,6 +463,7 @@ VALID_SAMPLES = {
     "location_create": {"map_id": 1, "q": 3, "r": -1, "name": "Keep"},
     "location_update": {"location_id": 1, "name": "Fort"},
     "encounter_create": {"location_id": 1, "text": "Giant"},
+    "tile_visits": {"map_id": 1, "q": 3, "r": -1, "character_ids": [1]},
     "map_terrain": {"map_id": 1, "tiles": [{"q": 3, "r": 0, "terrain": "forest"}]},
     # Subclass, feat and feature kinds: final payload shapes (stubs until M2, M3).
     "subclass_create": {"class_id": 1, "name": "Placeholder", "description": "d"},
@@ -533,6 +534,13 @@ def _setup_for_kind(club, kind_key):
             return {**sample, "map_id": world.pk}
         loc = Location.objects.create(tile=world.tiles.first(), name="Tower")
         return {**sample, "location_id": loc.pk}
+    if kind_key == "tile_visits":
+        from map.models import HexMap
+
+        world = HexMap.objects.create(club=club, name="Wilds")
+        owner = Membership.objects.filter(club=club, is_game_master=True).get()
+        character = Character.objects.create(club=club, owner=owner, name="Aria")
+        return {**VALID_SAMPLES[kind_key], "map_id": world.pk, "character_ids": [character.pk]}
     if kind_key == "map_terrain":
         from map.models import HexMap
 
@@ -724,6 +732,7 @@ _PAYLOAD_FROM_SETUP_KINDS = {
     "location_create",
     "location_update",
     "encounter_create",
+    "tile_visits",
     "map_terrain",
     "goal_update",
     "parcel_update",
@@ -923,6 +932,7 @@ PROPOSE_TOOL_LIMITS = [
             "propose_location",
             "propose_location_update",
             "propose_encounter",
+            "propose_visits",
             "propose_map_terrain",
             "propose_tag",
             "propose_tag_retire",
@@ -1553,6 +1563,7 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_location",
         "propose_location_update",
         "propose_encounter",
+        "propose_visits",
         "propose_map_terrain",
         "propose_tag",
         "propose_tag_retire",

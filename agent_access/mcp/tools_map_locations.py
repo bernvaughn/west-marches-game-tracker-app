@@ -99,3 +99,24 @@ def propose_encounter(
     """
     raw = {"location_id": location_id, "text": text, "date": date}
     return _submit(ctx, mcp_ctx, "encounter_create", raw, note, idempotency_key)
+
+
+@agent_tool(feature="map", strict_args=True)
+def propose_visits(
+    ctx,
+    mcp_ctx: Context,
+    map_id: int,
+    q: int,
+    r: int,
+    character_ids: list[int],
+    date: str = "",
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Propose visits to tile (q, r). Skip characters already recorded there.
+
+    Give 1 to 100 distinct character IDs. Use YYYY-MM-DD or leave date empty for
+    today in the club's time zone. A GM or club admin approves visits on the site.
+    """
+    raw = {"map_id": map_id, "q": q, "r": r, "character_ids": character_ids, "date": date}
+    return _submit(ctx, mcp_ctx, "tile_visits", raw, note, idempotency_key)

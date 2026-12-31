@@ -1,0 +1,4 @@
+summary = "Your connected agent can propose visits to a map tile. A GM or club admin reviews the characters and date before the site records new visits."
+audience = "gm"
+stories = ["U2426"]
+agent_tools = ["propose_visits"]

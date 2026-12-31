@@ -1077,7 +1077,7 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
         (),
     ),
     "map": (
-        "Maps, terrain, locations and encounters. No tool makes, edits or deletes a whole "
+        "Maps, terrain, locations, encounters and visits. No tool makes, edits or deletes a whole "
         "map. Club admins make maps on the site.",
         "map",
         (
@@ -1088,6 +1088,7 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
             "propose_location",
             "propose_location_update",
             "propose_encounter",
+            "propose_visits",
         ),
         (),
     ),

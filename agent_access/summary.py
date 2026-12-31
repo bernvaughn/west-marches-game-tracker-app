@@ -156,6 +156,10 @@ def change_summary(change) -> str:
     before = change.before or {}
     if kind in ("location_create", "location_update", "encounter_create") and not before:
         return kind
+    if kind == "tile_visits" and before:
+        count = len(payload["character_ids"])
+        noun = "character" if count == 1 else "characters"
+        return f"Visits to {before['map_name']} ({payload['q']}, {payload['r']}): {count} {noun}"
     if kind == "location_create":
         return f"{payload['name']} · {before['place']}"
     if kind == "location_update":
