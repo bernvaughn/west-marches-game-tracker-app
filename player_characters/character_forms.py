@@ -20,6 +20,7 @@ from .models import (
     ABILITY_GROUPS,
     ALIGNMENT_CHOICES,
     OTHER,
+    PERSONALITY_FIELDS,
     PRONOUNS_CHOICES,
     Character,
 )
@@ -147,9 +148,9 @@ def portrait_choices(active_set, saved):
 HAND_NUMBERS = ("armor_class", "max_hp", "carrying_capacity_lb")
 
 
-class PhysicalDescriptionWidget(forms.Textarea):
-    def __init__(self):
-        super().__init__(attrs={"rows": 4, "data-wm-count-from": 3600})
+class AboutTextWidget(forms.Textarea):
+    def __init__(self, count_from=3600, rows=4):
+        super().__init__(attrs={"rows": rows, "data-wm-count-from": count_from})
 
     def value_from_datadict(self, data, files, name):
         # Browsers count a line break once but submit it as CRLF.
@@ -257,6 +258,7 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
             "description",
             "weight_lb",
             "physical_description",
+            *PERSONALITY_FIELDS,
             "carrying_capacity_lb",
             "portrait",
             "portrait_color",
@@ -278,7 +280,8 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
             "armor_class": forms.NumberInput(attrs={"min": 0, "max": 40}),
             "max_hp": forms.NumberInput(attrs={"min": 1}),
             "weight_lb": WEIGHT_WIDGET,
-            "physical_description": PhysicalDescriptionWidget,
+            "physical_description": AboutTextWidget,
+            **{name: AboutTextWidget(count_from=1800, rows=3) for name in PERSONALITY_FIELDS},
             "description": forms.Textarea(attrs={"rows": 6}),
             "carrying_capacity_lb": forms.NumberInput(attrs={"min": 1}),
         }
