@@ -10,6 +10,7 @@ from django.utils import timezone
 from accounts.club_seeding import seed_new_club
 from accounts.features import set_feature
 from accounts.models import Club, Membership, User
+from downtime.held_points import turn_downtime_on
 from downtime.models import DowntimePointEntry
 from mail.jobs import registered_jobs
 from mail.tokens import issue
@@ -149,9 +150,9 @@ def test_held_rsvp_award_pays_once_even_after_cancellation(client, player):
 
     session.cancelled = True
     session.save(update_fields=["cancelled"])
-    set_feature(player.club, "downtime", True)
+    turn_downtime_on(player.club)
     set_feature(player.club, "downtime", False)
-    set_feature(player.club, "downtime", True)
+    turn_downtime_on(player.club)
     row.refresh_from_db()
     assert (row.points, row.held_points) == (1, None)
     assert DowntimePointEntry.objects.get(character=character).delta == 1

@@ -1,11 +1,13 @@
 """Quest downtime-point rewards held while downtime is off, paid on switch-on (U234, U235)."""
 
+import gc
 from datetime import timedelta
 
 import pytest
 from django.utils import timezone
 
 from accounts.features import set_feature
+from downtime.held_points import turn_downtime_on
 from downtime.models import DowntimePointEntry
 from quests import services
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
@@ -54,7 +56,7 @@ def test_switch_on_pays_held_quest_points_once(club, character, player, item, gi
     assert DowntimePointEntry.objects.count() == 0
 
     # Switch downtime on: the hold is paid once
-    set_feature(club, "downtime", True)
+    turn_downtime_on(club)
     entry = DowntimePointEntry.objects.get(character=character, delta=5)
     assert "Reward for quest Pelts for the Tanner" in entry.note
     assert entry.source == f"quest:{completion.pk}"
@@ -63,7 +65,7 @@ def test_switch_on_pays_held_quest_points_once(club, character, player, item, gi
 
     # Toggle off and on again: nothing held, nothing more paid
     set_feature(club, "downtime", False)
-    set_feature(club, "downtime", True)
+    turn_downtime_on(club)
     assert DowntimePointEntry.objects.filter(character=character, delta=5).count() == 1
 
 
@@ -76,4 +78,21 @@ def test_turn_in_while_on_pays_immediately(club, character, player, item, give):
     services.turn_in(quest, character, player)
     completion = QuestCompletion.objects.get(quest=quest, character=character)
     assert completion.held_downtime_points == 0
+    assert DowntimePointEntry.objects.filter(character=character, delta=5).count() == 1
+
+
+@pytest.mark.story("U235")
+def test_switch_on_pays_after_django_function_cache_is_full(club, character, player, item, give):
+    from django.utils.inspect import func_accepts_kwargs
+
+    set_feature(club, "downtime", False)
+    give(character, item, 1)
+    quest = _make_quest(club, item, character, player)
+    services.turn_in(quest, character, player)
+
+    for i in range(600):
+        func_accepts_kwargs(eval(f"lambda sender, **kw: {i}"))
+    gc.collect()
+
+    assert turn_downtime_on(club) is True
     assert DowntimePointEntry.objects.filter(character=character, delta=5).count() == 1

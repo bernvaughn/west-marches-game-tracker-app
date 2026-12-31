@@ -3,13 +3,12 @@
 from django.db.models.signals import post_save
 from django.utils import timezone
 
-from accounts.features import feature_toggled
 from player_characters.models import Character
 
 from . import core
 from .hooks_attendance import manager_card_context
 from .models import PlayerRSVP
-from .rsvp_awards import on_character_created, on_feature_toggled, pay_all_due_rsvp_points
+from .rsvp_awards import on_character_created, pay_all_due_rsvp_points
 from .rsvp_forms import rsvp_answers
 from .services_attendance import active_characters, answer_card_members
 
@@ -99,7 +98,6 @@ def register():
     from mail.jobs import register_job
 
     register_job("rsvp_points", pay_all_due_rsvp_points)
-    feature_toggled.connect(on_feature_toggled, dispatch_uid="play_sessions.pay_held_rsvp_points")
     post_save.connect(
         on_character_created,
         sender=Character,

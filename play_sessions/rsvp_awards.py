@@ -144,11 +144,6 @@ def pay_held_rsvp_points(club):
         _write_award(club, row, row.held_points - row.points)
 
 
-def on_feature_toggled(sender, club, key, enabled, **kwargs):
-    if key == "downtime" and enabled:
-        pay_held_rsvp_points(club)
-
-
 def on_character_created(sender, instance, created, raw, **kwargs):
     if not created or raw or not instance.owner_id or not core.character_is_active(instance):
         return

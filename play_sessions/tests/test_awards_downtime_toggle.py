@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from accounts.features import set_feature
 from accounts.models import Club, Membership, User
+from downtime.held_points import turn_downtime_on
 from downtime.models import DowntimePointEntry
 from play_sessions import core
 from play_sessions.models import (
@@ -129,7 +130,7 @@ class TestCatchUpOnSwitchOn:
         assert DowntimePointEntry.objects.count() == 0
 
         # Switch downtime on: one entry per played character
-        set_feature(club, "downtime", True)
+        turn_downtime_on(club)
 
         entries = DowntimePointEntry.objects.order_by("created")
         assert entries.count() == 2
@@ -159,12 +160,12 @@ class TestCatchUpOnSwitchOn:
         _attendance(session, char1, played=True, by=gm_user)
         _send_attendance_saved(session, [char1], gm_user)
 
-        set_feature(club, "downtime", True)
+        turn_downtime_on(club)
         assert DowntimePointEntry.objects.filter(character=char1).count() == 1
 
         # Toggle off and on again: nothing held, nothing paid
         set_feature(club, "downtime", False)
-        set_feature(club, "downtime", True)
+        turn_downtime_on(club)
         assert DowntimePointEntry.objects.filter(character=char1).count() == 1
 
     def test_another_clubs_held_awards_untouched(self):
@@ -184,7 +185,7 @@ class TestCatchUpOnSwitchOn:
         _send_attendance_saved(other_session, [other_char], other_gm)
 
         # Switch only this club on
-        set_feature(club, "downtime", True)
+        turn_downtime_on(club)
 
         assert DowntimePointEntry.objects.filter(character=char1).count() == 1
         assert DowntimePointEntry.objects.filter(character=other_char).count() == 0
@@ -215,7 +216,7 @@ class TestEditWhileOff:
         assert award.held_points == 0
 
         # Switch on: the held removal is paid
-        set_feature(club, "downtime", True)
+        turn_downtime_on(club)
         entries = DowntimePointEntry.objects.filter(character=char1).order_by("created")
         assert entries.count() == 2
         assert entries[0].delta == 3
@@ -244,7 +245,7 @@ class TestEditWhileOff:
         assert award.held_points == 3
 
         # Switch on: delta = held(3) - points(3) = 0, nothing more paid
-        set_feature(club, "downtime", True)
+        turn_downtime_on(club)
         entries = DowntimePointEntry.objects.filter(character=char1)
         assert entries.count() == 1
         award.refresh_from_db()
