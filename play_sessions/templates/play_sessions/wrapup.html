@@ -160,9 +160,12 @@
   <p class="mb-4">Someone missing? <a href="{{ attendance_url }}">Take attendance</a></p>
   {% if mode == "gm" %}{% include "rewards/_wrapup_requests.html" %}{% endif %}
 
-  <div class="mb-3">
-    <label class="form-label" for="{{ form.recap.id_for_label }}">Recap</label>
-    {{ form.recap }}{{ form.recap.errors }}
+  <div class="row g-3 mb-3">
+    <div class="col-12{% if about %} col-lg-7{% endif %}">
+      <label class="form-label" for="{{ form.recap.id_for_label }}">Recap</label>
+      {{ form.recap }}{{ form.recap.errors }}
+    </div>
+    {% if about %}<div class="col-12 col-lg-5">{% include "play_sessions/_about_played.html" %}</div>{% endif %}
   </div>
 
   {% if form.locations %}
@@ -194,6 +197,7 @@
   </fieldset>
 </form>
 <script src="{% static 'js/wrapup_summary.js' %}" defer></script>
+{% if about %}<script src="{% static 'js/about_played.js' %}" defer></script>{% endif %}
 {% if form.marked %}<script src="{% static 'js/wrapup_split.js' %}" defer></script>{% endif %}
 {% if location_offers %}<script src="{% static 'js/wrapup_offers.js' %}" defer></script>{% endif %}
 {% endif %}

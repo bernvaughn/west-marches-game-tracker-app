@@ -40,6 +40,8 @@
   <p class="mb-0 text-body-secondary">{{ give_text }}</p>
 </section>
 
+{% include "play_sessions/_about_played.html" %}
+
 {% if skipped %}
 <div class="alert alert-warning" role="alert">
   <p class="mb-1">These characters are in the update but cannot get anything from it:</p>
@@ -150,5 +152,6 @@
   {% include "components/save_bar_close.html" %}
 </form>
 <script src="{% static 'js/wrapup_summary.js' %}" defer></script>
+{% if about %}<script src="{% static 'js/about_played.js' %}" defer></script>{% endif %}
 {% endif %}
 {% endblock %}

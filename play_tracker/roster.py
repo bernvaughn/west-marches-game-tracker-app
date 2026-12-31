@@ -10,10 +10,10 @@ from character_ac import unworn
 from character_build.build import preload_builds
 from play_sessions.models import SessionAttendance
 from play_sessions.tables import table_characters
+from player_characters.about import about_fields
 from player_characters.classes import prefetch_classes
 from player_characters.models import Character
 from player_characters.sheet import combat_numbers, initiative_label
-from player_characters.templatetags.character_tags import appearance_line
 from player_characters.views.character_slips import slip_queryset
 
 from .models import RosterRow
@@ -108,19 +108,6 @@ def _blank_values(saved):
     }
 
 
-def _about(character, show_private):
-    fields = []
-    measurements = appearance_line(character)
-    if measurements:
-        fields.append(("Height and weight", measurements))
-    description = character.physical_description.strip()
-    if description:
-        fields.append(("Physical description", description))
-    if show_private:
-        fields.extend((label, text) for _, label, text in character.personality_entries())
-    return fields
-
-
 def roster_rows(request, session, characters, table_key=0):
     """One row per character, then the guest rows. Each row has a ``key``."""
     characters = list(characters)
@@ -139,7 +126,7 @@ def roster_rows(request, session, characters, table_key=0):
             "guest": False,
             "character": c,
             "name": c.name,
-            "about": _about(c, show_private),
+            "about": about_fields(c, show_private),
             "about_line": c.physical_description.strip().partition("\n")[0],
             "player": _player_name(c, request),
             "class_summary": c.class_summary,
