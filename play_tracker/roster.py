@@ -9,6 +9,7 @@ from accounts.scoping import club_queryset
 from character_ac import unworn
 from character_build.build import preload_builds
 from play_sessions.models import SessionAttendance
+from play_sessions.session_guests import is_session_guest
 from play_sessions.tables import table_characters
 from player_characters.about import about_fields
 from player_characters.classes import prefetch_classes
@@ -66,11 +67,15 @@ def roster_characters(request, session, ids=None, table=None):
     """Guest GMs see only current seats, even with explicit ids or saved rows."""
     if not can_see_gm_details(request.user, request.club):
         if table is None:
-            return []
+            if session is None or not is_session_guest(request.user, session):
+                return []
+            wanted = session_character_ids(session) | _saved_ids(session, 0)
+        else:
+            wanted = set(table_characters(table).values_list("pk", flat=True))
         return list(
             prefetch_classes(club_queryset(request, Character))
             .present()
-            .filter(pk__in=table_characters(table).values("pk"))
+            .filter(pk__in=wanted)
             .select_related("owner__user")
             .order_by(Lower("name"))
         )
