@@ -127,7 +127,7 @@ def test_wrapup_hint(reward_request, game_master, character, played_session):
     assert wrapup_hint(reward_request)["xp"] == ""
 
 
-@pytest.mark.story("U705")
+@pytest.mark.story("U2430")
 def test_undo_and_regrant_notice_count(reward_request, game_master):
     granted = PlayerNotice.objects.filter(
         character=reward_request.character, text__contains="was granted"

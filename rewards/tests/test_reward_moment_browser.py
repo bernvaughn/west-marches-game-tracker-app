@@ -86,7 +86,7 @@ def test_javascript_off_opens_full_page(live_server, club, player, granted):
             browser.close()
 
 
-@pytest.mark.story("U705")
+@pytest.mark.story("U2430")
 def test_undo_withdraws_grant_notice(live_server, club, game_master, player, reward_request):
     gm_session = session_cookie(game_master)
     player_session = session_cookie(player)
