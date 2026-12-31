@@ -48,16 +48,15 @@ def appearance_guide(species):
     subject = plural or f"{article.title()} {name}"
     parts = []
     if all(height):
-        parts.append(f"{format_height(height[0])} to {format_height(height[1])} tall")
-    if all(weight):
-        parts.append(f"{weight[0]:,} to {format_weight(weight[1])}")
-    if all(height):
         verb = "are usually" if plural else "is usually"
+        parts.append(f"{format_height(height[0])} to {format_height(height[1])} tall")
     else:
         verb = "usually weigh" if plural else "usually weighs"
+    if all(weight):
+        parts.append(f"{weight[0]:,} to {format_weight(weight[1])}")
     return {
         "text": f"{subject} {verb} {' and '.join(parts)}.",
-        "note": f"That is outside the usual range for {singular}. That is fine if you like it.",
+        "note": f"That is outside the usual range for {singular}. That is fine if you want it.",
         "height": height if all(height) else None,
         "weight": weight if all(weight) else None,
     }

@@ -1,4 +1,4 @@
 summary = "You can add height and weight beside your character’s physical description. Club admins can set the usual ranges for each species to help you choose."
 audience = "everyone"
-stories = ["U2412", "U2413", "U2415", "U2416"]
+stories = ["U2412", "U2413", "U2415", "U2416", "U2422"]
 agent_fields = ["get_character.height_in", "get_character.weight_lb"]

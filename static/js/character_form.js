@@ -218,7 +218,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function update() {
     const guide = guides[species?.value ?? ""];
     const height = Number(feet.value) * 12 + Number(inches.value);
-    const show = guide && (outside(height, guide.height) || outside(Number(weight.value), guide.weight));
+    const show = guide && (
+      outside(height, guide.height) || outside(Number(weight.value), guide.weight)
+    );
     const text = guide?.text ?? "";
     const message = show ? guide.note : "";
     if (range.textContent !== text) range.textContent = text;
