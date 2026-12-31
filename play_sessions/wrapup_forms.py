@@ -3,6 +3,7 @@
 from statistics import median
 
 from django import forms
+from django.db.models import Q
 from django.forms import formset_factory
 
 from accounts.features import feature_enabled
@@ -10,9 +11,10 @@ from items.models import Item
 from ledger.coins import UNITS, CoinsField, display_parts, format_coins
 from ledger.parcels import parcel_prefill, parcels_for, shared_parcels_for
 from ledger.services import Line
-from map.models import Location, LocationCredit
+from map.models import HexMap, Location, LocationCredit, Tile
 from play_sessions.models import SessionAttendance
 from play_sessions.services_attendance import active_characters, attendance_rows
+from play_sessions.table_updates import MAX_VISITED_TILES
 from play_sessions.tables import default_table
 from play_sessions.wrapup import WrapupData
 from play_sessions.wrapup_split import (
@@ -290,6 +292,13 @@ class WrapupRow:
         return ", ".join(parts) or "no extras"
 
 
+def _coordinates(q, r):
+    pair = int(q), int(r)
+    if any(n < -(2**31) or n >= 2**31 for n in pair):
+        raise ValueError
+    return pair
+
+
 class WrapupForm(forms.Form):
     xp_all = forms.IntegerField(min_value=0, required=False, label="XP for everyone who played")
     coins_all = CoinsField(required=False, label="Coins for everyone who played")
@@ -339,6 +348,7 @@ class WrapupForm(forms.Form):
                 min_value=0, required=False, label="Downtime points for everyone who played"
             )
         if self.map_on:
+            self._tile_fields()
             self.fields["locations"] = forms.ModelMultipleChoiceField(
                 queryset=Location.objects.for_club(club),
                 widget=forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
@@ -507,8 +517,107 @@ class WrapupForm(forms.Form):
             rows = rows.exclude(table=self.table)
         return set(rows.values_list("character_id", flat=True))
 
+    def _tile_fields(self):
+        self.visit_maps = {
+            str(m.pk): m for m in HexMap.objects.for_club(self.club).filter(archived=False)
+        }
+        if not self.visit_maps:
+            return
+        self.tile_names = {}
+        tiles = (
+            Tile.objects.for_club(self.club)
+            .filter(Q(is_safe_town=True) | Q(locations__isnull=False), map__archived=False)
+            .distinct()
+            .order_by("map__name", "q", "r")
+            .prefetch_related("locations")
+        )
+        for tile in tiles:
+            places = [loc.name for loc in tile.locations.all()]
+            if tile.is_safe_town:
+                places.insert(0, "Town")
+            self.tile_names[f"{tile.map_id}:{tile.q}:{tile.r}"] = ", ".join(places)
+        self.fields["visited_tiles"] = forms.MultipleChoiceField(
+            required=False,
+            label="Tiles visited",
+            widget=forms.CheckboxSelectMultiple(attrs={"class": "wm-check-list--chips"}),
+        )
+        self.fields["other_tiles_map"] = forms.ChoiceField(
+            required=False,
+            label="Map for other tiles",
+            choices=self.visit_maps.items(),
+            initial=next(iter(self.visit_maps)),
+            widget=forms.HiddenInput
+            if len(self.visit_maps) == 1
+            else forms.Select(attrs={"class": "form-select"}),
+        )
+        self.fields["other_tiles"] = forms.CharField(
+            required=False,
+            label="Other tiles",
+            max_length=1500,
+            help_text="Use q,r pairs. Separate tiles with a semicolon, like 2,-1; 3,-1.",
+            widget=forms.TextInput(attrs={"class": "form-control"}),
+        )
+        self.select_tiles(self["visited_tiles"].value() or [])
+
+    def select_tiles(self, values):
+        """Include unnamed tiles from an update, a parcel link or a resubmitted form."""
+        if "visited_tiles" not in self.fields:
+            return
+        choices = {}
+        self.tile_values = {}
+        for value in dict.fromkeys([*self.tile_names, *values]):
+            try:
+                key, q, r = value.split(":")
+                hex_map = self.visit_maps[key]
+                q, r = _coordinates(q, r)
+            except (KeyError, ValueError):
+                continue
+            self.tile_values[value] = (hex_map, q, r)
+            name = self.tile_names.get(value, "")
+            choices[value] = (
+                f"{hex_map.name}: {name} ({q}, {r})" if name else f"{hex_map.name}: ({q}, {r})"
+            )
+        self.fields["visited_tiles"].choices = choices.items()
+        self.initial["visited_tiles"] = [v for v in values if v in choices]
+
+    def preset_tiles(self, query):
+        """Fill the tile fields from a reload link."""
+        self.select_tiles(query.getlist("visited_tiles"))
+        for name in ("other_tiles_map", "other_tiles"):
+            if name in query:
+                self.initial[name] = query[name]
+        for name in ("visited_tiles", "other_tiles_map", "other_tiles"):
+            self._bound_fields_cache.pop(name, None)
+
+    def _clean_visits(self, cleaned):
+        visits = dict.fromkeys(self.tile_values[v] for v in cleaned.get("visited_tiles", []))
+        other = cleaned.get("other_tiles")
+        if other:
+            key = cleaned.get("other_tiles_map")
+            if not key and len(self.visit_maps) == 1:
+                key = next(iter(self.visit_maps))
+            if not key:
+                self.add_error("other_tiles_map", "Choose a map for the other tiles.")
+                return
+            try:
+                for pair in other.split(";"):
+                    q, r = pair.split(",")
+                    visits[(self.visit_maps[key], *_coordinates(q, r))] = None
+            except ValueError:
+                self.add_error(
+                    "other_tiles", "Enter two whole numbers for each tile, for example 2,-1."
+                )
+                return
+        if len(visits) > MAX_VISITED_TILES:
+            self.add_error("visited_tiles", f"Pick up to {MAX_VISITED_TILES} tiles.")
+        cleaned["visits"] = list(visits)
+
     def initial_from_payload(self, payload):
         """Fill an unbound form from a table update payload."""
+        if payload.get("visited_tiles"):
+            self.select_tiles(
+                [f"{t['map_id']}:{t['q']}:{t['r']}" for t in payload["visited_tiles"]]
+            )
         if self.map_on and payload.get("locations"):
             places = self.fields["locations"].queryset.filter(pk__in=payload["locations"])
             self.initial["locations"] = list(places.values_list("pk", flat=True))
@@ -610,6 +719,8 @@ class WrapupForm(forms.Form):
             self.add_error(None, FIX_ROWS)
         if self.split_missing:
             self.add_error(None, NO_PARCEL)
+        if "visited_tiles" in self.fields:
+            self._clean_visits(cleaned)
         self._check_splits(cleaned)
         return cleaned
 
@@ -772,5 +883,6 @@ class WrapupForm(forms.Form):
                     data.points[char] = points
         if self.map_on:
             kind = cleaned.get("credit_kind") or LocationCredit.Kind.DISCOVERED
+            data.visits = cleaned.get("visits", [])
             data.map_credits = [(loc, kind) for loc in cleaned.get("locations", [])]
         return data
