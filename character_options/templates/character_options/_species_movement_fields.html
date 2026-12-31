@@ -14,3 +14,16 @@
 {% with swim=form.swim_speed swim_walk=form.swim_walk %}{% include "character_options/_speed_row.html" with number=swim box=swim_walk kind="swim" %}{% endwith %}
 {% with fly=form.fly_speed fly_walk=form.fly_walk %}{% include "character_options/_speed_row.html" with number=fly box=fly_walk kind="fly" %}{% endwith %}
 {% with climb=form.climb_speed climb_walk=form.climb_walk %}{% include "character_options/_speed_row.html" with number=climb box=climb_walk kind="climb" %}{% endwith %}
+<fieldset class="mb-3">
+  <legend class="form-label fs-6">Usual height and weight</legend>
+  <div class="row g-2">
+    {% for field in form.visible_fields %}{% if "usual_" in field.name %}
+    <div class="col-6">
+      <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
+    </div>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="form-text">A guide for players, not a rule. 48 inches is 4 ft.</div>
+</fieldset>

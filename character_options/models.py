@@ -54,6 +54,10 @@ class Species(CharacterOption):
     srd_edited = models.BooleanField(default=False, db_default=False)
 
     speed = models.PositiveSmallIntegerField(null=True, blank=True)
+    usual_height_min_in = models.PositiveSmallIntegerField(null=True, blank=True)
+    usual_height_max_in = models.PositiveSmallIntegerField(null=True, blank=True)
+    usual_weight_min_lb = models.PositiveSmallIntegerField(null=True, blank=True)
+    usual_weight_max_lb = models.PositiveSmallIntegerField(null=True, blank=True)
     sizes = models.JSONField(default=list, blank=True, db_default=[])
     speeds = models.JSONField(default=dict, blank=True, db_default={})
     portrait_set = models.CharField(max_length=32, blank=True, default="", db_default="")

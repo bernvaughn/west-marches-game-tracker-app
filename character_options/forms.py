@@ -7,6 +7,7 @@ from character_options.editions import BOTH, EDITION_CHOICES
 from character_options.kinds import get_kind
 from character_options.models import HIT_DICE
 from character_options.services import create_option
+from character_options.srd_edits import RANGE_FIELDS
 from player_characters import portraits
 
 EDITION_HELP = (
@@ -24,6 +25,17 @@ def edition_field():
         label="Edition",
         help_text=EDITION_HELP,
         widget=forms.Select(attrs={"class": "form-select", "aria-describedby": "id_edition_help"}),
+    )
+
+
+def _range_field(label, maximum):
+    """Return an optional whole-number box for one end of a usual range."""
+    return forms.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=maximum,
+        label=label,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
     )
 
 
@@ -88,6 +100,11 @@ class OptionForm(forms.Form):
         widget=forms.CheckboxSelectMultiple(attrs={"aria-describedby": "id_sizes_help"}),
     )
 
+    usual_height_min_in = _range_field("Lowest height (inches)", 360)
+    usual_height_max_in = _range_field("Highest height (inches)", 360)
+    usual_weight_min_lb = _range_field("Lowest weight (lb)", 5000)
+    usual_weight_max_lb = _range_field("Highest weight (lb)", 5000)
+
     portrait_set = forms.ChoiceField(
         choices=[("", "Same name as the species"), *portraits.SPECIES_SETS],
         required=False,
@@ -131,6 +148,8 @@ class OptionForm(forms.Form):
             elif kind_slug == "species":
                 self.fields["speed"].initial = instance.speed
                 self.fields["portrait_set"].initial = instance.portrait_set
+                for name in RANGE_FIELDS:
+                    self.fields[name].initial = getattr(instance, name)
                 self.fields["sizes"].initial = list(instance.sizes or [])
                 stored = instance.speeds if isinstance(instance.speeds, dict) else {}
                 for speed_kind, _label in movement.SPEED_KINDS:
@@ -145,6 +164,8 @@ class OptionForm(forms.Form):
             del self.fields["speed"]
             del self.fields["portrait_set"]
             del self.fields["sizes"]
+            for name in RANGE_FIELDS:
+                del self.fields[name]
             for speed_kind, _label in movement.SPEED_KINDS:
                 del self.fields[f"{speed_kind}_speed"]
                 del self.fields[f"{speed_kind}_walk"]
@@ -171,6 +192,20 @@ class OptionForm(forms.Form):
         cleaned = super().clean()
         if self.kind_slug != "species":
             return cleaned
+        for noun, low, high in (
+            ("height", "usual_height_min_in", "usual_height_max_in"),
+            ("weight", "usual_weight_min_lb", "usual_weight_max_lb"),
+        ):
+            lowest, highest = cleaned.get(low), cleaned.get(high)
+            if low in self.errors or high in self.errors:
+                continue
+            if (lowest is None) != (highest is None):
+                self.add_error(
+                    high if lowest is not None else low,
+                    f"Enter both the lowest and highest {noun}, or neither.",
+                )
+            elif lowest is not None and lowest > highest:
+                self.add_error(low, f"The lowest {noun} must not be above the highest.")
         raw = {}
         for kind, _label in movement.SPEED_KINDS:
             feet = cleaned.get(f"{kind}_speed")
@@ -205,7 +240,9 @@ class OptionForm(forms.Form):
                 self.instance.speed = self.cleaned_data["speed"]
                 self.instance.sizes = self.cleaned_data["sizes"]
                 self.instance.speeds = self.cleaned_data["speeds"]
-                update_fields.extend(["portrait_set", "speed", "sizes", "speeds"])
+                for name in RANGE_FIELDS:
+                    setattr(self.instance, name, self.cleaned_data[name])
+                update_fields.extend(["portrait_set", "speed", "sizes", "speeds", *RANGE_FIELDS])
             if commit:
                 self.instance.save(update_fields=update_fields)
             return self.instance
@@ -225,5 +262,9 @@ class OptionForm(forms.Form):
                 option.speed = self.cleaned_data["speed"]
                 option.sizes = self.cleaned_data["sizes"]
                 option.speeds = self.cleaned_data["speeds"]
-                option.save(update_fields=["portrait_set", "speed", "sizes", "speeds"])
+                for name in RANGE_FIELDS:
+                    setattr(option, name, self.cleaned_data[name])
+                option.save(
+                    update_fields=["portrait_set", "speed", "sizes", "speeds", *RANGE_FIELDS]
+                )
             return option
