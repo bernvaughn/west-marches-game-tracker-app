@@ -12,7 +12,7 @@ from agent_access.tokens import create_token
 from map.models import Encounter, FoundMark, HexMap, Location, Tile, TileVisit
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("STORY")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2418")]
 
 
 def _structured(res):
