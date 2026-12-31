@@ -7,7 +7,11 @@ from scripts.flow_checks.flow_7_gm import (
     expected_for,
     filter_expected,
     money,
+    owned_qty,
+    parse_inv_qty,
     pk_in,
+    reward_confirmation,
+    selected_all,
 )
 
 
@@ -120,3 +124,52 @@ def test_coin_reader_ignores_full_unit_name():
 
     for text in ("COINS 60 gpgold pieces", "COINS 60 gp\ngold pieces", "COINS 60 gp"):
         assert money(text) == 60
+
+
+@pytest.mark.story("U1660")
+@pytest.mark.parametrize(
+    ("text", "qty"),
+    [
+        ("5 sheets", 5),
+        ("×2 (1 available)", 2),
+        ("3 of 10 sheets", 10),
+        ("×1 of ×1,200", 1200),
+        ("(3 available)", None),
+        (None, None),
+    ],
+)
+def test_inventory_reads_the_owned_total(text, qty):
+    assert parse_inv_qty(text) == qty
+
+
+@pytest.mark.story("U1660")
+def test_inventory_counts_groups_without_repeating_junk():
+    rows = [
+        {"name": "Wolf pelt", "group": "pack", "qty": "3 pelts"},
+        {"name": "Wolf pelt", "group": "junk", "qty": "1 of 3 pelts"},
+        {"name": "Longsword", "group": "worn", "qty": "×1"},
+        {"name": "Longsword", "group": "pack", "qty": "×2"},
+        {"name": "Rope", "group": "junk", "qty": "2 lengths"},
+    ]
+    assert owned_qty(rows, "Wolf pelt") == 3
+    assert owned_qty(rows, "Longsword") == 3
+    assert owned_qty(rows, "Rope") == 2
+    assert owned_qty(rows, "Missing") is None
+
+
+@pytest.mark.story("U36")
+def test_select_all_requires_all_three_messages():
+    assert selected_all(3, 3)
+    assert not selected_all(2, 3)
+    assert not selected_all(2, 2)
+    assert not selected_all(0, 0)
+
+
+@pytest.mark.story("U1530")
+def test_reward_confirmation_checks_page_and_delivery():
+    url = "/c/demo/characters/1/rewards/"
+    flash = "Request sent to your game master and the club admins."
+    assert reward_confirmation(200, url, flash)
+    assert not reward_confirmation(200, url, "Please correct the errors below.")
+    assert not reward_confirmation(200, url + "ask/", flash)
+    assert not reward_confirmation(500, url, flash)
