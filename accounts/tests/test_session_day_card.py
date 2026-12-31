@@ -200,7 +200,8 @@ def _guest_table_with_returned_update(club, player, game_master, note="Add the l
     return table
 
 
-def test_sent_back_update_shows_badge_and_note(club, player, character, game_master, login):
+@patch("django.utils.timezone.now", return_value=MIDDAY)
+def test_sent_back_update_shows_badge_and_note(_now, club, player, character, game_master, login):
     _guest_table_with_returned_update(club, player, game_master)
     url = reverse("accounts:player_dashboard", args=[club.slug])
     body = login(player).get(url).content.decode()
@@ -209,7 +210,8 @@ def test_sent_back_update_shows_badge_and_note(club, player, character, game_mas
     assert "Not done" not in body.split("Wrap up")[1].split("</li>")[0]
 
 
-def test_sent_again_clears_sent_back(club, player, character, game_master, login):
+@patch("django.utils.timezone.now", return_value=MIDDAY)
+def test_sent_again_clears_sent_back(_now, club, player, character, game_master, login):
     from play_sessions.models import TableUpdate
 
     table = _guest_table_with_returned_update(club, player, game_master)
@@ -224,7 +226,8 @@ def test_sent_again_clears_sent_back(club, player, character, game_master, login
     assert "Game master note" not in card
 
 
-def test_approved_update_drops_sent_back(club, player, character, game_master, login):
+@patch("django.utils.timezone.now", return_value=MIDDAY)
+def test_approved_update_drops_sent_back(_now, club, player, character, game_master, login):
     table = _guest_table_with_returned_update(club, player, game_master)
     _wrap(table, game_master)
     url = reverse("accounts:player_dashboard", args=[club.slug])
