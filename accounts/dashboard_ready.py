@@ -711,6 +711,24 @@ class ReadyDashboardProvider(BaseDashboardProvider):
         )
         # Optional rows live outside ``rows``, so no count or badge sees them.
         optional_rows = []
+        if (
+            life.can_act(character)
+            and membership is not None
+            and character.owner_id == membership.pk
+            and not hints.dismissed_at(membership, "todo:describe", character)
+        ):
+            step = setup.describe_step(character, show_bonus=True)
+            optional_rows.append(
+                {
+                    "key": step.key,
+                    "label": step.label,
+                    "url": step.url,
+                    "optional": True,
+                    "done": step.done,
+                    "dismiss_key": "todo:describe",
+                    "character": character,
+                }
+            )
         if has_potions:
             url = reverse("accounts:quick_action_buy_potions", args=[club.slug])
             optional_rows.append(

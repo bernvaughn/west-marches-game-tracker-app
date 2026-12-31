@@ -465,6 +465,7 @@ class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
                 "title": f"Edit {character.name}",
                 "character": character,
                 "current": edit_current_values(form),
+                "describe_bonus": describe_bonus.owner_points(character, request.user),
             },
         )
 
@@ -501,6 +502,7 @@ class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
                 "title": f"Edit {character.name}",
                 "character": character,
                 "current": edit_current_values(form),
+                "describe_bonus": describe_bonus.owner_points(character, request.user),
             },
         )
 

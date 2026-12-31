@@ -2,8 +2,11 @@
 _appearance_fields: height, weight and physical description in one group.
 Context: form (required).
 {% endcomment %}
-<fieldset class="wm-appearance" aria-describedby="appearance-guide">
+<fieldset id="form-appearance" class="wm-appearance" aria-describedby="appearance-guide{% if describe_bonus.appearance %} appearance-bonus{% endif %}">
   <legend>Appearance</legend>
+  {% if describe_bonus.appearance %}
+  <p id="appearance-bonus" class="form-text">Earn {{ describe_bonus.appearance }} downtime point{{ describe_bonus.appearance|pluralize }} for filling this in. Fill in height, weight and at least 20 characters of physical description.</p>
+  {% endif %}
   <fieldset class="wm-appearance-height">
     <legend>Height</legend>
     <div class="d-flex flex-wrap gap-3">

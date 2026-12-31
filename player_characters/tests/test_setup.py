@@ -72,7 +72,7 @@ def test_registry_applicability(club, in_setup, is_caster, level, has_template):
         expected += ["hit_points"]
     if is_caster:
         expected += ["spells"]
-    expected += ["about"]
+    expected += ["describe", "about"]
 
     rows = {row.key: row for row in setup.steps(character)}
     assert list(rows) == expected
@@ -120,6 +120,9 @@ def test_redirect_after_save(in_setup, rf):
     _fill_scores(in_setup)
     in_setup.description = "From the coast."
     in_setup.save(update_fields=["description"])
+    assert setup.next_step(in_setup).key == "describe"
+    in_setup.physical_description = "Tall"
+    in_setup.save(update_fields=["physical_description"])
     assert setup.next_step(in_setup) is None
     assert setup.redirect_after_save(request, in_setup, "abilities", fallback).url == setup.hub_url(
         in_setup
@@ -207,9 +210,9 @@ def test_progress_tag(rf, player, other_player, in_setup):
     request.user = player
     tag = '{% setup_progress character "abilities" %}'
     html = _render_tag(tag, request, in_setup)
-    assert "Step 3 of 4: Ability scores" in html
+    assert "Step 3 of 5: Ability scores" in html
     assert 'aria-label="Setup progress"' in html
-    assert '<progress max="4" value="3"' in html
+    assert '<progress max="5" value="3"' in html
     assert setup.hub_url(in_setup) in html
     assert _render_tag('{% setup_progress character "unknown" %}', request, in_setup) == ""
 

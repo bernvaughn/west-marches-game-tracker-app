@@ -2,6 +2,7 @@
 
 import pytest
 from django.template.loader import render_to_string
+from django.test import RequestFactory
 from django.utils import timezone
 
 from accounts.dashboard_ready import _levelup_rows, build_ready, todo_count
@@ -29,7 +30,9 @@ def _keys(result, name="display_rows"):
 
 def _html(club, result):
     return render_to_string(
-        "accounts/_dashboard_ready.html", {"club": club, "provider_context": result}
+        "accounts/_dashboard_ready.html",
+        {"club": club, "provider_context": result},
+        request=RequestFactory().get("/"),
     )
 
 

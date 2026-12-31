@@ -121,5 +121,6 @@ def about(request, club_slug, pk):
             "form": form,
             "sheet_url": sheet_url,
             "title": "About your character",
+            "describe_bonus": describe_bonus.owner_points(character, request.user),
         },
     )

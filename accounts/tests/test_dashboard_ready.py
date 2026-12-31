@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts import hints
 from accounts.dashboard_providers import get_provider
 from accounts.features import set_feature
 from accounts.models import Club, Membership, User
@@ -180,6 +181,7 @@ def test_provider_attributes(club, player, character, login):
 @pytest.mark.story("U173")
 def test_hidden_when_no_session_and_no_rows(club, player, character, login, club_features_off):
     club_features_off(club, "shops")
+    hints.dismiss(_membership(player, club), "todo:describe", character)
     content = _dashboard_get(login, player, club).content.decode()
     root = re.search(r'<div\s+id="dashboard-card-ready"[^>]*>', content)
     assert root and re.search(r"\shidden\s*(>|\s)", root.group(0))
@@ -599,7 +601,7 @@ def test_query_count_no_query_per_row_with_stall(club, player, character, item, 
     character.save(update_fields=["char_class"])
     StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
 
-    bound = 42  # the unworn armour row adds a worn-state read and an item read
+    bound = 43  # Include the club bonus amounts for the optional description.
     with CaptureQueriesContext(connection) as ctx:
         _ready_result(club, player, character)
     assert len(ctx.captured_queries) <= bound, f"too many queries: {len(ctx.captured_queries)}"
@@ -900,6 +902,7 @@ def test_dashboard_partial_ready(club, player, character, login):
         description="Bold",
     )
     OutsideRewardsDismissal.objects.create(character=eria)
+    hints.dismiss(membership2, "todo:describe", eria)
     c.force_login(user2)
     resp = c.get(reverse("accounts:dashboard_partial", args=[club2.slug, "ready"]))
     assert resp.status_code == 200
@@ -1424,8 +1427,7 @@ def potions_on(monkeypatch):
 def test_optional_potions_row_shows(club, player, character, potions_on):
     result = _ready_result(club, player, character)
     url = reverse("accounts:quick_action_buy_potions", args=[club.slug])
-    assert [r["key"] for r in result["optional_rows"]] == ["buy_potions"]
-    row = result["optional_rows"][0]
+    row = next(r for r in result["optional_rows"] if r["key"] == "buy_potions")
     assert row["optional"] is True
     assert row["label"] == "Buy healing potions"
     assert row["modal_url"] == url
@@ -1477,6 +1479,7 @@ def test_optional_row_absent_without_potions(
 ):
     club_features_off(club, "shops")
     monkeypatch.setattr("accounts.dashboard_ready.has_healing_potions", lambda *a: False)
+    hints.dismiss(_membership(player, club), "todo:describe", character)
     assert _ready_result(club, player, character)["optional_rows"] == []
     content = _dashboard_get(login, player, club).content.decode()
     root = re.search(r'<div\s+id="dashboard-card-ready"[^>]*>', content)
@@ -1662,3 +1665,45 @@ def test_dismiss_hint_htmx_triggers_todo_reload(club, player, login):
     )
     assert resp.status_code == 200
     assert resp["HX-Trigger"] == "todoChanged"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2424")
+def test_describe_is_optional_and_dismissible(club, player, character, login):
+    label = "Describe your character: earn up to 2 downtime points"
+    ready = _ready_result(club, player, character)
+    row = next(row for row in ready["optional_rows"] if row["key"] == "describe")
+    assert row["label"] == label
+    assert row["optional"] and not row["done"]
+    assert (
+        row["url"]
+        == reverse("characters:setup_about", args=[club.slug, character.pk]) + "#form-appearance"
+    )
+    assert ready["total"] == len(ready["rows"])
+    assert all(item["key"] != "describe" for item in ready["rows"])
+    html = _dashboard_get(login, player, club).content.decode()
+    assert label in html
+    assert 'data-hint="todo:describe"' in html
+
+    character.height_in = 60
+    character.appearance_bonus_given = True
+    character.save()
+    ready = _ready_result(club, player, character)
+    row = next(row for row in ready["optional_rows"] if row["key"] == "describe")
+    assert row["done"]
+    assert row["label"] == "Describe your character: earn up to 1 downtime point"
+    html = _dashboard_get(login, player, club).content.decode()
+    assert re.search(
+        r'data-hint="todo:describe".*?<span>Done</span>.*?name="character" value="'
+        + str(character.pk)
+        + '"',
+        html,
+        re.S,
+    )
+    response = login(player).post(
+        reverse("accounts:dismiss_hint", args=[club.slug]),
+        {"key": row["dismiss_key"], "character": character.pk},
+    )
+    assert response.status_code == 302
+    assert "Describe your character" not in _dashboard_get(login, player, club).content.decode()
+    assert not hints.dismissed_at(_membership(player, club), "todo:describe")
