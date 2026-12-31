@@ -185,7 +185,10 @@ class AppearanceFields(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if "height_feet" not in self.fields or self.errors.keys() & {"height_feet", "height_inches"}:
+        if "height_feet" not in self.fields or self.errors.keys() & {
+            "height_feet",
+            "height_inches",
+        }:
             return cleaned
         feet = cleaned.get("height_feet")
         inches = cleaned.get("height_inches")
