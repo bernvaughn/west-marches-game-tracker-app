@@ -286,6 +286,13 @@ ENTRIES = (
         "seed_srd_features --club {slug} --apply",
     ),
     Entry(
+        "srd_species_appearance",
+        "seed_srd_features",
+        _d("2026-12-31"),
+        "Usual height and weight on species",
+        "seed_srd_features --club {slug} --apply",
+    ),
+    Entry(
         "srd_weapon_mastery",
         "seed_srd_features",
         _d("2026-12-21"),

@@ -50,6 +50,8 @@ def _fill(club, tag):
         name=f"Hero {tag}",
         physical_description=f"Cloak {tag}",
         appearance_bonus_given=True,
+        height_in=62,
+        weight_lb=150,
         personality_traits=f"Brave {tag}",
         ideals=f"Freedom {tag}",
         bonds=f"Sister {tag}",
@@ -109,6 +111,7 @@ def test_zip_holds_no_secrets_and_no_other_club(club, other_club):
     zf = _zip(build_export(club))
     characters = json.loads(zf.read("data/player_characters.character.json"))
     assert [row["fields"]["physical_description"] for row in characters] == ["Cloak a"]
+    assert [(r["fields"]["height_in"], r["fields"]["weight_lb"]) for r in characters] == [(62, 150)]
     fields = characters[0]["fields"]
     assert fields["appearance_bonus_given"] is True
     assert fields["personality_bonus_given"] is False

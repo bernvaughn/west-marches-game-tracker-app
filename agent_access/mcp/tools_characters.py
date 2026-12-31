@@ -49,6 +49,8 @@ def get_character(
       `level` is the total level (the sum of all class levels). `char_class` is the
       name of the first class only.
     - `physical_description` = what the character looks like, as plain text.
+    - `height_in` (whole inches) and `weight_lb` (whole pounds) = the character's height
+      and weight, or null when not set.
     - `personality_traits`, `ideals`, `bonds`, `flaws` = plain text. Only for the owner, a GM
       or a club admin; other connections do not get these keys.
     - `classes` = every class, first class first: `{class_id, class_name, level,
@@ -168,6 +170,8 @@ def get_character(
         "id": character.pk,
         "name": character.name,
         "physical_description": character.physical_description,
+        "height_in": character.height_in,
+        "weight_lb": character.weight_lb,
         "owner_display_name": character.owner.user.display_name,
         "status": character_status(character),
         "died_on": character.died_on.isoformat() if character.died_on else None,
