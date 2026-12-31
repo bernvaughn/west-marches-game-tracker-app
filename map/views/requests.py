@@ -28,6 +28,7 @@ from ..visibility import (
     resolve_view,
     visible_positions,
 )
+from .core import tile_title
 
 LOCATION_KINDS = {
     LocationCredit.Kind.DISCOVERED,
@@ -100,16 +101,27 @@ def _annotate_tile(req):
     req.tile_r = req.r if req.q is not None else (src.r if src else None)
 
 
-def _visit_place_label(request, hex_map, q, r):
-    """Subtitle for a visit form. Names only the locations this viewer may see."""
+def _visit_place(request, hex_map, q, r):
+    """Title and subtitle for a visit form. Names only what this viewer may know."""
     if q is None or r is None:
-        return hex_map.name
-    reveal = location_reveal(hex_map, resolve_view(request, hex_map))
-    locations = Location.objects.filter(tile__map=hex_map, tile__q=q, tile__r=r).order_by("pk")
-    names = [loc.name for loc in locations if reveal is None or loc.pk in reveal["found"]]
-    if names:
-        return f"{join_names(names)}, {hex_map.name}"
-    return f"{hex_map.name}, tile ({q}, {r})"
+        return "Request a visit", hex_map.name
+    subtitle = f"{hex_map.name}, tile ({q}, {r})"
+    view = resolve_view(request, hex_map)
+    if view["visible"] is not None and (q, r) not in view["visible"]:
+        return f"Request a visit: {tile_title(None, [], [])}", subtitle
+    tile = (
+        Tile.objects.for_club(request.club)
+        .filter(map=hex_map, q=q, r=r)
+        .prefetch_related("locations")
+        .first()
+    )
+    locations = sorted(tile.locations.all(), key=lambda loc: loc.pk) if tile else []
+    placeholders = []
+    reveal = location_reveal(hex_map, view)
+    if reveal is not None:
+        placeholders = [loc for loc in locations if loc.pk in reveal["placeholders"]]
+        locations = [loc for loc in locations if loc.pk in reveal["found"]]
+    return f"Request a visit: {tile_title(tile, locations, placeholders)}", subtitle
 
 
 @club_member_required
@@ -153,15 +165,16 @@ def visit_new(request, club_slug, map_id):
                 **_default_character(request),
             },
         )
+    title, subtitle = _visit_place(request, hex_map, gq, gr)
     return render(
         request,
         "map/requests/form.html",
         {
             "club": request.club,
             "form": form,
-            "title": "Request a visit",
+            "title": title,
             "hex_map": hex_map,
-            "subtitle": _visit_place_label(request, hex_map, gq, gr),
+            "subtitle": subtitle,
             "has_characters": chars.exists(),
         },
     )

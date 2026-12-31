@@ -90,7 +90,8 @@ def get_character(
       advantage. An advantage line has amount null.
       Each pick and each granted feature carries `parts`.
 
-    Never returns: owner email, character `description`, `created_by`, `source_message`.
+    Never returns: owner email, character `description` (the player's "Additional details"
+    box), `created_by`, `source_message`.
     A history entry's `note` is blanked on entries that have a `source_message` (it may refer
     to a private message).
     """
