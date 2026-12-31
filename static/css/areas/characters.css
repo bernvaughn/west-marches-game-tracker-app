@@ -83,11 +83,11 @@
 }
 .wm-sheet-header h1 { font-family: var(--wm-font-heading); font-size: var(--wm-text-3xl); margin: 0; line-height: 1.15; }
 .wm-sheet-header p { margin: var(--wm-space-1) 0 0; color: var(--wm-text-muted); }
-.wm-sheet-physical {
+.wm-sheet-about-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.wm-sheet-physical.is-clamped {
+.wm-sheet-about-text.is-clamped {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 6;

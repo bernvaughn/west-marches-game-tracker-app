@@ -12,14 +12,27 @@ from player_characters import setup
 from player_characters.access import can_edit_character
 from player_characters.character_forms import (
     WEIGHT_WIDGET,
+    AboutTextWidget,
     AppearanceFields,
-    PhysicalDescriptionWidget,
     _dropdown,
     _dropdown_with_other,
 )
-from player_characters.models import ALIGNMENT_CHOICES, OTHER, PRONOUNS_CHOICES, Character
+from player_characters.models import (
+    ALIGNMENT_CHOICES,
+    OTHER,
+    PERSONALITY_FIELDS,
+    PRONOUNS_CHOICES,
+    Character,
+)
 
-FIELDS = ["pronouns", "alignment", "weight_lb", "physical_description", "description"]
+FIELDS = [
+    "pronouns",
+    "alignment",
+    "weight_lb",
+    "physical_description",
+    *PERSONALITY_FIELDS,
+    "description",
+]
 
 
 class AboutForm(AppearanceFields, forms.ModelForm):
@@ -47,7 +60,11 @@ class AboutForm(AppearanceFields, forms.ModelForm):
     class Meta:
         model = Character
         fields = FIELDS
-        widgets = {"weight_lb": WEIGHT_WIDGET, "physical_description": PhysicalDescriptionWidget}
+        widgets = {
+            "weight_lb": WEIGHT_WIDGET,
+            "physical_description": AboutTextWidget,
+            **{name: AboutTextWidget(count_from=1800, rows=3) for name in PERSONALITY_FIELDS},
+        }
 
     field_order = ["pronouns", "pronouns_freetext", *FIELDS[1:]]
 

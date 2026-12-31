@@ -4,6 +4,7 @@ from typing import Any
 
 from django.db.models import Prefetch
 
+from accounts.permissions import can_view_inventory
 from character_build import build
 from character_build.training import Training
 from items.models import Item
@@ -11,7 +12,7 @@ from ledger.coins import format_coins
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import coin_balance, item_quantities
 from player_characters.classes import class_rows, class_summary, prefetch_classes
-from player_characters.models import Character
+from player_characters.models import PERSONALITY_FIELDS, Character
 
 from .paging import paginate
 from .server import ToolError, agent_tool
@@ -50,6 +51,8 @@ def get_character(
     - `physical_description` = what the character looks like, as plain text.
     - `height_in` (whole inches) and `weight_lb` (whole pounds) = the character's height
       and weight, or null when not set.
+    - `personality_traits`, `ideals`, `bonds`, `flaws` = plain text. Only for the owner, a GM
+      or a club admin; other connections do not get these keys.
     - `classes` = every class, first class first: `{class_id, class_name, level,
       is_first}`. `class_id` is null for a custom first class. `level` is null when
       the total level is blank. `class_summary` is the first class name for a single
@@ -163,7 +166,7 @@ def get_character(
             }
         )
 
-    return {
+    result = {
         "id": character.pk,
         "name": character.name,
         "physical_description": character.physical_description,
@@ -196,3 +199,6 @@ def get_character(
         "limit": history_meta["limit"],
         "build": build_block(character, training=training),
     }
+    if can_view_inventory(ctx.user, character):
+        result.update({name: getattr(character, name) for name in PERSONALITY_FIELDS})
+    return result

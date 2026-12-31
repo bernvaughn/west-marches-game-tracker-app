@@ -51,6 +51,10 @@ def _fill(club, tag):
         physical_description=f"Cloak {tag}",
         height_in=62,
         weight_lb=150,
+        personality_traits=f"Brave {tag}",
+        ideals=f"Freedom {tag}",
+        bonds=f"Sister {tag}",
+        flaws=f"Greedy {tag}",
     )
     Item.objects.create(club=club, name=f"Sword {tag}")
     AgentConnection.objects.create(
@@ -102,6 +106,13 @@ def test_zip_holds_no_secrets_and_no_other_club(club, other_club):
     characters = json.loads(zf.read("data/player_characters.character.json"))
     assert [row["fields"]["physical_description"] for row in characters] == ["Cloak a"]
     assert [(r["fields"]["height_in"], r["fields"]["weight_lb"]) for r in characters] == [(62, 150)]
+    fields = characters[0]["fields"]
+    assert [fields[k] for k in ("personality_traits", "ideals", "bonds", "flaws")] == [
+        "Brave a",
+        "Freedom a",
+        "Sister a",
+        "Greedy a",
+    ]
     names = zf.namelist()
     assert "manifest.json" in names and "people.json" in names
     text = "".join(zf.read(n).decode() for n in names)

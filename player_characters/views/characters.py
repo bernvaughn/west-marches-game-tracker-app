@@ -433,9 +433,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
 
 def _edit_setup_key(character, origin_was_done):
     """Name the setup step that an edit-page save completes."""
-    if origin_was_done and (
-        character.description.strip() or character.physical_description.strip()
-    ):
+    if origin_was_done and character.has_about_text():
         return "about"
     return "origin"
 

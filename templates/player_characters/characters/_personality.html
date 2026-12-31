@@ -1,0 +1,16 @@
+{% if can_view %}
+  {% with entries=character.personality_entries %}
+    {% if entries %}
+      <section class="wm-sheet-box wm-sheet-full no-print" aria-labelledby="sheet-personality">
+        <h2 class="wm-sheet-box-title" id="sheet-personality">Personality</h2>
+        {% if is_owner %}<p class="wm-sheet-note">Only you and the GMs see this.</p>{% endif %}
+        {% for name, label, text in entries %}
+          <h3 class="h6 mt-2 mb-1" id="sheet-{{ name }}-heading">{{ label }}</h3>
+          {% include "player_characters/characters/_about_text.html" with key=name text=text heading_id="sheet-"|add:name|add:"-heading" %}
+        {% endfor %}
+      </section>
+    {% elif can_edit %}
+      <a class="wm-sheet-full small no-print" href="{% url 'characters:edit' club.slug character.pk %}#id_personality_traits">Add personality, ideals, bonds and flaws</a>
+    {% endif %}
+  {% endwith %}
+{% endif %}

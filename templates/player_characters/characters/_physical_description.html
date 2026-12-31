@@ -5,8 +5,7 @@
     <h2 class="wm-sheet-box-title" id="sheet-physical-description">Appearance</h2>
     {% if line %}<p class="mb-1" id="sheet-appearance-line">{{ line }}</p>{% endif %}
     {% if character.physical_description %}
-    <div class="wm-sheet-physical" id="sheet-physical-text">{{ character.physical_description }}</div>
-    <button type="button" class="btn btn-link btn-sm p-0" aria-expanded="false" aria-controls="sheet-physical-text" data-wm-show-more hidden>Show more</button>
+      {% include "player_characters/characters/_about_text.html" with key="physical" text=character.physical_description heading_id="sheet-physical-description" %}
     {% endif %}
   </section>
 {% elif can_edit %}
