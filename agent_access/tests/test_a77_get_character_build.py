@@ -154,6 +154,8 @@ def test_existing_keys_unchanged(call, secret, character):
         "classes",
         "class_summary",
         "physical_description",
+        "height_in",
+        "weight_lb",
         "personality_traits",
         "ideals",
         "bonds",

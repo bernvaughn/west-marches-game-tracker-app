@@ -67,6 +67,7 @@ class Command(BaseCommand):
         total_filled_hit_dice = 0
         total_filled_speeds = 0
         total_filled_sizes = 0
+        total_filled_appearance = 0
         total_kept_edited = 0
         for club in clubs:
             self.stdout.write(f"Seeding SRD features for club '{club.name}' ({club.slug})")
@@ -94,6 +95,8 @@ class Command(BaseCommand):
             total_filled_speeds += report.filled_speeds
             self.stdout.write(f"  Filled sizes: {report.filled_sizes}")
             total_filled_sizes += report.filled_sizes
+            self.stdout.write(f"  Filled usual height and weight: {report.filled_appearance}")
+            total_filled_appearance += report.filled_appearance
             if report.created_species:
                 names = ", ".join(report.created_species)
                 self.stdout.write(f"  Created species: {len(report.created_species)} ({names})")
@@ -123,6 +126,7 @@ class Command(BaseCommand):
             self.stdout.write(f"  Filled hit dice: {total_filled_hit_dice}")
             self.stdout.write(f"  Filled speeds: {total_filled_speeds}")
             self.stdout.write(f"  Filled sizes: {total_filled_sizes}")
+            self.stdout.write(f"  Filled usual height and weight: {total_filled_appearance}")
             self.stdout.write(f"  Created species: {total_created_species}")
             self.stdout.write(f"  Kept edited SRD rows: {total_kept_edited}")
             self.stdout.write(f"  Skipped (already there): {total_skipped}")

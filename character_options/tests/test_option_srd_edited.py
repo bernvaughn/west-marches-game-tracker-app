@@ -34,8 +34,16 @@ def _same(row, **extra):
     data = {"name": row.name, "edition": row.edition}
     if isinstance(row, Species):
         data["sizes"] = row.sizes
-        if row.speed is not None:
-            data["speed"] = row.speed
+        for field in (
+            "speed",
+            "usual_height_min_in",
+            "usual_height_max_in",
+            "usual_weight_min_lb",
+            "usual_weight_max_lb",
+        ):
+            value = getattr(row, field)
+            if value is not None:
+                data[field] = value
     if isinstance(row, CharacterClass) and row.hit_die:
         data["hit_die"] = row.hit_die
     data.update(extra)
