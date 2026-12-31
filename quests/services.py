@@ -1,11 +1,8 @@
-import logging
-
 from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
 from accounts.features import feature_enabled
-from downtime.services import InsufficientPoints
 from downtime.services import award as downtime_award
 from items.services import StackedPricingService
 from items.unit_notes import with_unit_summary
@@ -14,8 +11,6 @@ from player_characters import life
 from player_characters.models import Character
 
 from .models import Quest, QuestCompletion
-
-logger = logging.getLogger(__name__)
 
 
 class QuestError(Exception):
@@ -132,15 +127,7 @@ def turn_in(quest, character, actor, today=None):
         completion = QuestCompletion.objects.create(quest=quest, character=character, date=today)
         if downtime_points:
             if feature_enabled(character.club, "downtime"):
-                downtime_award(
-                    character,
-                    downtime_points,
-                    note=f"Reward for quest {quest.name}",
-                    by=actor,
-                    kind="award",
-                    source=f"quest:{completion.pk}",
-                    club=quest.club,
-                )
+                pay_quest_points(completion, downtime_points, actor)
             else:
                 # Downtime off: record the reward, pay it on switch-on.
                 completion.held_downtime_points = downtime_points
@@ -246,35 +233,14 @@ def needed_by_open_quests(character, today=None):
     return needed
 
 
-def pay_held_quest_points(club, by=None):
-    """Pay held quest downtime points for a club when downtime comes back on.
-
-    For each QuestCompletion with a hold, pay the held points and clear it.
-    Idempotent: a second run finds nothing held. On InsufficientPoints the hold
-    is left in place and the failure is logged.
-    """
-    with transaction.atomic():
-        completions = (
-            QuestCompletion.objects.for_club(club)
-            .filter(held_downtime_points__gt=0)
-            .select_for_update()
-            .order_by("pk")
-        )
-        for completion in completions:
-            pts = completion.held_downtime_points
-            try:
-                downtime_award(
-                    completion.character,
-                    pts,
-                    note=f"Reward for quest {completion.quest.name}",
-                    by=by,
-                    kind="award",
-                    source=f"quest:{completion.pk}",
-                    club=completion.quest.club,
-                )
-            except InsufficientPoints as e:
-                # Leave the hold in place; try again next time.
-                logger.warning("Held quest payout failed for %s: %s", completion, e)
-                continue
-            completion.held_downtime_points = 0
-            completion.save(update_fields=["held_downtime_points"])
+def pay_quest_points(completion, points, by):
+    """Write the same reward for immediate and delayed payouts."""
+    downtime_award(
+        completion.character,
+        points,
+        note=f"Reward for quest {completion.quest.name}",
+        by=by,
+        kind="award",
+        source=f"quest:{completion.pk}",
+        club=completion.quest.club,
+    )

@@ -8,6 +8,7 @@ from .models import (
     AdventurePrompt,
     AdventureRun,
     AdventureRunStep,
+    ClearedHeldPoints,
     DowntimeAction,
     DowntimeEntry,
     DowntimeEntryItem,
@@ -199,3 +200,12 @@ class SavingGoalAdmin(ReadOnlyAdmin):
     list_filter = ["club"]
     list_select_related = ["character", "action", "club"]
     search_fields = ["character__name", "action__name"]
+
+
+@admin.register(ClearedHeldPoints)
+class ClearedHeldPointsAdmin(ReadOnlyAdmin):
+    list_display = ["character_name", "line", "points", "cleared_by", "cleared_at", "club"]
+    list_filter = ["club", "line"]
+    list_select_related = ["club", "cleared_by"]
+    search_fields = ["character_name", "reason", "source"]
+    ordering = ["-cleared_at", "-pk"]

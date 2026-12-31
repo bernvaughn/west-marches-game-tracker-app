@@ -94,5 +94,5 @@ def test_switch_on_pays_after_django_function_cache_is_full(club, character, pla
         func_accepts_kwargs(eval(f"lambda sender, **kw: {i}"))
     gc.collect()
 
-    assert turn_downtime_on(club) is True
+    assert turn_downtime_on(club).paid["quests"].total == 5
     assert DowntimePointEntry.objects.filter(character=character, delta=5).count() == 1
