@@ -37,6 +37,22 @@
   .wm-roster input[type="text"], .wm-roster input:not([type]) { min-width: 5rem; }
 }
 
+.wm-roster-about-line {
+  display: block;
+  contain: inline-size;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  font-size: var(--wm-text-sm);
+}
+.wm-roster-about td { white-space: normal; overflow-wrap: anywhere; }
+.wm-roster-about dl, .wm-roster-about dd:last-child { margin: 0; }
+@media screen {
+  .wm-roster-collapsed,
+  [data-wm-roster-about][aria-expanded="true"] + .wm-roster-about-line { display: none; }
+}
+
 /* Paper: one landscape Letter or A4 page for 8 characters and 4 guest rows. Black on white, 9pt text
    (never under 8pt), and empty boxes to write in. Inputs do not print (print.css), so the cells draw the boxes. */
 @media print {
@@ -52,6 +68,9 @@
     font-size: 8pt; padding: 2px 3px; vertical-align: bottom; white-space: normal; overflow-wrap: normal;
     letter-spacing: 0; text-transform: none; color: black; background: white; border-bottom: 1px solid black;
   }
+  .wm-roster .wm-roster-about { display: none; }
+  body:has(#roster-print-notes:checked) .wm-roster-about { display: table-row; height: auto; }
+  .wm-roster-about dd { margin-bottom: 2pt; }
   .wm-roster tbody tr { height: 0.46in; break-inside: avoid; }
   .wm-roster th, .wm-roster td { padding: 2px 3px; vertical-align: top; line-height: 1.15; }
   /* The tablet layout moves Speed and Perception into the name cell; paper keeps its own columns. */
