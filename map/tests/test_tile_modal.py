@@ -101,3 +101,65 @@ def test_cross_club_isolation(
     client = login(other_club_member)
     assert client.get(url("tile", club, hex_map.pk, 1, 0), **HX).status_code in (403, 404)
     assert client.get(url("tile", other_club, hex_map.pk, 1, 0), **HX).status_code == 404
+
+
+def _title(body):
+    return body.split("<title>")[1].split("</title>")[0]
+
+
+@pytest.mark.story("U2408")
+def test_title_known_location(login, club, hex_map, player, placeholder_world, player_character):
+    add_found_marks(placeholder_world, [player_character])
+    page = login(player).get(url("tile", club, hex_map.pk, 1, 0)).content.decode()
+    assert "<h1>Old Watchtower</h1>" in page
+    assert "Old Watchtower" in _title(page)
+    assert "The Marches, tile (1, 0)" in page
+    frag = login(player).get(url("tile", club, hex_map.pk, 1, 0), **HX).content.decode()
+    assert 'class="modal-title">Old Watchtower<' in frag
+    assert "The Marches, tile (1, 0)" in frag
+
+
+@pytest.mark.story("U2408")
+def test_title_hidden_location(login, club, hex_map, player, placeholder_world):
+    page = login(player).get(url("tile", club, hex_map.pk, 1, 0)).content.decode()
+    assert "<h1>Unknown location</h1>" in page
+    assert "Unknown location" in _title(page)
+    assert "Old Watchtower" not in page
+    frag = login(player).get(url("tile", club, hex_map.pk, 1, 0), **HX).content.decode()
+    assert 'class="modal-title">Unknown location<' in frag
+    assert "Old Watchtower" not in frag
+
+
+@pytest.mark.story("U2408")
+def test_title_hidden_without_placeholder_uses_terrain(login, club, hex_map, player, undiscovered):
+    Tile.objects.filter(pk=undiscovered.tile_id).update(terrain="plains")
+    page = login(player).get(url("tile", club, hex_map.pk, 0, 2)).content.decode()
+    assert "<h1>Plains</h1>" in page
+    assert "Buried Vault" not in page
+
+
+@pytest.mark.story("U2408")
+def test_title_empty_tiles(login, club, hex_map, game_master):
+    client = login(game_master)
+    page = client.get(url("tile", club, hex_map.pk, 0, 0)).content.decode()
+    assert "<h1>Safe town</h1>" in page and "Safe town" in _title(page)
+    Tile.objects.create(map=hex_map, q=2, r=0, terrain="forest")
+    page = client.get(url("tile", club, hex_map.pk, 2, 0)).content.decode()
+    assert "<h1>Forest</h1>" in page
+    Tile.objects.create(map=hex_map, q=3, r=0)
+    page = client.get(url("tile", club, hex_map.pk, 3, 0)).content.decode()
+    assert "<h1>Uncharted land</h1>" in page
+
+
+@pytest.mark.story("U2408")
+def test_color_line_gm_only_when_set(
+    login, club, hex_map, player, game_master, tile_location, player_character
+):
+    add_found_marks(tile_location, [player_character])
+    tile_url = url("tile", club, hex_map.pk, 1, 0)
+    assert "Color:" not in login(player).get(tile_url).content.decode()
+    assert "Color: red" in login(game_master).get(tile_url).content.decode()
+    tile_location.color = ""
+    tile_location.symbol = ""
+    tile_location.save()
+    assert "Color:" not in login(game_master).get(tile_url).content.decode()
