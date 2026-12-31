@@ -1,0 +1,3 @@
+summary = "If downtime is on and points are still on hold, club admins can review them in club settings. Choose which rewards to pay and which to clear for good."
+audience = "admin"
+stories = ["U2442"]

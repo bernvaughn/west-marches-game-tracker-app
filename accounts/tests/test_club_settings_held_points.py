@@ -9,7 +9,7 @@ from downtime.models import ClearedHeldPoints, DowntimePointEntry
 from play_sessions.models import PlaySession, SessionAward, SessionRsvpAward
 from quests.models import Quest, QuestCompletion
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U234")]
+pytestmark = pytest.mark.story("U2442")
 
 
 @pytest.fixture
@@ -26,6 +26,7 @@ def quest_hold(club, character):
     )
 
 
+@pytest.mark.django_db
 def test_admin_pays_quest_once(club_admin_client, settings_url, quest_hold):
     page = club_admin_client.get(settings_url)
     assert page.status_code == 200
@@ -47,6 +48,7 @@ def test_admin_pays_quest_once(club_admin_client, settings_url, quest_hold):
     assert DowntimePointEntry.objects.get().delta == 5
 
 
+@pytest.mark.django_db
 def test_admin_clears_unticked_quest(club_admin_client, settings_url, quest_hold, club_admin):
     result = club_admin_client.post(settings_url, {"form": "held_points"}, follow=True)
     assert "Cleared Quest rewards" in result.text
@@ -55,6 +57,7 @@ def test_admin_clears_unticked_quest(club_admin_client, settings_url, quest_hold
     assert not DowntimePointEntry.objects.exists()
 
 
+@pytest.mark.django_db
 def test_gm_cannot_view_or_pay(login, game_master, settings_url, quest_hold):
     client = login(game_master)
     page = client.get(settings_url)
@@ -66,6 +69,7 @@ def test_gm_cannot_view_or_pay(login, game_master, settings_url, quest_hold):
     assert not DowntimePointEntry.objects.exists()
 
 
+@pytest.mark.django_db
 def test_downtime_off(club, club_admin_client, settings_url, quest_hold):
     set_feature(club, "downtime", False)
     assert "Pay ticked points" not in club_admin_client.get(settings_url).text
@@ -74,6 +78,7 @@ def test_downtime_off(club, club_admin_client, settings_url, quest_hold):
     assert quest_hold.held_downtime_points == 5
 
 
+@pytest.mark.django_db
 def test_automatic_rsvp_and_unpaid_correction(club, character, club_admin_client, settings_url):
     now = timezone.now()
     future = PlaySession.objects.create(

@@ -47,9 +47,10 @@ def _settlement_message(result):
             unit = "point" if abs(line.total) == 1 else "points"
             parts.append(f"{action} {line.label} ({line.total} {unit}).")
     for item in result.failed:
+        unit = "point" if abs(item.points) == 1 else "points"
         parts.append(
-            f"{item.character.name} has too few points for {item.reason}. "
-            f"The correction ({item.points} points) is still held."
+            f"{item.character.name} has too few points. "
+            f"{item.reason} ({item.points} {unit}) is still held."
         )
     return " ".join(parts)
 
