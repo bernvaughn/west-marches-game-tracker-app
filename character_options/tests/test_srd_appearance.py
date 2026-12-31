@@ -7,16 +7,21 @@ import pytest
 from django.core.management import call_command
 
 from accounts.club_seeding import seed_new_club
+from accounts.models import Club
 from character_options.models import Species
 from character_options.services import seed_default_options
 from character_options.srd.appearance import SRD_APPEARANCE, appearance_for
 from character_options.srd_seed import seed_srd_features
-from accounts.models import Club
 from core.models import ClubCatchUp
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("UPRNUM")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2415")]
 
-FIELDS = ("usual_height_min_in", "usual_height_max_in", "usual_weight_min_lb", "usual_weight_max_lb")
+FIELDS = (
+    "usual_height_min_in",
+    "usual_height_max_in",
+    "usual_weight_min_lb",
+    "usual_weight_max_lb",
+)
 
 
 def _ranges(club):

@@ -45,7 +45,8 @@ only when it is blank, so a club's own text stays. These fields are not tracked 
 It fills the usual height and weight range on a species with an SRD name (see
 `srd.appearance`) when all four range fields are empty. A range a club set is never changed.
 
-A hit die, speed, sizes or range fill skips an SRD class or species the club edited (`srd_edited`). The
+A hit die, speed, sizes or range fill skips an SRD class or species the club edited
+(`srd_edited`). The
 row goes in `kept_edited`, so a value the club cleared stays blank.
 """
 
@@ -67,8 +68,8 @@ from character_options.models import (
     Subclass,
 )
 from character_options.srd import iter_srd_modules, module_edition, resolve_edition
-from character_options.srd.hit_dice import hit_die_for
 from character_options.srd.appearance import appearance_for
+from character_options.srd.hit_dice import hit_die_for
 from character_options.srd.sizes import sizes_for
 from character_options.srd.speeds import speed_for
 

@@ -53,7 +53,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Hit die on the twelve SRD classes | 2026-12-18 (U740) | `seed_srd_features --all --apply` | `srd_hit_dice` |
 | Walking speed on SRD species | 2026-12-20 (U831) | `seed_srd_features --all --apply` | `srd_species_speeds` |
 | Size on SRD species | 2026-12-21 (U846) | `seed_srd_features --all --apply` | `srd_species_sizes` |
-| Usual height and weight on species | 2026-12-31 (UPRNUM) | `seed_srd_features --all --apply` | `srd_species_appearance` |
+| Usual height and weight on species | 2026-12-31 (U2415) | `seed_srd_features --all --apply` | `srd_species_appearance` |
 | Weapon mastery choices on SRD Weapon Mastery features | 2026-12-21 (U857) | `seed_srd_features --all --apply` | `srd_weapon_mastery` |
 | Weapon training on SRD multiclass traits (both editions) and 2014 Dwarven Combat Training and High Elf weapon training | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_multiclass_weapon_training` |
 | Weapon training on the 2014 SRD class Proficiencies features | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_weapon_training_2014` |
