@@ -7,8 +7,17 @@ may propose them.
 
 from character_options import movement
 from character_options.editions import BOTH, covers, edition_label
-from character_options.models import HIT_DICE
-from character_options.srd_edits import note_srd_values
+from character_options.forms import (
+    MAX_PROMPT_CHARS,
+    MAX_PROMPTS,
+    RANGE_LIMITS,
+    RANGE_PAIRS,
+    clean_prompt_lines,
+    range_pair_error,
+)
+from character_options.models import HIT_DICE, PROMPT_FIELDS
+from character_options.srd_edits import RANGE_FIELDS, note_srd_values
+from player_characters.appearance import format_height, format_weight
 
 from . import register
 from .base import (
@@ -29,6 +38,14 @@ HIT_DIE_VALUES = {value for value, _label in HIT_DICE}
 MAX_NAME = 60
 MAX_SORT = 2147483647
 SPECIES_KEYS = ("speed", "sizes", "speeds")
+RANGE_KEYS = RANGE_FIELDS
+PROMPT_KEYS = tuple(PROMPT_FIELDS.values())
+PROMPT_LABELS = {
+    "personality_traits_prompts": "Personality trait prompt",
+    "ideals_prompts": "Ideal prompt",
+    "bonds_prompts": "Bond prompt",
+    "flaws_prompts": "Flaw prompt",
+}
 CHANGED_MESSAGE = "This option changed since it was proposed. Open it again and re-propose."
 
 
@@ -54,6 +71,11 @@ def option_fields(slug, option) -> dict:
         fields["speed"] = option.speed
         fields["sizes"] = list(option.sizes or [])
         fields["speeds"] = dict(option.speeds or {})
+        for key in RANGE_KEYS:
+            fields[key] = getattr(option, key)
+    if slug == "backgrounds":
+        for field, key in PROMPT_FIELDS.items():
+            fields[key] = option.prompt_lines(field)
     return fields
 
 
@@ -167,6 +189,72 @@ def _check_species_fields(slug, raw, errors) -> dict:
     return cleaned
 
 
+def _check_range_fields(slug, raw, errors, option=None) -> dict:
+    """Return the cleaned usual range keys found in `raw`; add one error per bad key."""
+    cleaned = {}
+    for key in RANGE_KEYS:
+        if key not in raw:
+            continue
+        noun = "height" if "height" in key else "weight"
+        if slug != "species":
+            errors[key] = f"Only a species has a usual {noun}."
+            continue
+        value = raw[key]
+        if value is None or value == "":
+            cleaned[key] = None
+            continue
+        if isinstance(value, str) and value.strip().isdigit():
+            value = int(value.strip())
+        maximum = RANGE_LIMITS[key]
+        if not is_whole(value) or not 1 <= value <= maximum:
+            unit = "inches" if noun == "height" else "pounds"
+            errors[key] = (
+                f"Usual {noun} must be a whole number of {unit} from 1 to {maximum}, "
+                "or blank to clear."
+            )
+            continue
+        cleaned[key] = value
+    if slug != "species":
+        return cleaned
+    for noun, low, high in RANGE_PAIRS:
+        if low not in raw and high not in raw:
+            continue
+        if low in errors or high in errors:
+            continue
+        values = [
+            cleaned[key] if key in cleaned else getattr(option, key, None) for key in (low, high)
+        ]
+        found = range_pair_error(noun, *values)
+        if found:
+            errors[low if found[0] == "low" else high] = found[1]
+    return cleaned
+
+
+def _check_prompt_fields(slug, raw, errors) -> dict:
+    """Return the cleaned prompt lists found in `raw`; add one error per bad key."""
+    cleaned = {}
+    for key in PROMPT_KEYS:
+        if key not in raw:
+            continue
+        if slug != "backgrounds":
+            errors[key] = "Only a background has idea prompts."
+            continue
+        value = raw[key]
+        if not isinstance(value, list) or not all(isinstance(line, str) for line in value):
+            errors[key] = (
+                f"Send a list of at most {MAX_PROMPTS} prompts, each a string "
+                f"of {MAX_PROMPT_CHARS} characters or fewer. [] clears it."
+            )
+        elif any("\n" in line or "\r" in line for line in value):
+            errors[key] = "Put each prompt in its own list item."
+        else:
+            try:
+                cleaned[key] = clean_prompt_lines(value)
+            except ValueError as exc:
+                errors[key] = str(exc)
+    return cleaned
+
+
 def _speed_text(value) -> str:
     return "Not set" if value is None else f"{value} ft"
 
@@ -191,6 +279,29 @@ def _die_text(value) -> str:
     return "Not set" if value is None else f"d{value}"
 
 
+def _range_text(noun, low, high) -> str:
+    if low is None or high is None:
+        return "Not set"
+    fmt = format_height if noun == "height" else format_weight
+    return f"{fmt(low)} to {fmt(high)}"
+
+
+def _range_row(noun, before, payload, low, high):
+    """Return ``(label, before_text, after_text)`` for one usual range."""
+    old = (before.get(low), before.get(high))
+    new = (payload.get(low, old[0]), payload.get(high, old[1]))
+    return f"Usual {noun}", _range_text(noun, *old), _range_text(noun, *new)
+
+
+def _prompt_rows(key, old, new) -> list[DiffRow]:
+    rows = []
+    for index in range(max(len(old), len(new))):
+        before = old[index] if index < len(old) else "None"
+        after = new[index] if index < len(new) else "None"
+        rows.append(DiffRow(f"{PROMPT_LABELS[key]} {index + 1}", before, after))
+    return rows or [DiffRow(f"{PROMPT_LABELS[key]}s", "None", "None")]
+
+
 # --- create ---
 
 
@@ -199,7 +310,16 @@ def validate_create(club, raw: dict) -> dict:
     errors = {}
     note_unknown(
         raw,
-        {"option_type", "name", "sort_order", "edition", "hit_die", *SPECIES_KEYS},
+        {
+            "option_type",
+            "name",
+            "sort_order",
+            "edition",
+            "hit_die",
+            *SPECIES_KEYS,
+            *RANGE_KEYS,
+            *PROMPT_KEYS,
+        },
         errors,
     )
     slug = _check_type(raw.get("option_type"), errors)
@@ -214,6 +334,8 @@ def validate_create(club, raw: dict) -> dict:
     if "hit_die" in raw:
         _ok, hit_die = _check_hit_die(slug, raw["hit_die"], errors)
     species = _check_species_fields(slug, raw, errors)
+    species.update(_check_range_fields(slug, raw, errors))
+    species.update(_check_prompt_fields(slug, raw, errors))
     if errors:
         fail(errors)
     cleaned = {"option_type": slug, "name": name}
@@ -248,11 +370,14 @@ def apply_create(change, actor):
     if payload.get("hit_die") is not None:
         option.hit_die = payload["hit_die"]
         option.save(update_fields=["hit_die"])
-    species_keys = [key for key in SPECIES_KEYS if key in payload]
-    if species_keys:
-        for key in species_keys:
-            setattr(option, key, payload[key])
-        option.save(update_fields=species_keys)
+    extra_keys = [key for key in (*SPECIES_KEYS, *RANGE_KEYS) if key in payload]
+    for key in extra_keys:
+        setattr(option, key, payload[key])
+    prompt_keys = [key for key in PROMPT_KEYS if key in payload]
+    for key in prompt_keys:
+        setattr(option, key, "\n".join(payload[key]))
+    if extra_keys or prompt_keys:
+        option.save(update_fields=[*extra_keys, *prompt_keys])
     change.applied = option_fields(slug, option)
     change.target = option
     return option
@@ -296,6 +421,11 @@ def diff_create(change) -> list[DiffRow]:
         rows.append(DiffRow("Speed", "—", _speed_text(payload.get("speed"))))
         rows.append(DiffRow("Size", "—", _sizes_text(payload.get("sizes"))))
         rows.append(DiffRow("Other speeds", "—", _speeds_text(payload.get("speeds"))))
+        for noun, low, high in RANGE_PAIRS:
+            rows.append(DiffRow(*_range_row(noun, {}, payload, low, high)))
+    for key in PROMPT_KEYS:
+        if key in payload:
+            rows.extend(_prompt_rows(key, [], payload[key]))
     return rows
 
 
@@ -316,6 +446,8 @@ def validate_update(club, raw: dict) -> dict:
             "edition",
             "hit_die",
             *SPECIES_KEYS,
+            *RANGE_KEYS,
+            *PROMPT_KEYS,
         },
         errors,
     )
@@ -332,11 +464,20 @@ def validate_update(club, raw: dict) -> dict:
                 f"No {_kind(slug).singular.lower()} with id {option_id} in this club."
             )
 
-    names = ("name", "sort_order", "is_active", "edition", "hit_die", *SPECIES_KEYS)
+    names = (
+        "name",
+        "sort_order",
+        "is_active",
+        "edition",
+        "hit_die",
+        *SPECIES_KEYS,
+        *RANGE_KEYS,
+        *PROMPT_KEYS,
+    )
     if not any(f in raw for f in names):
         errors["fields"] = (
             "Give at least one of name, sort_order, is_active, edition, hit_die, "
-            "speed, sizes or speeds."
+            "speed, sizes or speeds, a usual height or weight, or an idea prompt list."
         )
 
     cleaned_values = {}
@@ -359,6 +500,8 @@ def validate_update(club, raw: dict) -> dict:
         if ok:
             cleaned_values["hit_die"] = hit_die
     cleaned_values.update(_check_species_fields(slug, raw, errors))
+    cleaned_values.update(_check_range_fields(slug, raw, errors, option))
+    cleaned_values.update(_check_prompt_fields(slug, raw, errors))
     if "edition" in raw:
         edition = clean_edition(raw["edition"], errors)
         if edition is not None:
@@ -397,7 +540,11 @@ def apply_update(change, actor):
             msg = _coverage_message(option, edition, rows)
             raise ChangeInvalid(msg, errors={"edition": msg})
     name = payload.get("name")
-    seeded = {key: payload[key] for key in ("edition", "hit_die", *SPECIES_KEYS) if key in payload}
+    seeded = {
+        key: payload[key]
+        for key in ("edition", "hit_die", *SPECIES_KEYS, *RANGE_KEYS, *PROMPT_KEYS)
+        if key in payload
+    }
     if edition is None:
         seeded.pop("edition", None)
     if name is not None:
@@ -423,9 +570,13 @@ def _set_flags(option, values: dict, flagged=False) -> None:
         if values.get(key) is not None:
             setattr(option, key, values[key])
             fields.append(key)
-    for key in ("hit_die", *SPECIES_KEYS):
+    for key in ("hit_die", *SPECIES_KEYS, *RANGE_KEYS):
         if key in values:
             setattr(option, key, values[key])
+            fields.append(key)
+    for key in PROMPT_KEYS:
+        if key in values:
+            setattr(option, key, "\n".join(values[key]))
             fields.append(key)
     if fields:
         option.save(update_fields=fields)
@@ -495,6 +646,12 @@ def diff_update(change) -> list[DiffRow]:
     ):
         if key in payload:
             rows.append(DiffRow(label, text(before.get(key)), text(payload[key])))
+    for noun, low, high in RANGE_PAIRS:
+        if low in payload or high in payload:
+            rows.append(DiffRow(*_range_row(noun, before, payload, low, high)))
+    for key in PROMPT_KEYS:
+        if key in payload:
+            rows.extend(_prompt_rows(key, before.get(key) or [], payload[key]))
     return rows
 
 

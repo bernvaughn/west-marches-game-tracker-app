@@ -10,10 +10,11 @@ from typing import Annotated, Any
 from mcp.server.mcpserver import Context
 from pydantic import BeforeValidator
 
-from agent_access.change_kinds.character_option import OPTION_TYPES
+from agent_access.change_kinds.character_option import OPTION_TYPES, RANGE_KEYS
 from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY, MAX_NOTE
 from agent_access.mcp.paging import paginate, paginate_list
 from character_options.kinds import KINDS
+from character_options.models import PROMPT_FIELDS
 
 from ._common import serialize_change, submit_proposal
 from .server import ToolError, agent_tool
@@ -33,10 +34,17 @@ def _reject_bool_speed(value):
     return value
 
 
+def _reject_bool_range(value):
+    if isinstance(value, bool):
+        raise ValueError("A usual height or weight must be a whole number, not true or false.")
+    return value
+
+
 SpeedParam = Annotated[int | str | None, BeforeValidator(_reject_bool_speed)]
+RangeParam = Annotated[int | str | None, BeforeValidator(_reject_bool_range)]
 
 
-def _row(slug, option):
+def _row(slug, option, with_prompts=False):
     row = {
         "option_id": option.pk,
         "option_type": slug,
@@ -53,6 +61,11 @@ def _row(slug, option):
         row["speed"] = option.speed
         row["sizes"] = list(option.sizes or [])
         row["speeds"] = dict(option.speeds or {})
+        for key in RANGE_KEYS:
+            row[key] = getattr(option, key)
+    if slug == "backgrounds" and with_prompts:
+        for field, key in PROMPT_FIELDS.items():
+            row[key] = option.prompt_lines(field)
     return row
 
 
@@ -85,7 +98,12 @@ def list_character_options(
     seeded field of an SRD row). A class row also has hit_die (6, 8, 10 or 12,
     null when not set). A species row also has speed (walking feet, null when
     not set), sizes (list of tiny, small, medium, large) and speeds (swim, fly
-    and climb: feet, or "walk" for equal to walking speed). Rows are
+    and climb: feet, or "walk" for equal to walking speed), and the usual
+    ranges usual_height_min_in, usual_height_max_in, usual_weight_min_lb and
+    usual_weight_max_lb (whole inches and pounds, null when not set). A background
+    row has its idea prompts (personality_traits_prompts, ideals_prompts,
+    bonds_prompts, flaws_prompts: lists of strings) only when `option_type` is
+    backgrounds; the mixed list leaves them out to stay light. Rows are
     ordered by type (species, classes, backgrounds), then sort_order, name, id.
     Returns total, has_more, offset and limit. Use offset to page.
     """
@@ -94,7 +112,7 @@ def list_character_options(
         raise ToolError(f"option_type must be one of: {', '.join(OPTION_TYPES)}.")
     if option_type:
         rows, meta = paginate(_options(ctx.club, option_type, active_only), limit, offset)
-        out = [_row(option_type, o) for o in rows]
+        out = [_row(option_type, o, with_prompts=True) for o in rows]
     else:
         everything = [
             _row(slug, o) for slug in OPTION_TYPES for o in _options(ctx.club, slug, active_only)
@@ -122,6 +140,14 @@ def propose_character_option(
     speed: SpeedParam = None,
     sizes: list[Any] | None = None,
     speeds: dict[str, Any] | None = None,
+    usual_height_min_in: RangeParam = None,
+    usual_height_max_in: RangeParam = None,
+    usual_weight_min_lb: RangeParam = None,
+    usual_weight_max_lb: RangeParam = None,
+    personality_traits_prompts: list[Any] | None = None,
+    ideals_prompts: list[Any] | None = None,
+    bonds_prompts: list[Any] | None = None,
+    flaws_prompts: list[Any] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -137,7 +163,13 @@ def propose_character_option(
     only for a class; species and backgrounds refuse it. `speed` (walking feet,
     0 to 120), `sizes` (tiny, small, medium, large) and `speeds` (swim, fly,
     climb: feet 0 to 120 or "walk") are for a species only; classes and
-    backgrounds refuse them. Every problem is reported at
+    backgrounds refuse them. Also for a species only: `usual_height_min_in` and
+    `usual_height_max_in` (whole inches, 1 to 360) and `usual_weight_min_lb` and
+    `usual_weight_max_lb` (whole pounds, 1 to 5000), US units. Give both ends of
+    a pair or neither; the lowest must not be above the highest. For a background
+    only: `personality_traits_prompts`, `ideals_prompts`, `bonds_prompts` and
+    `flaws_prompts`, each a list of at most 5 prompts of 200 characters or fewer.
+    Other types refuse these. Every problem is reported at
     once. At most 20 pending character_option_create proposals per connection.
 
     Limits: name 60 chars, note 2000 chars, idempotency_key 200 chars.
@@ -150,7 +182,19 @@ def propose_character_option(
         raw["edition"] = edition
     if hit_die is not None:
         raw["hit_die"] = hit_die
-    for key, value in (("speed", speed), ("sizes", sizes), ("speeds", speeds)):
+    for key, value in (
+        ("speed", speed),
+        ("sizes", sizes),
+        ("speeds", speeds),
+        ("usual_height_min_in", usual_height_min_in),
+        ("usual_height_max_in", usual_height_max_in),
+        ("usual_weight_min_lb", usual_weight_min_lb),
+        ("usual_weight_max_lb", usual_weight_max_lb),
+        ("personality_traits_prompts", personality_traits_prompts),
+        ("ideals_prompts", ideals_prompts),
+        ("bonds_prompts", bonds_prompts),
+        ("flaws_prompts", flaws_prompts),
+    ):
         if value is not None:
             raw[key] = value
     return submit_proposal(
@@ -180,6 +224,14 @@ def propose_character_option_update(
     speed: SpeedParam = None,
     sizes: list[Any] | None = None,
     speeds: dict[str, Any] | None = None,
+    usual_height_min_in: RangeParam = None,
+    usual_height_max_in: RangeParam = None,
+    usual_weight_min_lb: RangeParam = None,
+    usual_weight_max_lb: RangeParam = None,
+    personality_traits_prompts: list[Any] | None = None,
+    ideals_prompts: list[Any] | None = None,
+    bonds_prompts: list[Any] | None = None,
+    flaws_prompts: list[Any] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -197,7 +249,15 @@ def propose_character_option_update(
     send "" to clear it. For a species only: `speed` is walking feet 0 to 120 ("" clears),
     `sizes` is a list of tiny, small, medium or large ([] clears), and `speeds`
     is a map of swim, fly or climb to feet or "walk" ({} clears). `speeds`
-    replaces the whole map, so send every speed the species keeps. The name has at most 60
+    replaces the whole map, so send every speed the species keeps. Also for a
+    species only: `usual_height_min_in` and `usual_height_max_in` (whole inches,
+    1 to 360) and `usual_weight_min_lb` and `usual_weight_max_lb` (whole pounds,
+    1 to 5000), US units; "" clears one. Give both ends of a pair or neither (the
+    stored end counts for an end you leave out); the lowest must not be above the
+    highest. For a background only: `personality_traits_prompts`, `ideals_prompts`,
+    `bonds_prompts` and `flaws_prompts`, each a list of at most 5 prompts of 200
+    characters or fewer; [] clears the field and a field left out keeps its value.
+    Other types refuse these fields. The name has at most 60
     characters and is unique per club and type, ignoring case. Undo restores
     the earlier state. Every problem is reported at once. At most 20 pending
     character_option_update proposals per connection.
@@ -217,6 +277,14 @@ def propose_character_option_update(
         ("speed", speed),
         ("sizes", sizes),
         ("speeds", speeds),
+        ("usual_height_min_in", usual_height_min_in),
+        ("usual_height_max_in", usual_height_max_in),
+        ("usual_weight_min_lb", usual_weight_min_lb),
+        ("usual_weight_max_lb", usual_weight_max_lb),
+        ("personality_traits_prompts", personality_traits_prompts),
+        ("ideals_prompts", ideals_prompts),
+        ("bonds_prompts", bonds_prompts),
+        ("flaws_prompts", flaws_prompts),
     ):
         if value is not None:
             raw[key] = value

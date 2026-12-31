@@ -185,6 +185,46 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "speed. Species only. An update replaces the whole map. An empty map clears it.",
         None,
     ),
+    "usual_height_min_in": (
+        "Lowest usual height (inches)",
+        "Whole inches, 1 to 360. Species only. Set both ends or neither. Blank clears it.",
+        None,
+    ),
+    "usual_height_max_in": (
+        "Highest usual height (inches)",
+        "Whole inches, 1 to 360. Species only. Not below the lowest. Blank clears it.",
+        None,
+    ),
+    "usual_weight_min_lb": (
+        "Lowest usual weight (lb)",
+        "Whole pounds, 1 to 5000. Species only. Set both ends or neither. Blank clears it.",
+        None,
+    ),
+    "usual_weight_max_lb": (
+        "Highest usual weight (lb)",
+        "Whole pounds, 1 to 5000. Species only. Not below the lowest. Blank clears it.",
+        None,
+    ),
+    "personality_traits_prompts": (
+        "Personality trait prompts",
+        "A list of at most 5 prompts, 200 characters each. Backgrounds only. [] clears it.",
+        None,
+    ),
+    "ideals_prompts": (
+        "Ideal prompts",
+        "A list of at most 5 prompts, 200 characters each. Backgrounds only. [] clears it.",
+        None,
+    ),
+    "bonds_prompts": (
+        "Bond prompts",
+        "A list of at most 5 prompts, 200 characters each. Backgrounds only. [] clears it.",
+        None,
+    ),
+    "flaws_prompts": (
+        "Flaw prompts",
+        "A list of at most 5 prompts, 200 characters each. Backgrounds only. [] clears it.",
+        None,
+    ),
     "ac_bonus": (
         "AC bonus (shield, ring or magic armor)",
         "-10 to 10, not 0.",

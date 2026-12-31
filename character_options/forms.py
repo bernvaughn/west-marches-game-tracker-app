@@ -28,6 +28,45 @@ def edition_field():
     )
 
 
+RANGE_LIMITS = {
+    "usual_height_min_in": 360,
+    "usual_height_max_in": 360,
+    "usual_weight_min_lb": 5000,
+    "usual_weight_max_lb": 5000,
+}
+RANGE_PAIRS = (
+    ("height", "usual_height_min_in", "usual_height_max_in"),
+    ("weight", "usual_weight_min_lb", "usual_weight_max_lb"),
+)
+MAX_PROMPTS = 5
+MAX_PROMPT_CHARS = 200
+
+
+def range_pair_error(noun, lowest, highest):
+    """Return ``(end, message)`` when a usual range is not valid, else None.
+
+    `end` is "low" or "high": the end the message belongs to.
+    """
+    if (lowest is None) != (highest is None):
+        return (
+            "high" if lowest is not None else "low",
+            f"Enter both the lowest and highest {noun}, or neither.",
+        )
+    if lowest is not None and lowest > highest:
+        return "low", f"The lowest {noun} must not be above the highest."
+    return None
+
+
+def clean_prompt_lines(lines):
+    """Strip and drop blank prompts. Raise ValueError when the list breaks a limit."""
+    lines = [line.strip() for line in lines if line.strip()]
+    if len(lines) > MAX_PROMPTS:
+        raise ValueError(f"Enter at most {MAX_PROMPTS} prompts.")
+    if any(len(line) > MAX_PROMPT_CHARS for line in lines):
+        raise ValueError(f"Keep each prompt to {MAX_PROMPT_CHARS} characters or fewer.")
+    return lines
+
+
 def _range_field(label, maximum):
     """Return an optional whole-number box for one end of a usual range."""
     return forms.IntegerField(
@@ -52,11 +91,10 @@ class PromptField(forms.CharField):
         )
 
     def clean(self, value):
-        lines = split_prompts(super().clean(value))
-        if len(lines) > 5:
-            raise forms.ValidationError("Enter at most 5 prompts.")
-        if any(len(line) > 200 for line in lines):
-            raise forms.ValidationError("Keep each prompt to 200 characters or fewer.")
+        try:
+            lines = clean_prompt_lines(split_prompts(super().clean(value)))
+        except ValueError as error:
+            raise forms.ValidationError(str(error)) from error
         return "\n".join(lines)
 
 
@@ -126,10 +164,14 @@ class OptionForm(forms.Form):
         widget=forms.CheckboxSelectMultiple(attrs={"aria-describedby": "id_sizes_help"}),
     )
 
-    usual_height_min_in = _range_field("Lowest height (inches)", 360)
-    usual_height_max_in = _range_field("Highest height (inches)", 360)
-    usual_weight_min_lb = _range_field("Lowest weight (lb)", 5000)
-    usual_weight_max_lb = _range_field("Highest weight (lb)", 5000)
+    usual_height_min_in = _range_field(
+        "Lowest height (inches)", RANGE_LIMITS["usual_height_min_in"]
+    )
+    usual_height_max_in = _range_field(
+        "Highest height (inches)", RANGE_LIMITS["usual_height_max_in"]
+    )
+    usual_weight_min_lb = _range_field("Lowest weight (lb)", RANGE_LIMITS["usual_weight_min_lb"])
+    usual_weight_max_lb = _range_field("Highest weight (lb)", RANGE_LIMITS["usual_weight_max_lb"])
 
     portrait_set = forms.ChoiceField(
         choices=[("", "Same name as the species"), *portraits.SPECIES_SETS],
@@ -236,20 +278,12 @@ class OptionForm(forms.Form):
         cleaned = super().clean()
         if self.kind_slug != "species":
             return cleaned
-        for noun, low, high in (
-            ("height", "usual_height_min_in", "usual_height_max_in"),
-            ("weight", "usual_weight_min_lb", "usual_weight_max_lb"),
-        ):
-            lowest, highest = cleaned.get(low), cleaned.get(high)
+        for noun, low, high in RANGE_PAIRS:
             if low in self.errors or high in self.errors:
                 continue
-            if (lowest is None) != (highest is None):
-                self.add_error(
-                    high if lowest is not None else low,
-                    f"Enter both the lowest and highest {noun}, or neither.",
-                )
-            elif lowest is not None and lowest > highest:
-                self.add_error(low, f"The lowest {noun} must not be above the highest.")
+            found = range_pair_error(noun, cleaned.get(low), cleaned.get(high))
+            if found:
+                self.add_error(low if found[0] == "low" else high, found[1])
         raw = {}
         for kind, _label in movement.SPEED_KINDS:
             feet = cleaned.get(f"{kind}_speed")
