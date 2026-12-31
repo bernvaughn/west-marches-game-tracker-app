@@ -8,7 +8,7 @@ from agent_access.change_kinds import get as get_kind
 from agent_access.models import ProposedChange
 from map.models import Encounter, HexMap
 
-pytestmark = [pytest.mark.story("UXXXX"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U2414"), pytest.mark.django_db]
 
 REFUSAL = "Only club admins can open this page."
 
