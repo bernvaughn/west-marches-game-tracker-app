@@ -10,7 +10,11 @@
 {% include "components/card_open.html" %}
 <form method="post" class="wm-form">
   {% csrf_token %}
-  {{ form }}
+  {{ form.pronouns.as_field_group }}
+  {{ form.pronouns_freetext.as_field_group }}
+  {{ form.alignment.as_field_group }}
+  {% include "player_characters/characters/_appearance_fields.html" %}
+  {{ form.description.as_field_group }}
   {% setup_actions character "about" "Save" %}
 </form>
 {% include "components/card_close.html" %}

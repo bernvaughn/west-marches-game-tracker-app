@@ -210,6 +210,24 @@ class Character(models.Model):
             "Describe their build, hair, clothes, scars or how they move. A line or a page is fine."
         ),
     )
+    # NULL means "not given". The columns allow NULL, so they need no db_default.
+    height_in = models.PositiveSmallIntegerField(
+        "Height",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(360)],
+        help_text="Height in inches.",
+    )
+    weight_lb = models.PositiveSmallIntegerField(
+        "Weight",
+        null=True,
+        blank=True,
+        validators=[
+            MinValueValidator(1, message="Enter a weight from 1 to 5,000 lb."),
+            MaxValueValidator(5000, message="Enter a weight from 1 to 5,000 lb."),
+        ],
+        help_text="Weight in pounds.",
+    )
     shop_open = models.BooleanField(default=False)
     starting_equipment_claimed = models.BooleanField(default=False)
     setup_open = models.BooleanField(

@@ -157,7 +157,54 @@ class PhysicalDescriptionWidget(forms.Textarea):
         return value.replace("\r\n", "\n") if value else value
 
 
-class CharacterForm(forms.ModelForm):
+WEIGHT_WIDGET = forms.NumberInput(attrs={"min": 1, "max": 5000, "inputmode": "numeric"})
+HEIGHT_ERROR = "Enter a height from 1 inch to 30 feet."
+MAX_HEIGHT_IN = 360
+
+
+class AppearanceFields(forms.Form):
+    """Height as feet and inches. The total is stored on ``instance.height_in``."""
+
+    height_feet = forms.IntegerField(
+        label="Feet",
+        required=False,
+        widget=forms.NumberInput(attrs={"min": 0, "max": 30, "inputmode": "numeric"}),
+    )
+    height_inches = forms.IntegerField(
+        label="Inches",
+        required=False,
+        widget=forms.NumberInput(attrs={"min": 0, "max": 11, "inputmode": "numeric"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        total = getattr(self.instance, "height_in", None)
+        if total:
+            self.initial.setdefault("height_feet", total // 12)
+            self.initial.setdefault("height_inches", total % 12)
+
+    def clean(self):
+        cleaned = super().clean()
+        if "height_feet" not in self.fields or self.errors.keys() & {
+            "height_feet",
+            "height_inches",
+        }:
+            return cleaned
+        feet = cleaned.get("height_feet")
+        inches = cleaned.get("height_inches")
+        if feet is None and inches is None:
+            self.instance.height_in = None
+            return cleaned
+        feet, inches = feet or 0, inches or 0
+        total = feet * 12 + inches
+        if min(feet, inches) < 0 or inches > 11 or not 1 <= total <= MAX_HEIGHT_IN:
+            self.add_error("height_feet", HEIGHT_ERROR)
+        else:
+            self.instance.height_in = total
+        return cleaned
+
+
+class CharacterForm(AppearanceFields, forms.ModelForm):
     # A Select widget with the club's active options, but a plain
     # CharField: any value stays valid (the model is an unrestricted CharField),
     # and "Other" plus freetext is the supported escape hatch for custom values.
@@ -208,6 +255,7 @@ class CharacterForm(forms.ModelForm):
             "armor_class",
             "max_hp",
             "description",
+            "weight_lb",
             "physical_description",
             "carrying_capacity_lb",
             "portrait",
@@ -229,6 +277,7 @@ class CharacterForm(forms.ModelForm):
             **{a[0]: forms.NumberInput(attrs={"min": 1, "max": 30}) for a in ABILITIES},
             "armor_class": forms.NumberInput(attrs={"min": 0, "max": 40}),
             "max_hp": forms.NumberInput(attrs={"min": 1}),
+            "weight_lb": WEIGHT_WIDGET,
             "physical_description": PhysicalDescriptionWidget,
             "description": forms.Textarea(attrs={"rows": 6}),
             "carrying_capacity_lb": forms.NumberInput(attrs={"min": 1}),
