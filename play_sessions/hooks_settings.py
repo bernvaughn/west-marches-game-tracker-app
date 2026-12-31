@@ -18,15 +18,8 @@ def register():
     )
 
     # Connect attendance_saved signal receiver
-    from .awards import apply_attendance_awards, on_feature_toggled
+    from .awards import apply_attendance_awards
 
     core.attendance_saved.connect(
         apply_attendance_awards, dispatch_uid="play_sessions.award_points"
-    )
-
-    # Pay held attendance points when downtime is switched back on.
-    from accounts.features import feature_toggled
-
-    feature_toggled.connect(
-        on_feature_toggled, dispatch_uid="play_sessions.pay_held_attendance_points"
     )

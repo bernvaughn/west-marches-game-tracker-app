@@ -10,6 +10,7 @@ from django.utils import timezone
 from character_build import hit_points
 from character_build.ability_methods import METHOD_LABELS
 from character_build.ability_scores import rules_for
+from downtime.held_points import turn_downtime_on
 from items.models import ClubWeightSettings
 
 from ..features import FEATURES, feature_enabled, feature_switch_on, set_feature
@@ -74,7 +75,10 @@ def _handle(request, club_slug):
 
                 # Either no features turning off, or confirm=1 posted: save changes.
                 for key in turn_on:
-                    set_feature(club, key, True)
+                    if key == "downtime":
+                        turn_downtime_on(club, request.user)
+                    else:
+                        set_feature(club, key, True)
                 for key in turn_off:
                     set_feature(club, key, False)
 
@@ -270,7 +274,10 @@ def _save_all(request, club, weight_settings):
         ability_form.save()
         hp_form.save()
         for key in turn_on:
-            set_feature(club, key, True)
+            if key == "downtime":
+                turn_downtime_on(club, request.user)
+            else:
+                set_feature(club, key, True)
         for key in turn_off:
             set_feature(club, key, False)
 

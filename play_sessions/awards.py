@@ -163,13 +163,6 @@ def pay_held_attendance_points(club, by=None):
             row.save(update_fields=["held_points"])
 
 
-def on_feature_toggled(sender, club, key, enabled, **kwargs):
-    """Receiver: pay held attendance points when downtime is switched back on."""
-    if key != "downtime" or not enabled:
-        return
-    pay_held_attendance_points(club)
-
-
 def session_return_url(request, club):
     """Return the session detail URL if ?session=<id> is valid for this club.
 
