@@ -75,6 +75,7 @@ class GuidedCharacterForm(CharacterForm):
     def __init__(self, *args, club, **kwargs):
         kwargs["choose_owner"] = False
         super().__init__(*args, club=club, **kwargs)
+        del self.fields["height_feet"], self.fields["height_inches"]
         for name, label in GUIDED_PLACEHOLDERS.items():
             field = self.fields[name]
             field.widget.choices = [

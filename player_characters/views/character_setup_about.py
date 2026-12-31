@@ -11,16 +11,18 @@ from accounts.scoping import club_get_object_or_404
 from player_characters import setup
 from player_characters.access import can_edit_character
 from player_characters.character_forms import (
+    WEIGHT_WIDGET,
+    AppearanceFields,
     PhysicalDescriptionWidget,
     _dropdown,
     _dropdown_with_other,
 )
 from player_characters.models import ALIGNMENT_CHOICES, OTHER, PRONOUNS_CHOICES, Character
 
-FIELDS = ["pronouns", "alignment", "physical_description", "description"]
+FIELDS = ["pronouns", "alignment", "weight_lb", "physical_description", "description"]
 
 
-class AboutForm(forms.ModelForm):
+class AboutForm(AppearanceFields, forms.ModelForm):
     pronouns = forms.CharField(
         label="Pronouns",
         required=False,
@@ -42,7 +44,7 @@ class AboutForm(forms.ModelForm):
     class Meta:
         model = Character
         fields = FIELDS
-        widgets = {"physical_description": PhysicalDescriptionWidget}
+        widgets = {"weight_lb": WEIGHT_WIDGET, "physical_description": PhysicalDescriptionWidget}
 
     field_order = ["pronouns", "pronouns_freetext", *FIELDS[1:]]
 
@@ -84,7 +86,7 @@ def about(request, club_slug, pk):
     form = AboutForm(request.POST or None, instance=character)
     if request.method == "POST" and form.is_valid():
         character = form.save(commit=False)
-        character.save(update_fields=FIELDS)
+        character.save(update_fields=[*FIELDS, "height_in"])
         messages.success(request, f"Saved {character.name}.")
         fallback = setup.hub_url(character) if character.setup_open else sheet_url
         return setup.redirect_after_save(request, character, "about", fallback)

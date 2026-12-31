@@ -1,0 +1,17 @@
+{% comment %}
+_appearance_fields: height, weight and physical description in one group.
+Context: form (required).
+{% endcomment %}
+<fieldset class="wm-appearance">
+  <legend>Appearance</legend>
+  <fieldset class="wm-appearance-height">
+    <legend>Height</legend>
+    <div class="d-flex flex-wrap gap-3">
+      <div>{{ form.height_feet.as_field_group }}</div>
+      <div>{{ form.height_inches.as_field_group }}</div>
+    </div>
+  </fieldset>
+  {{ form.weight_lb.as_field_group }}
+  <div id="appearance-guide" aria-live="polite"></div>
+  {{ form.physical_description.as_field_group }}
+</fieldset>
