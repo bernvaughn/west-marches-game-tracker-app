@@ -180,6 +180,7 @@
   </div>
   {% if location_offers %}{% include "play_sessions/_wrapup_offers.html" %}{% endif %}
   {% endif %}
+  {% include "play_sessions/_wrapup_tiles.html" %}
 
   <div class="alert alert-warning" role="status" aria-live="polite" data-wrapup-odd{% if not form.odd_amounts %} hidden{% endif %}>
     <ul class="mb-0">{% for sentence in form.odd_amounts %}<li>{{ sentence }}</li>{% endfor %}</ul>

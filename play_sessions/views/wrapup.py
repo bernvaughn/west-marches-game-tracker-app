@@ -156,6 +156,11 @@ def _add_offer_urls(here, offers, form, location_ids):
     """Per-character offers reload the page: the split and ticked locations stay in the link."""
     base = [("split", p.pk) for p in form.split_parcels]
     base += [("location", pk) for pk in location_ids]
+    if "visited_tiles" in form.fields:
+        base.extend(("visited_tiles", v) for v in form["visited_tiles"].value() or [])
+        for name in ("other_tiles_map", "other_tiles"):
+            if form[name].value():
+                base.append((name, form[name].value()))
     if location_ids and form["credit_kind"].value():
         base.append(("credit_kind", form["credit_kind"].value()))
     sep = "&" if "?" in here else "?"
@@ -194,6 +199,8 @@ def _payload_from_data(form):
     payload = {"played": played, "characters": lines, "recap": data.recap or ""}
     if form.cleaned_data.get("parcel"):
         payload["parcels"] = [form.cleaned_data["parcel"].pk]
+    if data.visits:
+        payload["visited_tiles"] = [{"map_id": m.pk, "q": q, "r": r} for m, q, r in data.visits]
     if data.map_credits:
         payload["locations"] = [location.pk for location, _ in data.map_credits]
         payload["credit_kind"] = data.map_credits[0][1]
@@ -363,6 +370,10 @@ def wrapup(request, club_slug, pk):
         )
         if sent_back is not None:
             form.initial_from_payload(sent_back.payload)
+        if "visited_tiles" in form.fields and (
+            "visited_tiles" in request.GET or "other_tiles_map" in request.GET
+        ):
+            form.preset_tiles(request.GET)
         if form.map_on and "location" in request.GET:
             form.initial["locations"] = form.fields["locations"].initial
             kind = request.GET.get("credit_kind")

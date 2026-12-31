@@ -276,6 +276,9 @@ def table_update(request, club_slug, pk, update_pk):
     if form is None:
         form = shown
     own_ids = _own_ids(table, form)
+    if shown.initial.get("visited_tiles"):
+        labels = dict(shown.fields["visited_tiles"].choices)
+        context["proposed_tiles"] = [labels[v] for v in shown.initial["visited_tiles"]]
     if shown.initial.get("locations"):
         context["proposed_locations"] = (
             shown.fields["locations"]

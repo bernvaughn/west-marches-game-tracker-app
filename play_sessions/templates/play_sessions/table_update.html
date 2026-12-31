@@ -30,6 +30,9 @@
   {% include "components/empty_state.html" with compact=True text="No one is marked as played." %}
   {% endif %}
   {% for parcel_name, text in split_left %}<p class="mb-2" data-review-split-left>Unassigned from {{ parcel_name }}: {{ text }}</p>{% endfor %}
+  {% if proposed_tiles %}
+  <p class="mb-2"><strong>Tiles visited:</strong> {{ proposed_tiles|join:", " }}</p>
+  {% endif %}
   {% if proposed_locations %}
   <p class="mb-2" data-review-locations><strong>Locations to credit:</strong> {{ proposed_locations|join:", " }} ({{ proposed_kind }})</p>
   {% endif %}
@@ -129,6 +132,7 @@
     </div>
   </div>
   {% endif %}
+  {% include "play_sessions/_wrapup_tiles.html" %}
 
   <div class="alert alert-info" aria-live="polite" data-wrapup-give>{{ give_text }}</div>
   </div>
