@@ -158,6 +158,7 @@ from . import (  # noqa: E402
     item_create,  # noqa: F401
     item_retire,  # noqa: F401
     item_update,  # noqa: F401
+    map_location,  # noqa: F401
     map_terrain,  # noqa: F401
     option_feature,  # noqa: F401
     parcel,  # noqa: F401

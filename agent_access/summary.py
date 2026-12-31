@@ -153,6 +153,21 @@ def change_summary(change) -> str:
     payload = change.effective_payload or {}
     kind = change.kind
 
+    before = change.before or {}
+    if kind == "location_create":
+        return f"{payload['name']} · {before['place']}"
+    if kind == "location_update":
+        from agent_access.change_kinds.map_location import LABELS
+
+        fields = [
+            label
+            for key, label in LABELS.items()
+            if key in payload and payload[key] != before.get(key)
+        ]
+        return f"{before['name']}: {', '.join(fields)}"
+    if kind == "encounter_create":
+        return f"Encounter at {before['name']}: {_collapse(payload['text'])[:40]}"
+
     if kind in _UPDATE_LABELS:
         name = payload.get("name")
         if not name:
