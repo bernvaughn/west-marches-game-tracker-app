@@ -100,6 +100,18 @@ class CharacterClass(CharacterOption):
         pass
 
 
+PROMPT_FIELDS = {
+    "personality_traits": "personality_traits_prompts",
+    "ideals": "ideals_prompts",
+    "bonds": "bonds_prompts",
+    "flaws": "flaws_prompts",
+}
+
+
+def split_prompts(text):
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
 class Background(CharacterOption):
     """Character backgrounds for a club."""
 
@@ -114,8 +126,16 @@ class Background(CharacterOption):
         help_text="One short line for a player who is new to D&D.",
     )
 
+    personality_traits_prompts = models.TextField(blank=True, default="", db_default="")
+    ideals_prompts = models.TextField(blank=True, default="", db_default="")
+    bonds_prompts = models.TextField(blank=True, default="", db_default="")
+    flaws_prompts = models.TextField(blank=True, default="", db_default="")
+
     class Meta(CharacterOption.Meta):
         pass
+
+    def prompt_lines(self, field):
+        return split_prompts(getattr(self, PROMPT_FIELDS[field]))
 
 
 class Subclass(CharacterOption):

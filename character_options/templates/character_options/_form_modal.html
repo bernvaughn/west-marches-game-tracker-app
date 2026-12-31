@@ -22,6 +22,9 @@
   {% if form.summary.errors %}<div class="text-danger mt-1">{{ form.summary.errors }}</div>{% endif %}
 </div>
 {% include "character_options/_edition_field.html" %}
+{% if kind == "backgrounds" %}
+{% include "character_options/_background_prompt_fields.html" %}
+{% endif %}
 {% if kind == "classes" %}
 <div class="mb-3">
   <label for="{{ form.hit_die.id_for_label }}" class="form-label">{{ form.hit_die.label }}</label>

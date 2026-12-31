@@ -1265,6 +1265,11 @@ def _build_pages() -> list[Page]:
             ),
         ),
         P(
+            "options-background-create",
+            "club_admin",
+            lambda d: reverse("character_options:create", args=[d.slug, "backgrounds"]),
+        ),
+        P(
             "options-class-create",
             "club_admin",
             lambda d: reverse("character_options:create", args=[d.slug, "classes"]),
