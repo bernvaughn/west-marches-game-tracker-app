@@ -60,7 +60,8 @@ def test_guest_tiles_wait_for_approval(login, club, session, guest_setup, game_m
     review = reverse("play_sessions:table_update", args=[club.slug, session.pk, update.pk])
     gm = login(game_master)
     page = BeautifulSoup(gm.get(review).content, "html.parser")
-    assert "Wilds:" in page.text and "(-3, 2)" in page.text
+    assert "Wilds, tile (-3, 2)" in page.text
+    assert "q,r" not in page.text
     checked = page.select_one('input[name="visited_tiles"]:checked')
     assert checked["value"] == f"{wilds.pk}:-3:2"
     assert checked.find_parent("details").has_attr("open")
@@ -128,3 +129,65 @@ def test_map_choices_stay_in_club(login, club, session, two, game_master, wilds,
     errors = gm.post(link, data).context["form"].errors
     assert "visited_tiles" in errors and "other_tiles_map" in errors
     assert not TileVisit.objects.exists()
+
+
+@pytest.mark.story("U2431")
+def test_fold_labels_use_plain_names(login, club, session, two, game_master, wilds):
+    table, _, _, _ = two
+    Tile.objects.create(map=wilds, q=1, r=1, is_safe_town=True)
+    Tile.objects.update_or_create(map=wilds, q=0, r=0, defaults={"is_safe_town": True})
+    page = BeautifulSoup(login(game_master).get(url(club, session, table)).content, "html.parser")
+    fold = page.select_one('[name="visited_tiles"]').find_parent("details")
+    assert "Mill, Ruins" in fold.text
+    assert "Town, tile (0, 0)" in fold.text and "Town, tile (1, 1)" in fold.text
+    assert "q,r" not in page.text
+    assert "like 2,-1. Separate tiles with a semicolon." in fold.text
+
+
+@pytest.mark.story("U2431")
+def test_unnamed_tile_label_matches_tile_page(login, club, session, two, game_master, wilds):
+    table, _, aria, _ = two
+    client = login(game_master)
+    link = url(club, session, table)
+    data = post_data(table, [aria], "gm", other_tiles="3,2")
+    page = BeautifulSoup(client.post(link, data, follow=True).content, "html.parser")
+    assert page.select_one("[data-summary-tiles]").text.strip() == (
+        "Visits recorded: Wilds, tile (3, 2)."
+    )
+
+
+@pytest.mark.story("U2431")
+def test_saved_summary_names_tiles(login, club, session, two, game_master, wilds):
+    table, _, aria, _ = two
+    client = login(game_master)
+    link = url(club, session, table)
+    data = post_data(table, [aria], "gm", visited_tiles=[f"{wilds.pk}:3:-1"])
+    response = client.post(link, data, follow=True)
+    page = BeautifulSoup(response.content, "html.parser")
+    assert page.select_one("[data-summary-tiles]").text.strip() == "Visits recorded: Mill, Ruins."
+    assert "No loot, XP or points were given." not in page.text
+
+
+@pytest.mark.story("U2431")
+def test_approved_guest_update_summary_names_tiles(
+    login, club, session, guest_setup, game_master, wilds
+):
+    guest, table, char = guest_setup
+    data = post_data(table, [char], "send", visited_tiles=[f"{wilds.pk}:3:-1"])
+    login(guest).post(url(club, session, table), data)
+    update = TableUpdate.objects.get(table=table)
+    review = reverse("play_sessions:table_update", args=[club.slug, session.pk, update.pk])
+    gm = login(game_master)
+    page = BeautifulSoup(gm.get(review).content, "html.parser")
+    assert "Mill, Ruins" in page.text and "q,r" not in page.text
+    assert "visits on 1 tile" in response_give(page)
+    data = post_data(table, [char], "apply", action="approve", visited_tiles=[f"{wilds.pk}:3:-1"])
+    assert gm.post(review, data).status_code == 302
+    summary = BeautifulSoup(gm.get(url(club, session, table)).content, "html.parser")
+    assert "Visits recorded: Mill, Ruins." in summary.text
+    assert "No loot, XP or points were given." not in summary.text
+
+
+def response_give(page):
+    box = page.select_one("[data-wrapup-give]")
+    return box.text if box else ""

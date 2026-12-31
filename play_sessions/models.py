@@ -403,6 +403,7 @@ class SessionWrapup(models.Model):
         on_delete=models.PROTECT,
         related_name="+",
     )
+    visited_tiles = models.JSONField(default=list, blank=True, db_default=[])
     ledger_entries = models.ManyToManyField(
         "ledger.LedgerEntry",
         blank=True,
