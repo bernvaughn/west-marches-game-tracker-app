@@ -219,8 +219,6 @@ class Walker:
         self.ctx = browser.new_context(viewport={"width": width, "height": height})
         self.page = self.ctx.new_page()
         self.page.set_default_timeout(8000)
-        # Reward and goal submissions can take longer than local control interactions.
-        self.page.set_default_navigation_timeout(20000)
         self.rec = lib.Recorder()
         self.rec.attach(self.page)
         # Highest quantity seen per item on any sheet read: proves a row that is
@@ -1196,19 +1194,19 @@ def check_turn_in_all(w: Walker) -> int:
     )
     if not button.count() or "Turn in all ready quests (2)" not in button.inner_text():
         return 0
-    with page.expect_navigation(wait_until="networkidle") as info:
+    # The board submits through HTMX and refreshes its contents in place.
+    action = page.locator(".wm-board-turnin-all").evaluate("form => form.action")
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url == action) as info:
         button.click()
-    resp = info.value
-    status = resp.status if resp else None
+    status = info.value.status
+    page.locator("[data-fanfare]").wait_for()
+    path = page.evaluate("location.pathname")
     w.ck(
-        "'Turn in all' POST redirects",
-        "2xx/3xx at /c/demo/quests/",
-        f"{status} {page.evaluate('location.pathname')}",
-        status is not None
-        and 200 <= status < 400
-        and page.evaluate("location.pathname") == BOARD_PATH,
+        "'Turn in all' POST updates the board",
+        "2xx on the quest board",
+        f"{status} {path}",
+        200 <= status < 300 and path == BOARD_PATH,
     )
-    page.wait_for_load_state("networkidle")
     expected_toast = "✦ Aria Windrunner turned in 2 quests."
     toast = w.toast_text()
     w.ck(
@@ -1393,28 +1391,25 @@ def check_goals_player(w: Walker, before: dict) -> dict:
     parchment_qty = give.locator('input[name^="item_"]').first
     coins_cp.fill("50")
     parchment_qty.fill("1")
-    with page.expect_navigation(wait_until="networkidle") as info:
+    action = give.evaluate("form => form.action")
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url == action) as info:
         give.locator("button.btn-primary:has-text('Give to this goal')").first.click()
-    resp = info.value
-    status = resp.status if resp else None
+    status = info.value.status
     path = page.evaluate("location.pathname")
     w.ck(
         f"give to goal: {GOAL_NAME}",
-        "2xx/3xx back on the goal page",
+        "2xx on the goal page",
         f"{status} {path}",
-        status is not None and 200 <= status < 400 and bool(GOAL_PATH_RE.search(path)),
+        200 <= status < 300 and path == page_path,
     )
-    page.wait_for_load_state("networkidle")
-    # Reload the goal page: progress went up.
-    page.reload(wait_until="networkidle")
+    # HTMX replaces the progress card. Check the new count before and after reload.
     need_row = page.locator(".wm-goal-need").filter(has_text="Parchment").first
-    given = need_row.locator(".wm-goal-need-count").inner_text().strip()
-    w.ck(
-        "goal progress after give",
-        "parchment given went up",
-        given,
-        "1 of 2" in given or "2 of 2" in given,
-    )
+    given = need_row.locator(".wm-goal-need-count")
+    updated = wait_until(lambda: "1 of 2" in given.inner_text())
+    w.ck("goal progress after gift", "1 of 2 parchment", given.inner_text(), updated)
+    page.reload(wait_until="networkidle")
+    saved = given.inner_text().strip()
+    w.ck("goal progress after reload", "1 of 2 parchment", saved, "1 of 2" in saved)
     # Sheet: coins and parchment went down by the amount given.
     w.nav_to("Character", SHEET_PATH_RE, "My character")
     after_sheet = w.read_sheet()
