@@ -11,7 +11,8 @@ pytestmark = [pytest.mark.story("U234"), pytest.mark.story("U235")]
 
 
 def _signals():
-    return [o for o in gc.get_objects() if isinstance(o, Signal)]
+    # type() avoids the __class__ proxy of lazy objects, which can resolve URLs.
+    return [o for o in gc.get_objects() if issubclass(type(o), Signal)]
 
 
 def _weak_receivers(signal):
