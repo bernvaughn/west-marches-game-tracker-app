@@ -9,6 +9,7 @@ from character_build.ability_scores import rules_for
 from character_build.forms_abilities import AssignForm
 from character_options import movement
 from character_options.background_notes import NO_RULES_LABEL, no_rules_notes
+from character_options.background_prompts import GENERAL_PROMPTS, prompts_for
 from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
@@ -194,6 +195,16 @@ class AppearanceFields(forms.Form):
         if total:
             self.initial.setdefault("height_feet", total // 12)
             self.initial.setdefault("height_inches", total % 12)
+
+    def personality_fields(self):
+        editing = "background" in self.fields
+        if editing:
+            prompts = self.prompt_map.get(self["background"].value(), GENERAL_PROMPTS)
+        else:
+            prompts = prompts_for(self.instance.background_option)
+        for name in PERSONALITY_FIELDS:
+            field = self[name]
+            yield field, prompts[name], not editing and not field.value()
 
     def appearance_guide(self):
         key = self["species"].value() if "species" in self.fields else ""
@@ -415,9 +426,11 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
             obj.name: guide for obj in species if (guide := appearance_guide(obj))
         }
         unruled = no_rules_notes(club, edition)
+        backgrounds = _option_records(Background, club, self.instance.background, edition)
         self.fields["background"].widget.choices = _dropdown_with_other(
-            _option_choices(Background, club, self.instance.background, edition, unruled)
+            _option_labels(backgrounds, unruled)
         )
+        self.prompt_map = {"": GENERAL_PROMPTS, **{bg.name: prompts_for(bg) for bg in backgrounds}}
         self.background_summaries = {"id_background": unruled} if unruled else {}
 
         if self.instance.pk and self.instance.added_classes.exists():

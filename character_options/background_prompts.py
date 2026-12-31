@@ -1,5 +1,35 @@
 """Original questions for the four personality fields on each default background."""
 
+from .models import PROMPT_FIELDS
+
+GENERAL_PROMPTS = {
+    "personality_traits": [
+        "What do you do first when you arrive somewhere new?",
+        "How can a friend tell when you are excited?",
+    ],
+    "ideals": [
+        "What would you stand up for even if you stood alone?",
+        "What do you hope others learn from you?",
+    ],
+    "bonds": [
+        "Who would you travel a long way to see again?",
+        "What do you carry that reminds you of home?",
+    ],
+    "flaws": [
+        "What mistake do you keep making?",
+        "When is it hard for you to ask for help?",
+    ],
+}
+
+
+def prompts_for(background):
+    if background is None:
+        return GENERAL_PROMPTS
+    return {
+        field: background.prompt_lines(field) or GENERAL_PROMPTS[field] for field in PROMPT_FIELDS
+    }
+
+
 BACKGROUND_PROMPTS = {
     "Acolyte": {
         "personality_traits": (
