@@ -1668,7 +1668,7 @@ def test_dismiss_hint_htmx_triggers_todo_reload(club, player, login):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U2419")
+@pytest.mark.story("U2424")
 def test_describe_is_optional_and_dismissible(club, player, character, login):
     label = "Describe your character: earn up to 2 downtime points"
     ready = _ready_result(club, player, character)

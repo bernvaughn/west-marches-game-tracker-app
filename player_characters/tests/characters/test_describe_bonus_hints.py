@@ -5,7 +5,7 @@ from play_sessions.models import SessionSettings
 from player_characters import setup
 from player_characters.models import PERSONALITY_FIELDS
 
-pytestmark = pytest.mark.story("U2419")
+pytestmark = pytest.mark.story("U2424")
 
 
 @pytest.mark.parametrize("page", ["edit", "setup_about"])
