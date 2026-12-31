@@ -2,7 +2,7 @@
 _appearance_fields: height, weight and physical description in one group.
 Context: form (required).
 {% endcomment %}
-<fieldset class="wm-appearance">
+<fieldset class="wm-appearance" aria-describedby="appearance-guide">
   <legend>Appearance</legend>
   <fieldset class="wm-appearance-height">
     <legend>Height</legend>
@@ -12,6 +12,10 @@ Context: form (required).
     </div>
   </fieldset>
   {{ form.weight_lb.as_field_group }}
-  <div id="appearance-guide" aria-live="polite"></div>
+  <div id="appearance-guide" class="form-text" aria-live="polite" aria-atomic="true">
+    <div id="appearance-range">{{ form.appearance_guide.text }}</div>
+    <div id="appearance-note">{{ form.appearance_note }}</div>
+  </div>
+  {{ form.appearance_guides|json_script:"appearance-guides" }}
   {{ form.physical_description.as_field_group }}
 </fieldset>
