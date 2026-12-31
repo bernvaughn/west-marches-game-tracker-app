@@ -1,11 +1,11 @@
-"""Usual height and weight ranges on a species (UPRNUM)."""
+"""Usual height and weight ranges on a species (U2412)."""
 
 import pytest
 from django.urls import reverse
 
 from character_options.models import Species
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("UPRNUM")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2412")]
 
 RANGES = {
     "usual_height_min_in": "60",
