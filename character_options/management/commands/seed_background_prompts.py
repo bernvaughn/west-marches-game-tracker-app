@@ -8,6 +8,8 @@ from character_options.background_prompts import BACKGROUND_PROMPTS, prompt_text
 from character_options.models import PROMPT_FIELDS, Background
 from core.catch_up import record_catch_up
 
+DEFAULT_NAMES = {name.casefold(): name for name in BACKGROUND_PROMPTS}
+
 
 class Command(BaseCommand):
     help = "Fill blank background prompt lists. Preview changes unless you pass --apply."
@@ -40,8 +42,8 @@ class Command(BaseCommand):
                     record_catch_up(club, "seed_background_prompts")
 
     def _fill(self, background, apply):
-        name = background.name.title()
-        if name not in BACKGROUND_PROMPTS:
+        name = DEFAULT_NAMES.get(background.name.casefold())
+        if name is None:
             self.stdout.write(f"  {background.name}: custom background, skipped")
             return
 

@@ -68,7 +68,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | American spelling ("armor") in the 2014 starting equipment template description | 2026-12-25 (U366) | `fix_american_spelling --all --apply` | `american_spelling_2014_kit` |
 | SRD 5.2.1 pack contents; the Bell costs 1 GP | 2026-12-18 (U112) | `fix_srd_pack_contents --all --apply` (run after `rename_seeded_items --apply`) | `srd_pack_contents` |
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
-| Idea prompts for personality traits, ideals, bonds and flaws on the 16 default backgrounds | 2026-12-31 | `seed_background_prompts --all --apply` | `background_prompts` |
+| Idea prompts for personality traits, ideals, bonds and flaws on the 16 default backgrounds | 2026-12-31 (U2423) | `seed_background_prompts --all --apply` | `background_prompts` |
 | Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |
 | General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` | `shop_departments` |
 | SRD Common magic items: Potion of Healing, Potion of Climbing, Bead of Nourishment | 2026-12-24 (U1265) | `seed_srd_common_magic --all --apply` | `srd_common_magic` |
