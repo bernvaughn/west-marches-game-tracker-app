@@ -154,6 +154,8 @@ def change_summary(change) -> str:
     kind = change.kind
 
     before = change.before or {}
+    if kind in ("location_create", "location_update", "encounter_create") and not before:
+        return kind
     if kind == "location_create":
         return f"{payload['name']} · {before['place']}"
     if kind == "location_update":

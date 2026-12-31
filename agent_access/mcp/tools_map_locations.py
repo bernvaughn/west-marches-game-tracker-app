@@ -4,11 +4,15 @@ from typing import Any
 
 from mcp.server.mcpserver import Context
 
+from accounts.permissions import is_club_admin, is_game_master
+
 from ._common import check_text_args, serialize_change, submit_proposal
-from .server import agent_tool
+from .server import ToolError, agent_tool
 
 
 def _submit(ctx, mcp_ctx, kind, raw, note, idempotency_key):
+    if not (is_game_master(ctx.user, ctx.club) or is_club_admin(ctx.user, ctx.club)):
+        raise ToolError("Only a GM's or club admin's connection can propose this change.")
     check_text_args(
         name=raw.get("name"),
         name_required=kind == "location_create",

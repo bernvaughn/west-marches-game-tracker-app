@@ -93,10 +93,10 @@ def validate_create(club, raw):
 
 def validate_update(club, raw):
     reject_unknown(raw, ("location_id", *LABELS))
-    _location(club, raw)
+    loc = _location(club, raw)
     fields = _fields(raw)
-    if not fields:
-        raise ChangeInvalid("Give at least one location field to change.")
+    if all(getattr(loc, key) == value for key, value in fields.items()):
+        fail({"location_id": "Change at least one location field."})
     return {"location_id": raw["location_id"], **fields}
 
 
@@ -240,8 +240,10 @@ def _display(key, value):
 
 
 def diff(change):
-    before = change.before
+    before = change.before or {}
     data = change.effective_payload
+    if not before:
+        return []
     rows = [DiffRow("Map and tile", "—", before["place"])]
     if "location_id" in data:
         rows.append(DiffRow("Location", "—", before["name"]))

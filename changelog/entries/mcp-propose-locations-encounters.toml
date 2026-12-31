@@ -1,0 +1,4 @@
+summary = "Your connected agent can propose new map locations, edits to existing locations and encounters. A GM or club admin reviews each proposal on the site."
+audience = "gm"
+stories = ["U242101"]
+agent_tools = ["propose_location", "propose_location_update", "propose_encounter"]
