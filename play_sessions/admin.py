@@ -13,6 +13,7 @@ from .models import (
     SessionAward,
     SessionRsvpAward,
     SessionSettings,
+    SessionGuestGM,
     SessionTable,
     SessionWrapup,
     TableUpdate,
@@ -266,6 +267,17 @@ class SessionTableAdmin(admin.ModelAdmin):
     list_select_related = ["session__club", "gm"]
     readonly_fields = ["row_club"]
     autocomplete_fields = ["session", "gm", "created_by"]
+
+
+@admin.register(SessionGuestGM)
+class SessionGuestGMAdmin(admin.ModelAdmin):
+    list_display = ["id", "session", "membership", "added_by", "created", "row_club"]
+    row_club = club_column("session__club")
+    list_filter = ["session__club"]
+    search_fields = ["session__title"]
+    list_select_related = ["session__club", "membership__user", "added_by"]
+    readonly_fields = ["row_club"]
+    autocomplete_fields = ["session", "membership", "added_by"]
 
 
 @admin.register(TableUpdate)

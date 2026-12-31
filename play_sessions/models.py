@@ -611,3 +611,34 @@ class TableUpdate(models.Model):
 
     def __str__(self):
         return f"Update for {self.table} ({self.status})"
+
+
+class SessionGuestGM(models.Model):
+    """A club member named as a guest GM for one session."""
+
+    club_path = "session__club"
+
+    session = models.ForeignKey(PlaySession, on_delete=models.CASCADE, related_name="guest_gms")
+    membership = models.ForeignKey(
+        "accounts.Membership", on_delete=models.CASCADE, related_name="+"
+    )
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    created = models.DateTimeField(auto_now_add=True, db_default=models.functions.Now())
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "membership"], name="one_guest_gm_per_member_per_session"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.membership} guest GM for {self.session}"

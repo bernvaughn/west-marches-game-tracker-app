@@ -5,7 +5,7 @@ from django.urls import reverse
 from accounts.names import person_name
 from accounts.permissions import is_game_master
 
-from . import core, tables
+from . import core, session_guests, tables
 from .models import SessionTable
 from .table_access import can_finalize_table, can_run_table, state_label
 from .tables_forms import AddTableForm, GuestForm
@@ -18,7 +18,11 @@ def _named(session):
 
 def _visible_fn(request, session):
     """Hide the section for a club with one game, except the add form for a GM."""
-    return _named(session) or can_add_table(request.user, session)
+    return (
+        _named(session)
+        or can_add_table(request.user, session)
+        or session_guests.can_name(request.user, session)
+    )
 
 
 def _row(user, table):
@@ -83,8 +87,25 @@ def _context_fn(request, session):
     seating_url = None
     if named and not session.cancelled and core.can_manage_sessions(request.user, request.club):
         seating_url = reverse("play_sessions:seating", args=[request.club.slug, session.pk])
+    guest_ctx = None
+    if session_guests.can_name(request.user, session):
+        slug = request.club.slug
+        guest_ctx = {
+            "rows": [
+                {
+                    "name": person_name(g.membership.user),
+                    "remove_url": reverse(
+                        "play_sessions:session_guest_remove", args=[slug, session.pk, g.pk]
+                    ),
+                }
+                for g in session_guests.guests(session)
+            ],
+            "form": session_guests.GuestPickForm(session=session),
+            "add_url": reverse("play_sessions:session_guest_add", args=[slug, session.pk]),
+        }
     return {
         "tables_section": {
+            "session_guests": guest_ctx,
             "named": named,
             "seating_url": seating_url,
             "rows": rows,
