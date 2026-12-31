@@ -1,8 +1,7 @@
 {% if character.physical_description %}
   <section class="wm-sheet-box wm-sheet-full no-print" aria-labelledby="sheet-physical-description">
     <h2 class="wm-sheet-box-title" id="sheet-physical-description">Physical description</h2>
-    <div class="wm-sheet-physical" id="sheet-physical-text">{{ character.physical_description }}</div>
-    <button type="button" class="btn btn-link btn-sm p-0" aria-expanded="false" aria-controls="sheet-physical-text" data-wm-show-more hidden>Show more</button>
+    {% include "player_characters/characters/_about_text.html" with key="physical" text=character.physical_description heading_id="sheet-physical-description" %}
   </section>
 {% elif can_edit %}
   <a class="wm-sheet-full small no-print" href="{% url 'characters:edit' club.slug character.pk %}#id_physical_description">Add a physical description</a>
