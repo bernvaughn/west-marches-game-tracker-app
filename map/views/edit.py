@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from accounts.permissions import admin_or_gm_required
+from accounts.permissions import admin_or_gm_required, club_admin_required
 from accounts.scoping import club_get_object_or_404
 from ledger.models import LootParcel
 
@@ -26,7 +26,7 @@ def _form_page(request, template, form, title, **extra):
     return render(request, template, ctx)
 
 
-@admin_or_gm_required
+@club_admin_required
 def map_create(request, club_slug):
     form = MapForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -37,7 +37,7 @@ def map_create(request, club_slug):
     return _form_page(request, FORM_TEMPLATE, form, "New map")
 
 
-@admin_or_gm_required
+@club_admin_required
 def map_edit(request, club_slug, map_id):
     hex_map = club_get_object_or_404(request, HexMap, pk=map_id)
     form = MapEditForm(request.POST or None, instance=hex_map)

@@ -19,8 +19,8 @@ def encounter(tile_location):
 
 
 @pytest.mark.story("M1")
-def test_create_two_maps_with_safe_town(login, club, game_master):
-    c = login(game_master)
+def test_create_two_maps_with_safe_town(login, club, club_admin):
+    c = login(club_admin)
     for name in ("One", "Two"):
         resp = c.post(url("map_create", club), {"name": name})
         assert resp.status_code == 302
@@ -44,8 +44,8 @@ def test_player_cannot_create(login, club, player):
 
 
 @pytest.mark.story("M1")
-def test_rename_archive_unarchive(login, club, hex_map, game_master, player):
-    c = login(game_master)
+def test_rename_archive_unarchive(login, club, hex_map, club_admin, player):
+    c = login(club_admin)
     c.post(url("map_edit", club, hex_map.pk), {"name": "Renamed", "archived": "on"})
     hex_map.refresh_from_db()
     assert hex_map.name == "Renamed" and hex_map.archived
@@ -57,13 +57,16 @@ def test_rename_archive_unarchive(login, club, hex_map, game_master, player):
 
 
 @pytest.mark.story("M1")
-def test_action_links_for_editor_only(login, club, hex_map, game_master, player):
-    assert "New map" in login(game_master).get(url("index", club)).content.decode()
+def test_action_links_for_editor_only(login, club, hex_map, club_admin, game_master, player):
+    assert "New map" in login(club_admin).get(url("index", club)).content.decode()
+    assert "New map" not in login(game_master).get(url("index", club)).content.decode()
     assert "New map" not in login(player).get(url("index", club)).content.decode()
     assert (
         "Rename or archive"
-        in login(game_master).get(url("detail", club, hex_map.pk)).content.decode()
+        in login(club_admin).get(url("detail", club, hex_map.pk)).content.decode()
     )
+    gm_body = login(game_master).get(url("detail", club, hex_map.pk)).content.decode()
+    assert "Rename or archive" not in gm_body
 
 
 @pytest.mark.story("M3")
@@ -213,11 +216,11 @@ def test_cross_club_editor_gets_404(
 
 
 @pytest.mark.story("M1")
-def test_foreign_pks_404_for_own_gm(login, club, other_map, game_master):
+def test_foreign_pks_404_for_own_gm(login, club, other_map, club_admin):
     foreign_tile = Tile.objects.create(map=other_map, q=5, r=5)
     loc = Location.objects.create(tile=foreign_tile, name="Far")
     enc = Encounter.objects.create(location=loc, description="x")
-    c = login(game_master)
+    c = login(club_admin)
     for u in (
         url("map_edit", club, other_map.pk),
         url("location_create", club, other_map.pk, 1, 0),

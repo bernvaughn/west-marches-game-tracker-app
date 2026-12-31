@@ -21,8 +21,8 @@ def terrain_of(hex_map, q, r):
     return tile.terrain if tile else None
 
 
-def test_get_shows_page(login, club, hex_map, game_master):
-    client = login(game_master)
+def test_get_shows_page(login, club, hex_map, club_admin):
+    client = login(club_admin)
     resp = client.get(url(club, hex_map), WINDOW)
     assert resp.status_code == 200
     content = resp.content.decode()
@@ -31,8 +31,8 @@ def test_get_shows_page(login, club, hex_map, game_master):
     assert url(club, hex_map) in content
 
 
-def test_sets_terrain_on_new_and_existing(login, club, hex_map, game_master, tile_location):
-    client = login(game_master)
+def test_sets_terrain_on_new_and_existing(login, club, hex_map, club_admin, tile_location):
+    client = login(club_admin)
     resp = post(client, club, hex_map, "forest", ["1,0", "0,1", "-1,0"])
     assert resp.status_code == 302
     assert "radius=1" in resp["Location"]
@@ -42,39 +42,39 @@ def test_sets_terrain_on_new_and_existing(login, club, hex_map, game_master, til
     assert "Set Forest on 3 tiles." in follow.content.decode()
 
 
-def test_clear_prunes_and_keeps_location_tile(login, club, hex_map, game_master, tile_location):
-    client = login(game_master)
+def test_clear_prunes_and_keeps_location_tile(login, club, hex_map, club_admin, tile_location):
+    client = login(club_admin)
     post(client, club, hex_map, "forest", ["1,0", "0,1"])
     post(client, club, hex_map, "", ["1,0", "0,1"])
     assert terrain_of(hex_map, 0, 1) is None
     assert terrain_of(hex_map, 1, 0) == ""
 
 
-def test_outside_window_and_junk_ignored(login, club, hex_map, game_master):
-    client = login(game_master)
+def test_outside_window_and_junk_ignored(login, club, hex_map, club_admin):
+    client = login(club_admin)
     post(client, club, hex_map, "water", ["5,5", "a,b", "1", "0,1"])
     assert terrain_of(hex_map, 0, 1) == "water"
     assert terrain_of(hex_map, 5, 5) is None
 
 
-def test_only_outside_window_is_error(login, club, hex_map, game_master):
-    client = login(game_master)
+def test_only_outside_window_is_error(login, club, hex_map, club_admin):
+    client = login(club_admin)
     resp = post(client, club, hex_map, "water", ["5,5"])
     assert resp.status_code == 200
     assert "Pick at least one tile." in resp.content.decode()
     assert not Tile.objects.filter(map=hex_map).exclude(q=0, r=0).exists()
 
 
-def test_unknown_terrain_refused(login, club, hex_map, game_master):
-    client = login(game_master)
+def test_unknown_terrain_refused(login, club, hex_map, club_admin):
+    client = login(club_admin)
     resp = post(client, club, hex_map, "lava", ["0,1"])
     assert resp.status_code == 200
     assert "Pick a terrain from the list." in resp.content.decode()
     assert not Tile.objects.filter(map=hex_map).exclude(q=0, r=0).exists()
 
 
-def test_empty_selection_refused(login, club, hex_map, game_master):
-    client = login(game_master)
+def test_empty_selection_refused(login, club, hex_map, club_admin):
+    client = login(club_admin)
     resp = post(client, club, hex_map, "forest", [])
     assert resp.status_code == 200
     assert not Tile.objects.filter(map=hex_map).exclude(q=0, r=0).exists()
@@ -87,8 +87,8 @@ def test_player_refused(login, club, hex_map, player):
     assert not Tile.objects.filter(map=hex_map).exclude(q=0, r=0).exists()
 
 
-def test_other_club_map_404(login, club, other_map, game_master):
-    client = login(game_master)
+def test_other_club_map_404(login, club, other_map, club_admin):
+    client = login(club_admin)
     assert client.get(url(club, other_map)).status_code == 404
     assert post(client, club, other_map, "forest", ["0,1"]).status_code == 404
 
@@ -101,10 +101,12 @@ def test_club_admin_and_archived_map(login, club, hex_map, club_admin):
     assert terrain_of(hex_map, 0, 1) == "hills"
 
 
-def test_detail_link_for_editor_only(login, club, hex_map, game_master, player):
+def test_detail_link_for_editor_only(login, club, hex_map, club_admin, game_master, player):
     link = f"{url(club, hex_map)}?q=0&amp;r=0&amp;radius=2"
     detail = reverse("map:detail", args=[club.slug, hex_map.pk])
+    admin = login(club_admin).get(detail, {"q": 0, "r": 0, "radius": 2})
+    assert link in admin.content.decode()
     gm = login(game_master).get(detail, {"q": 0, "r": 0, "radius": 2})
-    assert link in gm.content.decode()
+    assert "Paint terrain" not in gm.content.decode()
     pl = login(player).get(detail)
     assert "Paint terrain" not in pl.content.decode()

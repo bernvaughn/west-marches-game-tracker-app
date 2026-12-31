@@ -92,8 +92,8 @@ def test_player_sees_no_badge(login, club, player, starter):
     assert BADGE not in page.content.decode()
 
 
-def test_edit_views_clear_the_mark(login, club, game_master, starter):
-    c = login(game_master)
+def test_edit_views_clear_the_mark(login, club, club_admin, starter):
+    c = login(club_admin)
     loc = Location.objects.get(name="The Mill")
     c.post(url("map_edit", club, starter.pk), {"name": "Hollow"})
     c.post(url("location_edit", club, loc.pk), {"name": "Old Mill"})

@@ -14,8 +14,9 @@ def _tile(club, hex_map, q=1, r=0):
 
 
 @pytest.mark.story("U639")
-def test_edit_pages_have_back_links(login, club, hex_map, tile_location, game_master):
+def test_edit_pages_have_back_links(login, club, hex_map, tile_location, game_master, club_admin):
     c = login(game_master)
+    admin = login(club_admin)
     tile = _tile(club, hex_map)
     cases = [
         (_u("map_create", club), "Back to maps", _u("index", club)),
@@ -25,8 +26,10 @@ def test_edit_pages_have_back_links(login, club, hex_map, tile_location, game_ma
         (_u("location_delete", club, tile_location.pk), "Back to the tile", tile),
         (_u("encounter_create", club, tile_location.pk), "Back to the tile", tile),
     ]
+    map_level = {cases[0][0], cases[1][0]}
     for url, label, target in cases:
-        body = c.get(url).content.decode()
+        client = admin if url in map_level else c
+        body = client.get(url).content.decode()
         assert label in body, url
         if target:
             assert f'href="{target}"' in body, url
