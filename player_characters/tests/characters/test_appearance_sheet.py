@@ -3,7 +3,7 @@ from django.urls import reverse
 
 from player_characters.appearance import format_height, format_weight
 
-pytestmark = pytest.mark.story("U2415")
+pytestmark = pytest.mark.story("U2416")
 
 
 @pytest.mark.parametrize(
