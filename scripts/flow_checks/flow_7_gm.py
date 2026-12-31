@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.flow_check_lib import (  # noqa: E402
     Recorder,
+    first_int,
     fresh_demo_db,
     launch_browser,
     login,
@@ -54,13 +55,20 @@ CLUB = "/c/demo"
 # Also seed a PlayerNotice for the dashboard Notices card check (#689).
 SEED_EXTRA = """
 import datetime
-from accounts.models import Club, User
+from accounts.models import Club, Membership, User
 from agent_access.models import AgentConnection, ProposedBatch, ProposedItem, ProposedLine
+from agent_access.services.changes import propose
+from ledger.models import LootParcel
 from player_characters.models import Character
 from player_items.models import PlayerNotice
 club = Club.objects.get(slug="demo")
 conn = AgentConnection.objects.filter(club=club).first()
 gm = User.objects.get(email="gm@example.com")
+# Give the non-RSVP member a character so Add works on the seating page.
+member = Membership.objects.get(club=club, user=gm)
+Character.objects.create(club=club, owner=member, name="Flow 7 Scout")
+LootParcel.objects.create(club=club, name="Flow 7 shared hoard", kind="shared", coins=300)
+propose(conn, "parcel_create", {"name": "Flow 7 proposed vault", "coins": 5})
 batch = ProposedBatch.objects.create(
     club=club, connection=conn, user=gm, idempotency_key="flow7-discard",
     date=datetime.date.today(), source_notes="Flow 7 batch to discard",
@@ -79,8 +87,8 @@ PlayerNotice.objects.create(
 """
 
 # The demo seed holds 5 open messages (message, stock, starting, magic item, reward
-# request) and 1 handled one (a granted reward request). The player adds 3 more.
-SEED_OPEN, SEED_HANDLED, SENT = 5, 1, 3
+# request) and 2 handled ones (a message and a granted reward request). The player adds 3 more.
+SEED_OPEN, SEED_HANDLED, SENT = 5, 2, 3
 REWARD_SEEDED = "Found in the mill cellar"  # source of Aria's seeded (open) reward request
 REWARD_PLAYER = "Flow 7 reward request: troll bridge toll"
 REWARD_LINE = "Flow 7 rope"
@@ -123,6 +131,15 @@ def filter_expected(problems: list[str], expected: list[str]) -> list[str]:
         if not any(exp in p for exp in expected):
             keep.append(p)
     return keep
+
+
+def reward_confirmation(status: int, url: str, flash: str) -> bool:
+    return status == 200 and url.endswith("/characters/1/rewards/") and "Request sent to" in flash
+
+
+def selected_all(checked: int, rows: int) -> bool:
+    """The Messages filter includes two seeded messages and one from the player."""
+    return checked == rows == 3
 
 
 def batch_text(n: int) -> str:
@@ -271,7 +288,7 @@ class Tab:
         return self.wait("!!document.querySelector('#app-modal.show .modal-content .modal-body')")
 
     def modal_closed(self) -> bool:
-        return self.wait("!document.querySelector('#app-modal.show')")
+        return self.wait("!document.querySelector('#app-modal[aria-modal], .modal-backdrop')")
 
     def modal_has(self, text: str, timeout: float = 8) -> bool:
         return self.wait(
@@ -560,11 +577,9 @@ def player_reward_request(p: Tab):
     flash = p.text(".alert") if p.count(".alert") else ""
     p.check(
         "Send reward request",
-        "redirect to the rewards page, flash 'Request sent to the game masters.'",
+        "redirect to the rewards page, request confirmation",
         f"HTTP {nav.value.status}, {p.page.url}, flash {flash[:50]!r}",
-        nav.value.status < 400
-        and "/characters/1/rewards/" in p.page.url
-        and "Request sent to the game masters." in flash,
+        reward_confirmation(nav.value.status, p.page.url, flash),
     )
     p.go(f"{CLUB}/", "player dashboard after the request")
     card = p.page.evaluate(
@@ -662,6 +677,11 @@ def tick_all(g: Tab):
     box.check()
 
 
+def tick_message_pair(g: Tab):
+    for needle in (MSG_PLAYER, STOCK_SEEDED):
+        row_loc(g, needle).locator("input[name=message_ids]").check()
+
+
 def gm_inbox_bulk(g: Tab):
     goto_inbox(g, "all", "all", "open inbox (All) for bulk")
     # Apply with nothing ticked: the user must get a clear answer, not a silent 400.
@@ -685,8 +705,7 @@ def gm_inbox_bulk(g: Tab):
         expect_problem="400",
     )
     # Tick two rows, Close them in bulk.
-    for needle in (MSG_PLAYER, STOCK_SEEDED):
-        row_loc(g, needle).locator("input[name=message_ids]").check()
+    tick_message_pair(g)
     ticked = g.page.locator("input[name=message_ids]:checked").count()
     g.check("tick two rows", "2 rows ticked", ticked, ticked == 2)
     g.page.select_option("#inbox-bulk-bar select[name=status]", "closed")
@@ -701,7 +720,7 @@ def gm_inbox_bulk(g: Tab):
     unticked = g.page.locator("input[name=message_ids]:checked").count() == 0
     g.check("list refresh clears ticks", "no tick remains", unticked, unticked)
     # Select all, Reopen everything. Use the Messages kind: Select all must not reopen the
-    # seeded granted reward request.
+    # seeded granted reward request. The three messages include Bob's holy water question.
     goto_inbox(g, "all", "message", "open inbox (All, Messages) for Select all")
     g.need("#inbox-select-all", "Select all checkbox")
     tick_all(g)
@@ -709,23 +728,22 @@ def gm_inbox_bulk(g: Tab):
     total = len(inbox_rows(g))
     g.check(
         "Select all ticks every row",
-        f"{total} ticked",
-        n_checked,
-        n_checked == total and total == 2,
+        "3 message rows, all ticked",
+        f"{n_checked} of {total} ticked",
+        selected_all(n_checked, total),
     )
     g.page.select_option("#inbox-bulk-bar select[name=status]", "open")
     g.page.locator("#inbox-bulk-form button[type=submit]").click()
     ok = all_rows_open(g)
     g.check(
         "bulk Reopen with Select all",
-        "both messages Open",
+        "all three messages Open",
         f"{[row_badge(g, n) for n in (MSG_SEEDED, MSG_PLAYER)]}",
         ok,
     )
     # Mark handled in bulk for the stock seed + player message, then reopen them.
     goto_inbox(g, "all", "all", "open inbox (All) for bulk Mark handled")
-    for needle in (MSG_PLAYER, STOCK_SEEDED):
-        row_loc(g, needle).locator("input[name=message_ids]").check()
+    tick_message_pair(g)
     g.page.select_option("#inbox-bulk-bar select[name=status]", "handled")
     g.page.locator("#inbox-bulk-form button[type=submit]").click()
     ok = badges_are(g, (MSG_PLAYER, STOCK_SEEDED), "Handled")
@@ -735,8 +753,7 @@ def gm_inbox_bulk(g: Tab):
         f"{row_badge(g, MSG_PLAYER)} / {row_badge(g, STOCK_SEEDED)}",
         ok,
     )
-    for needle in (MSG_PLAYER, STOCK_SEEDED):
-        row_loc(g, needle).locator("input[name=message_ids]").check()
+    tick_message_pair(g)
     g.page.select_option("#inbox-bulk-bar select[name=status]", "open")
     g.page.locator("#inbox-bulk-form button[type=submit]").click()
     ok = badges_are(g, (MSG_PLAYER, STOCK_SEEDED), "Open")
@@ -764,6 +781,9 @@ def gm_inbox_requests(g: Tab):
         if btn.count() == 0:
             g.check(f"starting request {label} button", "button present", "missing", False)
             raise MissingControl(label)
+        # A focused Decline link leaves its tooltip over Grant on a phone.
+        # Move keyboard focus to dismiss it before clicking the next action.
+        btn.first.focus()
         btn.first.click()
         opened = g.modal_open() and STARTING in g.modal_text()
         g.check(
@@ -1332,10 +1352,13 @@ def gm_agent(g: Tab):
     g.page.fill("#id_label", "Flow 7 token")
     g.page.locator("form:has(#id_label) button[type=submit]").click()
     g.page.wait_for_load_state("networkidle")
-    secret = g.count("#new-secret") > 0 and "wm_" in g.text("#new-secret")
+    token = g.page.locator("#new-secret")
+    secret = token.is_visible() and token.input_value().startswith("wm_")
     g.check(
-        "Create token", "secret shown once, new row", secret and "Flow 7 token" in g.text(), secret
+        "Create token", "secret shown once, new row", secret, secret and "Flow 7 token" in g.text()
     )
+    g.go(f"{CLUB}/agent/connections/")
+    g.check("token hidden on revisit", "no token", token.count(), not token.count())
     for label in ("Flow 7 token", "Demo agent"):
         g.page.locator(f"tr:has-text('{label}') button:text-is('Revoke')").click()
         g.page.wait_for_load_state("networkidle")
@@ -1353,18 +1376,39 @@ ROW_JS = (
 )
 
 
+def parse_inv_qty(text: str | None) -> int | None:
+    """Read the owned total, including quantities like '3 of 10 sheets'."""
+    text = re.sub(r"\(.*?\)", "", text or "")
+    total = re.search(r"\bof\s*\D*?(\d[\d,]*)", text)
+    return first_int(total.group(1) if total else text)
+
+
+def owned_qty(rows: list[dict], name: str) -> int | None:
+    """Junk repeats an item when only part of the stack is marked as junk."""
+    owned = [row for row in rows if row["name"] == name]
+    regular = [row for row in owned if row["group"] != "junk"]
+    quantities = [parse_inv_qty(row["qty"]) for row in regular or owned]
+    if not quantities or None in quantities:
+        return None
+    return sum(q for q in quantities if q is not None)
+
+
 def inventory_qty(p: Tab, name: str) -> int | None:
-    """Quantity of ``name`` on /characters/mine/ (the name cell holds '× n' at any width)."""
-    return p.page.evaluate(
-        """(name) => {
-          const row = Array.from(document.querySelectorAll('tr'))
-            .find(r => r.cells[0] && r.cells[0].textContent.includes(name));
-          if (!row) return null;
-          const m = row.cells[0].textContent.match(/\\u00d7\\s*(\\d+)/);
-          return m ? parseInt(m[1], 10) : null;
-        }""",
-        name,
+    """Read the grouped sheet inventory, which loads when the tab opens."""
+    if not p.page.locator("#sheet-tab-inventory-panel").is_visible():
+        p.page.locator("#sheet-tab-inventory").click()
+    panel = "#sheet-tab-inventory-panel:not([hidden]):not([aria-busy])"
+    p.page.locator(f"{panel} #sheet-inventory").wait_for(state="attached")
+    rows = p.page.locator("#sheet-inventory tr[data-inv-group]").evaluate_all(
+        """rows => rows.filter(r => r.querySelector('.wm-sheet-item-name')).map(r => {
+          const name = r.querySelector('.wm-sheet-item-name').cloneNode(true);
+          name.querySelectorAll('.wm-item-symbol, .wm-item-info, .wm-sheet-note, .wm-fav-mark')
+              .forEach(el => el.remove());
+          return {name: name.textContent.trim(), group: r.dataset.invGroup,
+                  qty: r.querySelector('td.wm-col-qty')?.textContent};
+        })"""
     )
+    return owned_qty(rows, name)
 
 
 def player_results(p: Tab, before: dict):
@@ -1707,6 +1751,180 @@ def check_dashboard_notices(tab: Tab, role: str):
         tab.no_hscroll(f"{role} dashboard Notices: no hscroll")
 
 
+# Exercise session changes after the player checks because applying XP changes Aria's sheet.
+def gm_parcel_proposal(g: Tab):
+    g.go(f"{CLUB}/agent/proposed-changes/")
+    page = g.page
+    g.no_hscroll("proposals fit")
+    vault = "Flow 7 proposed vault"
+    page.locator("tr:visible").filter(has_text=vault).get_by_text("Review", exact=True).click()
+    coins = page.locator("[name=field_coins]")
+    amount = coins.input_value()
+    g.check("review vault", "5 copper", amount, amount == "5")
+    g.no_hscroll("parcel review fits")
+    coins.fill("7")
+    page.get_by_text("Save edits", exact=True).click()
+    page.reload()
+    edited = page.locator("tr").filter(has_text="Coins").inner_text()
+    g.check("save coin edit", "7 cp", edited, "7 cp" in edited)
+    page.get_by_text("Save edits & approve", exact=True).click()
+    g.check("approve vault", "approval flash", page.url, "Proposal approved." in g.text())
+    page.reload()
+    badge = g.text("main .wm-badge")
+    g.check("proposal after reload", "Approved", badge, badge == "Approved")
+    g.go(f"{CLUB}/ledger/parcels/")
+    listing = page.locator(".wm-parcel-table tr").filter(has_text=vault).inner_text()
+    g.check("new loot parcel", "vault with 7 cp", listing[:80], "7 cp" in listing)
+    g.no_hscroll("parcel list fits")
+
+
+def gm_location_treasure(g: Tab):
+    # Wolf Den is on the demo map at (0, -2).
+    g.go(f"{CLUB}/map/1/tile/0/-2/")
+    page = g.page
+    page.get_by_text("Edit location", exact=True).click()
+    edit_url = page.url
+    treasure = page.get_by_label("Flow 7 shared hoard")
+    g.no_hscroll("location edit fits")
+    for placed in (True, False):
+        treasure.set_checked(placed)
+        page.get_by_text("Save", exact=True).click()
+        g.check("save Wolf Den", "save confirmation", page.url, "Saved Wolf Den" in g.text())
+        page.goto(edit_url)
+        g.check(
+            "treasure after reload", placed, treasure.is_checked(), treasure.is_checked() == placed
+        )
+
+
+def open_caves(g: Tab):
+    g.go(f"{CLUB}/sessions/")
+    g.need("a:visible:text-is('The Goblin Caves')", "session link").click()
+    g.check("open session", "East ford", g.page.url, "East ford" in g.text())
+    g.no_hscroll("session detail fits")
+
+
+def gm_table_update(g: Tab):
+    open_caves(g)
+    page = g.page
+    page.locator("a:visible[href*='/table-updates/']").click()
+    summary = g.text("[data-review-summary]")
+    fold = page.locator("[data-review-change]")
+    g.check(
+        "review summary first",
+        "Aria's XP, form closed",
+        summary,
+        "Aria Windrunner" in summary and "150 XP" in summary and not fold.evaluate("e => e.open"),
+    )
+    g.no_hscroll("table review fits")
+    toggle = fold.locator(":scope > summary")
+    toggle.click()
+    g.check(
+        "open update form",
+        "inputs visible",
+        fold.inner_text()[:60],
+        fold.locator("input:visible").count() > 0,
+    )
+    toggle.click()
+    closed = not fold.evaluate("e => e.open")
+    g.check("close update form", "fold closed", closed, closed)
+    page.locator("button[value=approve]").click()
+    g.check(
+        "approve table update",
+        "applied at wrap-up",
+        page.url,
+        "/wrap-up/" in page.url and "Update approved and applied" in g.text(),
+    )
+    page.reload()
+    g.check(
+        "applied XP after reload",
+        "Aria gets 150 XP",
+        page.url,
+        "Aria Windrunner: 150 XP" in g.text(),
+    )
+
+
+def gm_seating(g: Tab):
+    open_caves(g)
+    page = g.page
+    page.locator("a:visible[href$='/seating/']").click()
+    g.no_hscroll("seating fits")
+    member = page.locator("input[name=add_members]:enabled")
+    member.check()
+    page.locator("button[name=add]").click()
+    scout = page.locator(".wm-attendance-row").filter(has_text="Flow 7 Scout")
+    scout.wait_for()
+    g.check("add member", "Scout on player list", scout.inner_text(), scout.is_visible())
+    seat = page.locator('[data-wm-table="Club table"] [data-wm-seat-text*="Flow 7 Scout"] input')
+    page.locator("button[value=table]").click()
+    seat.wait_for()
+    g.check("switch to tables", "Scout unchecked", seat.is_checked(), not seat.is_checked())
+    g.no_hscroll("table layout fits")
+    seat.check()
+    page.locator("button[value=player]").click()
+    came = scout.locator("input[name=came]")
+    came.wait_for()
+    g.check("back to players", "Scout still selected", came.is_checked(), came.is_checked())
+    page.get_by_text("Save seating", exact=True).click()
+    g.check(
+        "save seating",
+        "three seated at two tables",
+        page.url,
+        "Seating saved: 3 characters at 2 tables" in g.text(),
+    )
+    page.locator("a:visible[href$='/seating/']").click()
+    page.reload()
+    page.locator("button[value=table]").click()
+    seat.wait_for()
+    g.check("seating after reload", "Scout at club table", seat.is_checked(), seat.is_checked())
+
+
+def gm_wrapup(g: Tab):
+    open_caves(g)
+    page = g.page
+    club_table = page.locator(".wm-card-body:visible").filter(has_text="Club table")
+    club_table.get_by_text("Wrap up", exact=True).click()
+    g.no_hscroll("wrap-up fits")
+    fold = page.locator("[data-wrapup-fold]").first
+    for opened in (True, False):
+        fold.locator("summary").click()
+        state = fold.evaluate("e => e.open")
+        g.check("toggle character rewards", opened, state, state == opened)
+    page.select_option("#split-add", label="Flow 7 shared hoard")
+    page.locator("[name=split_do]").click()
+    block = page.locator("[data-split-block]")
+    g.check(
+        "add shared parcel",
+        "hoard, folds closed",
+        block.inner_text()[:80],
+        "Flow 7 shared hoard" in block.inner_text() and not g.count("[data-wrapup-fold][open]"),
+    )
+    g.no_hscroll("shared split fits")
+    fold.locator("summary").click()
+    fold.locator('[data-split-input][name$="_gp"]').fill("0")
+    left = g.text("[data-split-unassigned]")
+    g.check("reduce a share", "1 gp unassigned", left, left == "Unassigned: 1 gp")
+    fold.locator("summary").click()
+    page.locator("[name=split_reset]").click()
+    chips = g.text("[data-split-chips]")
+    g.check(
+        "split evenly",
+        "two equal shares, nothing left",
+        chips,
+        chips.count("1 gp 5 sp") == 2
+        and g.text("[data-split-unassigned]") == "Unassigned: nothing"
+        and not g.count("[data-wrapup-fold][open]"),
+    )
+    page.locator("[name=split_remove]").click()
+    g.check("remove split", "split gone", block.count(), not block.count())
+    page.reload()
+    g.check(
+        "unsaved split after reload",
+        "parcel available",
+        page.url,
+        "Flow 7 shared hoard" in g.text("#split-add") and not block.count(),
+    )
+
+
 def gm_chrome(g: Tab):
     check_top_bar(g, "gm")
     check_side_menu(g, "gm")
@@ -1776,6 +1994,11 @@ def run_width(browser, width: int, height: int) -> tuple[list[Recorder], list[st
                 section(gm, "player items review", gm_player_items, gm)
                 section(gm, "ledger", gm_ledger, gm)
                 section(player, "player results", player_results, player, state)
+                section(gm, "parcel proposal", gm_parcel_proposal, gm)
+                section(gm, "location treasure", gm_location_treasure, gm)
+                section(gm, "table update", gm_table_update, gm)
+                section(gm, "seating", gm_seating, gm)
+                section(gm, "shared parcel", gm_wrapup, gm)
                 section(gm, "chrome gm", gm_chrome, gm)
                 section(player, "chrome player", player_chrome, player)
             finally:
