@@ -142,6 +142,10 @@ def _option_form_view(request, club, kind, instance=None):
                         if instance.portrait_set != portrait_set:
                             instance.portrait_set = portrait_set
                             instance.save(update_fields=["portrait_set"])
+                    elif kind == "backgrounds":
+                        changed = form.apply_prompts(instance)
+                        if changed:
+                            instance.save(update_fields=changed)
         except IntegrityError:
             form.add_error(
                 "name",
