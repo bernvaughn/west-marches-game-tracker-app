@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('player_characters', '0032_character_physical_description'),
+        ('player_characters', '0033_character_height_weight'),
     ]
 
     operations = [

@@ -125,7 +125,7 @@
       </section>
       <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-description">
         <h2 class="wm-sheet-box-title" id="form-description">Descriptions</h2>
-        {{ form.physical_description.as_field_group }}
+        {% include "player_characters/characters/_appearance_fields.html" %}
         <h3 class="h5 mt-3" id="form-personality">Personality</h3>
         <p class="wm-sheet-note">Only you and the GMs see these.</p>
         {{ form.personality_traits.as_field_group }}
