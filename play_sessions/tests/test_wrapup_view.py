@@ -375,6 +375,14 @@ def test_rsvp_yes_without_attendance_is_not_marked(login, game_master, url, cast
     assert not SessionWrapup.objects.exists()
 
 
+@pytest.mark.story("U2431")
+def test_give_sentence_counts_tiles():
+    assert give_sentence([], [], 0, 0, 2) == "This will give visits on 2 tiles."
+    assert give_sentence([100], [], 0, 0, 1) == (
+        "This will give 100 XP each to 1 character and visits on 1 tile."
+    )
+
+
 @pytest.mark.story("U648")
 def test_give_sentence_parts():
     assert give_sentence([], [], 0, 0) == "This will give no XP, points, loot or map credit."

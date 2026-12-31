@@ -36,13 +36,13 @@ from ..table_updates import (
     validate_payload,
 )
 from ..wrapup import WrapupError, WrapupExists, WrapupNotUndoable, save_wrapup, undo_wrapup
-from ..wrapup_forms import WrapupForm, split_ids_from_payload
+from ..wrapup_forms import WrapupForm, split_ids_from_payload, tile_labels
 
 
 def wrapup_summary(wrapup):
     """Who saved the wrap-up and what each character got. Prefetched, so no per-row queries."""
     wrapup = (
-        SessionWrapup.objects.select_related("created_by")
+        SessionWrapup.objects.select_related("created_by", "session")
         .prefetch_related(
             "ledger_entries__lines__item",
             "ledger_entries__character",
@@ -73,7 +73,15 @@ def wrapup_summary(wrapup):
     for r in rows.values():
         r["items"] = merged_items(r["items"])
     ordered = sorted(rows.values(), key=lambda r: r["character"].name.lower())
-    return {"wrapup": wrapup, "by": wrapup.created_by, "when": wrapup.created, "rows": ordered}
+    keys = [f"{t['map_id']}:{t['q']}:{t['r']}" for t in wrapup.visited_tiles]
+    labels = tile_labels(wrapup.session.club, keys)
+    return {
+        "wrapup": wrapup,
+        "by": wrapup.created_by,
+        "when": wrapup.created,
+        "rows": ordered,
+        "tiles": [labels[k] for k in keys if k in labels],
+    }
 
 
 def level_ups(characters):

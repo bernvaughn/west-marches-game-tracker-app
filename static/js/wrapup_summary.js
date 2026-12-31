@@ -16,7 +16,7 @@
     return sum + " " + unit + " in total to " + plural(n, "character");
   }
 
-  function sentence(xp, points, loot, places) {
+  function sentence(xp, points, loot, places, tiles) {
     var parts = [];
     if (xp.length) parts.push(amountPart(xp, "XP"));
     if (points.length) {
@@ -27,6 +27,7 @@
     }
     if (loot) parts.push("coins or items to " + plural(loot, "character"));
     if (places) parts.push("map credit for " + plural(places, "location"));
+    if (tiles) parts.push("visits on " + plural(tiles, "tile"));
     if (!parts.length) return "This will give no XP, points, loot or map credit.";
     var joined;
     if (parts.length === 1) joined = parts[0];
@@ -175,7 +176,12 @@
     var places = form.querySelectorAll('[name="locations"]:checked').length;
     var count = document.querySelector("[data-who-count]");
     if (count) count.textContent = played;
-    box.textContent = sentence(xp, points, loot, places);
+    var tiles = form.querySelectorAll('[name="visited_tiles"]:checked').length;
+    var other = form.querySelector('[name="other_tiles"]');
+    if (other) {
+      tiles += other.value.split(";").filter(function (p) { return p.trim() !== ""; }).length;
+    }
+    box.textContent = sentence(xp, points, loot, places, tiles);
     var oddBox = document.querySelector("[data-wrapup-odd]");
     if (oddBox) {
       var notes = [];
