@@ -19,7 +19,7 @@ from character_options.services import (
     move_option,
     rename_option,
 )
-from character_options.srd_edits import note_srd_values
+from character_options.srd_edits import RANGE_FIELDS, note_srd_values
 from character_options.views_content import srd_context
 
 
@@ -109,7 +109,7 @@ def _option_form_view(request, club, kind, instance=None):
                         "name": form.cleaned_data["name"],
                         "edition": form.cleaned_data.get("edition") or "",
                     }
-                    for key in ("hit_die", "speed", "sizes", "speeds"):
+                    for key in ("hit_die", "speed", "sizes", "speeds", *RANGE_FIELDS):
                         if key in form.cleaned_data:
                             seeded[key] = form.cleaned_data[key]
                     if note_srd_values(instance, seeded):
@@ -133,7 +133,7 @@ def _option_form_view(request, club, kind, instance=None):
                         if instance.speed != speed:
                             instance.speed = speed
                             instance.save(update_fields=["speed"])
-                        for field in ("sizes", "speeds"):
+                        for field in ("sizes", "speeds", *RANGE_FIELDS):
                             value = form.cleaned_data[field]
                             if getattr(instance, field) != value:
                                 setattr(instance, field, value)
