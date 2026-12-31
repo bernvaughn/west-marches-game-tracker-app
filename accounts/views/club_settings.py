@@ -55,6 +55,38 @@ def _settlement_message(result):
     return " ".join(parts)
 
 
+def _with_settlement(message, result):
+    paid = _settlement_message(result) if result else ""
+    return f"{message} {paid}" if paid else message
+
+
+def _held_choice(request, club, turn_on):
+    """Return the held lines to show when downtime goes on, or None to go on."""
+    if "downtime" not in turn_on or request.POST.get("confirm_held"):
+        return None
+    lines = held_summary(club)
+    return lines if any(key in lines for key in CHOOSABLE) else None
+
+
+def _pay_choice(request):
+    if request.POST.get("confirm_held"):
+        return [key for key in request.POST.getlist("pay") if key in CHOOSABLE]
+    return CHOOSABLE
+
+
+def _apply_features(request, club, turn_on, turn_off):
+    """Switch features and return the downtime settlement, if there was one."""
+    result = None
+    for key in turn_on:
+        if key == "downtime":
+            result = turn_downtime_on(club, request.user, pay=_pay_choice(request))
+        else:
+            set_feature(club, key, True)
+    for key in turn_off:
+        set_feature(club, key, False)
+    return result
+
+
 def _handle(request, club_slug):
     club = request.club
     weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=club)
@@ -83,10 +115,16 @@ def _handle(request, club_slug):
             if features_form_bound.is_valid():
                 turn_on, turn_off = features_form_bound.changes()
 
-                if turn_off and not request.POST.get("confirm"):
-                    # Turning off at least one feature without confirm: show confirm step.
-                    # Do NOT save anything yet.
-                    confirm_context = {key: open_work_for(club, [key])[key] for key in turn_off}
+                held = _held_choice(request, club, turn_on)
+                needs_off_confirm = turn_off and not request.POST.get("confirm")
+                if needs_off_confirm or held:
+                    # Turning off a feature, or turning downtime on with held points,
+                    # without confirm: show the confirm step. Do NOT save anything yet.
+                    confirm_context = (
+                        {key: open_work_for(club, [key])[key] for key in turn_off}
+                        if turn_off
+                        else None
+                    )
                     # Pass both bound form (for posted values) and unbound form (for current state)
                     features_form_unbound = FeaturesForm(club)
                     context = _build_context(
@@ -96,17 +134,12 @@ def _handle(request, club_slug):
                         features_form_unbound,
                         features_confirm=confirm_context,
                         features_form_posted=features_form_bound,
+                        held_confirm=held,
                     )
                     return render(request, "accounts/clubs/settings.html", context)
 
                 # Either no features turning off, or confirm=1 posted: save changes.
-                for key in turn_on:
-                    if key == "downtime":
-                        turn_downtime_on(club, request.user)
-                    else:
-                        set_feature(club, key, True)
-                for key in turn_off:
-                    set_feature(club, key, False)
+                result = _apply_features(request, club, turn_on, turn_off)
 
                 # Build a human-readable summary of what changed.
                 changed_labels = []
@@ -116,7 +149,8 @@ def _handle(request, club_slug):
                     changed_labels.append(f"{_feature_label(key)} off")
 
                 if changed_labels:
-                    messages.success(request, f"Features saved: {', '.join(changed_labels)}.")
+                    message = f"Features saved: {', '.join(changed_labels)}."
+                    messages.success(request, _with_settlement(message, result))
                 else:
                     messages.info(request, "No feature changes.")
 
@@ -278,9 +312,14 @@ def _save_all(request, club, weight_settings):
         return render_page(all_errors=True)
 
     turn_on, turn_off = features_form.changes()
-    if turn_off and not request.POST.get("confirm"):
-        confirm_context = {key: open_work_for(club, [key])[key] for key in turn_off}
-        return render_page(features_confirm=confirm_context, features_confirm_all=True)
+    held = _held_choice(request, club, turn_on)
+    if (turn_off and not request.POST.get("confirm")) or held:
+        confirm_context = (
+            {key: open_work_for(club, [key])[key] for key in turn_off} if turn_off else None
+        )
+        return render_page(
+            features_confirm=confirm_context, features_confirm_all=True, held_confirm=held
+        )
 
     fields = {
         "timezone": form.cleaned_data["timezone"],
@@ -299,20 +338,14 @@ def _save_all(request, club, weight_settings):
         weight_form.save()
         ability_form.save()
         hp_form.save()
-        for key in turn_on:
-            if key == "downtime":
-                turn_downtime_on(club, request.user)
-            else:
-                set_feature(club, key, True)
-        for key in turn_off:
-            set_feature(club, key, False)
+        result = _apply_features(request, club, turn_on, turn_off)
 
     message = "Club settings saved."
     changed = [f"{_feature_label(k)} on" for k in turn_on]
     changed += [f"{_feature_label(k)} off" for k in turn_off]
     if changed:
         message += f" Features: {', '.join(changed)}."
-    messages.success(request, message)
+    messages.success(request, _with_settlement(message, result))
     return redirect("accounts:club_settings", club_slug=club.slug)
 
 
@@ -356,6 +389,7 @@ def _build_context(
     hp_form=None,
     all_errors=False,
     features_confirm_all=False,
+    held_confirm=None,
 ):
     """Build the template context for club settings."""
     from mail.models import ClubMailSettings, EmailMessage
@@ -411,6 +445,7 @@ def _build_context(
             :10
         ],
     }
+    context["held_confirm"] = held_confirm
     if features_confirm is not None:
         context["features_confirm"] = features_confirm
     if features_form_posted is not None:

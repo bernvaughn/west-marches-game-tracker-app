@@ -59,7 +59,9 @@
     <p class="form-text mb-3">Draft and published issues are kept. They reappear when you switch Newsletter back on.</p>
   {% endif %}
   <div class="wm-form-actions">
-    {% if features_confirm_all %}
+    {% if held_confirm %}
+    <p class="form-text mb-0">Use the button in the next card to turn on, pay and save.</p>
+    {% elif features_confirm_all %}
     <button type="submit" form="club-settings-form" name="confirm" value="1" class="btn btn-danger">Turn off and save</button>
     {% else %}
     <button type="submit" class="btn btn-danger">Turn off and save</button>
@@ -67,6 +69,38 @@
     <a href="{% url 'accounts:club_settings' club.slug %}" class="btn btn-outline-secondary">Cancel</a>
   </div>
 {% if features_confirm_all %}</div>{% else %}</form>{% endif %}
+{% include "components/card_close.html" %}
+</div>
+{% endif %}
+{% if held_confirm %}
+<div class="wm-narrow-block wm-settings-card--secondary" id="held-confirm">
+{% include "components/card_open.html" with title="Turn on downtime" subtitle="Some points were held while downtime was off." %}
+{% if features_confirm_all %}
+<div class="wm-form">
+  <input type="hidden" name="confirm_held" value="1" form="club-settings-form">
+  {% if features_confirm %}<input type="hidden" name="confirm" value="1" form="club-settings-form">{% endif %}
+  {% include "accounts/clubs/_held_points.html" with held=held_confirm form_attr="club-settings-form" only %}
+  <div class="wm-form-actions">
+    <button type="submit" form="club-settings-form" class="btn btn-primary">Turn on and pay</button>
+    <a href="{% url 'accounts:club_settings' club.slug %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</div>
+{% else %}
+<form method="post" action="" class="wm-form">
+  {% csrf_token %}
+  <input type="hidden" name="form" value="features">
+  <input type="hidden" name="confirm_held" value="1">
+  {% if features_confirm %}<input type="hidden" name="confirm" value="1">{% endif %}
+  {% for field in features_form_posted %}
+    {% if field.value %}<input type="hidden" name="{{ field.name }}" value="on">{% endif %}
+  {% endfor %}
+  {% include "accounts/clubs/_held_points.html" with held=held_confirm only %}
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-primary">Turn on and pay</button>
+    <a href="{% url 'accounts:club_settings' club.slug %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+{% endif %}
 {% include "components/card_close.html" %}
 </div>
 {% endif %}
