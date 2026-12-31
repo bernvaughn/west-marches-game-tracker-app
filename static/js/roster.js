@@ -7,6 +7,41 @@
   var body = table.tBodies[0];
   var chains = {};
 
+  var all = document.querySelector("[data-wm-roster-about-all]");
+  var about = "[data-wm-roster-about]";
+
+  function expand(button, open) {
+    var notes = document.getElementById(button.getAttribute("aria-controls"));
+    button.hidden = false;
+    button.setAttribute("aria-expanded", String(open));
+    notes.classList.toggle("wm-roster-collapsed", !open);
+  }
+
+  function updateAll() {
+    var closed = body.querySelector(about + '[aria-expanded="false"]');
+    all.textContent = closed ? "Open all" : "Close all";
+  }
+
+  if (all) {
+    body.querySelectorAll(about).forEach(function (button) {
+      expand(button, false);
+    });
+    all.hidden = false;
+    all.addEventListener("click", function () {
+      var open = !!body.querySelector(about + '[aria-expanded="false"]');
+      body.querySelectorAll(about).forEach(function (button) {
+        expand(button, open);
+      });
+      updateAll();
+    });
+    body.addEventListener("click", function (event) {
+      var button = event.target.closest(about);
+      if (!button) return;
+      expand(button, button.getAttribute("aria-expanded") === "false");
+      updateAll();
+    });
+  }
+
   function num(value) {
     return value === "" || value === undefined ? null : parseInt(value, 10);
   }
@@ -31,8 +66,10 @@
   }
 
   function sortRows() {
-    Array.prototype.slice.call(body.rows).sort(compare).forEach(function (row) {
+    Array.from(body.querySelectorAll("tr[data-key]")).sort(compare).forEach(function (row) {
       body.appendChild(row);
+      var notes = document.getElementById("about-" + row.dataset.key);
+      if (notes) body.appendChild(notes);
     });
   }
 
@@ -67,7 +104,15 @@
     }
     var details = oldRow.querySelector("details");
     var wasOpen = details && details.open;
+    var button = newRow.querySelector(about);
+    var notes = document.getElementById("about-" + oldRow.dataset.key);
+    if (button && notes) {
+      expand(button, !notes.classList.contains("wm-roster-collapsed"));
+    } else if (notes) {
+      notes.remove();
+    }
     oldRow.replaceWith(newRow);
+    if (active && active.matches(about) && button) button.focus();
     if (wasOpen) newRow.querySelector("details").open = true;
     if (carried) {
       var el = newRow.querySelector('[data-wm-focus-key="' + CSS.escape(carried.key) + '"]');

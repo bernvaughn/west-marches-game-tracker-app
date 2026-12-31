@@ -11,7 +11,14 @@
         <button class="btn btn-sm btn-outline-secondary wm-roster-save" type="submit">Save</button>
       </form>
       {% endif %}
-    {% else %}{{ row.name }}{% endif %}
+    {% else %}
+      {{ row.name }}
+      {% if row.about %}
+        <button type="button" class="btn btn-sm btn-outline-secondary no-print" data-wm-roster-about hidden
+                aria-expanded="false" aria-controls="about-{{ row.key }}" aria-label="About {{ row.name }}">About</button>
+        {% if row.about_line %}<span class="wm-roster-about-line no-print">{{ row.about_line }}</span>{% endif %}
+      {% endif %}
+    {% endif %}
     <span class="wm-roster-inline">{% if row.player %}{{ row.player }} · {% endif %}{% if row.passive_perception is not None %}PP {{ row.passive_perception }}{% endif %}{% if row.speed is not None %} · Speed {{ row.speed }}{% endif %}</span>
   </th>
   <td class="wm-roster-extra" data-label="Player">{{ row.player }}</td>
