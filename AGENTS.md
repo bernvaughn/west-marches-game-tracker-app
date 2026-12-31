@@ -49,6 +49,9 @@ Long tasks stall agents. Keep each task small.
 - Add a story to a round file in `docs/stories/`. Open the PR first; a draft is fine. The new id is `U<PR number>`, or `U<PR number>01`, `U<PR number>02` for more than one. Name a new round file `docs/stories/round-pr<PR number>-<slug>.md`. Never edit or commit `INDEX.md`. It is not tracked. If it conflicts in a merge, run `git rm docs/stories/INDEX.md` and continue.
 - Browser tests need Chromium and are off by default. When you change templates, JavaScript or CSS that a browser test covers, run them (`-m browser`, steps in `README.md`). If you cannot, say so in the hand-off comment.
 - CI disables migrations in tests, so a bad migration fails only on a real database.
+- Some guard tests live in another app and scan the whole repo. Run them when your change touches what they guard:
+  - A change to any template: `uv run pytest accounts/tests/test_one_look.py core/tests/test_one_look_contract.py`.
+  - A change to the keys of `LIMITS` in `agent_access/mcp/limits.py`: `uv run pytest agent_access/tests/test_limits_contract.py`.
 
 ## Spelling
 
