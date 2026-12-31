@@ -168,7 +168,9 @@ def _visited_tiles(raw, errors):
     tiles = []
     for entry in raw:
         if not isinstance(entry, dict) or not all(_is_int(entry.get(k)) for k in TILE_KEYS):
-            errors.append("Each tile in visited_tiles must have a map_id, q and r as whole numbers.")
+            errors.append(
+                "Each tile in visited_tiles must have a map_id, q and r as whole numbers."
+            )
             continue
         unknown = sorted(str(k) for k in set(entry) - TILE_KEYS)
         if unknown:

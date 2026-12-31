@@ -13,7 +13,7 @@ from play_sessions.table_updates import approve_update, payload_to_wrapup_data
 from play_sessions.tables import default_table
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.story("STORYID"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U2417"), pytest.mark.django_db]
 
 
 @pytest.fixture

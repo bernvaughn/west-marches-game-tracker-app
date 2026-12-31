@@ -22,7 +22,7 @@ from play_sessions.table_updates import (
 )
 from player_characters.models import Character
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("STORYID")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2417")]
 User = get_user_model()
 
 
@@ -132,9 +132,7 @@ def test_map_off_refuses_visits(table, guest, cast, hex_map, club, club_features
     assert "map is off" in errors[0]
 
 
-def test_guest_update_records_no_visit_until_applied(
-    table, guest, cast, hex_map, game_master
-):
+def test_guest_update_records_no_visit_until_applied(table, guest, cast, hex_map, game_master):
     cleaned = validate_payload(payload(cast, tile(hex_map)), table, guest)
     update = TableUpdate.objects.create(
         table=table, source=TableUpdate.Source.GUEST, proposed_by=guest, payload=cleaned
