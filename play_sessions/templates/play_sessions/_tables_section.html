@@ -79,5 +79,34 @@
   </form>
   {% include "components/card_close.html" %}
 {% endif %}
+{% if ts.session_guests %}
+  {% with sg=ts.session_guests %}
+  {% include "components/card_open.html" %}
+  <h3 class="h6">Guest GMs for this session</h3>
+  <p class="text-muted mb-2">A guest GM can open this session's roster until the session is wrapped up.</p>
+  {% for row in sg.rows %}
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <span>{{ row.name }}</span>
+    <form method="post" action="{{ row.remove_url }}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+    </form>
+  </div>
+  {% endfor %}
+  {% if sg.form.fields.membership.choices %}
+  <form method="post" action="{{ sg.add_url }}" class="d-flex flex-wrap align-items-end gap-2">
+    {% csrf_token %}
+    <div class="flex-grow-1">
+      <label for="id_guest_gm_member" class="form-label">Player</label>
+      <select name="membership" id="id_guest_gm_member" class="form-select">
+        {% for value, label in sg.form.fields.membership.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-outline-secondary btn-lg">Add guest GM</button>
+  </form>
+  {% endif %}
+  {% include "components/card_close.html" %}
+  {% endwith %}
+{% endif %}
 {% endwith %}
 {% include "components/section_close.html" %}
