@@ -14,6 +14,7 @@ from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
 
 from . import new_abilities, portraits
+from .appearance import appearance_guide, outside_note
 from .classes import check_edit, class_summary
 from .models import (
     ABILITIES,
@@ -61,24 +62,31 @@ def _dropdown_with_other(choices):
     return [*_dropdown(choices), (OTHER, OTHER)]
 
 
-def _option_choices(model, club, current_value=None, edition=None, unruled=None):
-    """Build choices for a club-scoped option field.
-
-    Includes active records, plus the current record even if archived.
-    Returns a list of (value, label) tuples where value is the record name.
-    """
+def _option_records(model, club, current_value, edition):
     qs = model.objects.for_club(club).filter(is_active=True)
     if edition:
         qs = qs.filter(edition_q(edition))
     if current_value:
         # Include the current record even if archived, for edit preselection.
         qs = qs | model.objects.for_club(club).filter(name__iexact=current_value)
-    qs = qs.order_by("sort_order", "name").distinct()
+    return qs.order_by("sort_order", "name").distinct()
 
+
+def _option_choices(model, club, current_value=None, edition=None, unruled=None):
+    """Build choices for a club-scoped option field.
+
+    Includes active records, plus the current record even if archived.
+    Returns a list of (value, label) tuples where value is the record name.
+    """
+    qs = _option_records(model, club, current_value, edition)
     if unruled is None:
         unruled = no_rules_notes(club, edition) if model is Background else {}
+    return _option_labels(qs, unruled)
+
+
+def _option_labels(records, unruled):
     choices = []
-    for obj in qs:
+    for obj in records:
         label = obj.name
         if obj.name in unruled:
             label = f"{obj.name} {NO_RULES_LABEL}"
@@ -179,10 +187,22 @@ class AppearanceFields(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if "species" not in self.fields:
+            species = self.instance.species_option
+            self.appearance_guides = {"": appearance_guide(species)} if species else {}
         total = getattr(self.instance, "height_in", None)
         if total:
             self.initial.setdefault("height_feet", total // 12)
             self.initial.setdefault("height_inches", total % 12)
+
+    def appearance_guide(self):
+        key = self["species"].value() if "species" in self.fields else ""
+        return self.appearance_guides.get(key)
+
+    def appearance_note(self):
+        return outside_note(
+            self.appearance_guide(), self.instance.height_in, self.instance.weight_lb
+        )
 
     def clean(self):
         cleaned = super().clean()
@@ -389,9 +409,11 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
         self.fields["char_class"].widget.choices = _dropdown_with_other(
             _option_choices(CharacterClass, club, self.instance.char_class, edition)
         )
-        self.fields["species"].widget.choices = _dropdown_with_other(
-            _option_choices(Species, club, self.instance.species, edition)
-        )
+        species = _option_records(Species, club, self.instance.species, edition)
+        self.fields["species"].widget.choices = _dropdown_with_other(_option_labels(species, {}))
+        self.appearance_guides = {
+            obj.name: guide for obj in species if (guide := appearance_guide(obj))
+        }
         unruled = no_rules_notes(club, edition)
         self.fields["background"].widget.choices = _dropdown_with_other(
             _option_choices(Background, club, self.instance.background, edition, unruled)

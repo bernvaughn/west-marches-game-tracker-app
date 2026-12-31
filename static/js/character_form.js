@@ -198,3 +198,36 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 })();
+
+// About has one saved species. Edit follows the dropdown without changing measurements.
+document.addEventListener("DOMContentLoaded", () => {
+  const data = document.getElementById("appearance-guides");
+  if (!data) return;
+  const guides = JSON.parse(data.textContent);
+  const species = document.getElementById("id_species");
+  const feet = document.getElementById("id_height_feet");
+  const inches = document.getElementById("id_height_inches");
+  const weight = document.getElementById("id_weight_lb");
+  const range = document.getElementById("appearance-range");
+  const note = document.getElementById("appearance-note");
+
+  function outside(value, bounds) {
+    return bounds && value > 0 && (value < bounds[0] || value > bounds[1]);
+  }
+
+  function update() {
+    const guide = guides[species?.value ?? ""];
+    const height = Number(feet.value) * 12 + Number(inches.value);
+    const show = guide && (outside(height, guide.height) || outside(Number(weight.value), guide.weight));
+    const text = guide?.text ?? "";
+    const message = show ? guide.note : "";
+    if (range.textContent !== text) range.textContent = text;
+    if (note.textContent !== message) note.textContent = message;
+  }
+
+  species?.addEventListener("change", update);
+  for (const field of [feet, inches, weight]) {
+    field.addEventListener("input", update);
+  }
+  update();
+});
