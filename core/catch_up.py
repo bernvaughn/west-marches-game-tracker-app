@@ -208,6 +208,14 @@ ENTRIES = (
         "seed_gold_options --club {slug} --apply",
     ),
     Entry(
+        "background_prompts",
+        "seed_background_prompts",
+        _d("2026-12-31"),
+        "Idea prompts for personality traits, ideals, bonds and flaws on the 16 default "
+        "backgrounds",
+        "seed_background_prompts --club {slug} --apply",
+    ),
+    Entry(
         "subclass_choices",
         "seed_subclass_choices",
         _d("2026-12-16"),

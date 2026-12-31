@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.db.models import Count, Max, Q, Value
 
+from character_options.background_prompts import prompt_text
 from character_options.defaults import (
     BACKGROUND_SUMMARIES,
     CLASS_SUMMARIES,
@@ -18,6 +19,7 @@ from character_options.defaults import (
 from character_options.editions import edition_q
 from character_options.kinds import KINDS
 from character_options.models import (
+    PROMPT_FIELDS,
     Background,
     CharacterClass,
     Feat,
@@ -54,6 +56,9 @@ def seed_default_options(club):
             fields = {"is_srd": name in srd_names, "summary": summaries.get(name, "")}
             if model is Species:
                 fields["edition"] = SPECIES_EDITIONS.get(name, "")
+            elif model is Background:
+                for field, column in PROMPT_FIELDS.items():
+                    fields[column] = prompt_text(name, field)
             return fields
 
         # Find existing names case-insensitively
