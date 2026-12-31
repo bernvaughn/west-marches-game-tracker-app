@@ -1,0 +1,120 @@
+"""One-time downtime awards for describing a character."""
+
+from django.contrib import messages
+from django.db import transaction
+
+from accounts.features import feature_enabled
+
+from . import life
+from .models import PERSONALITY_FIELDS, Character
+
+APPEARANCE_FLOOR = 20
+PERSONALITY_FLOOR = 10
+
+
+def club_points(club):
+    from play_sessions.models import (
+        DEFAULT_APPEARANCE_BONUS_POINTS,
+        DEFAULT_PERSONALITY_BONUS_POINTS,
+        SessionSettings,
+    )
+
+    if club.is_archived or not feature_enabled(club, "downtime"):
+        return {"appearance": 0, "personality": 0}
+    settings = SessionSettings.objects.filter(club=club).first()
+    return {
+        "appearance": settings.appearance_bonus_points
+        if settings
+        else DEFAULT_APPEARANCE_BONUS_POINTS,
+        "personality": settings.personality_bonus_points
+        if settings
+        else DEFAULT_PERSONALITY_BONUS_POINTS,
+    }
+
+
+def open_points(character, points=None):
+    """Return only bonuses that the owner can still earn."""
+    if not life.can_act(character):
+        return {}
+    if points is None:
+        points = club_points(character.club)
+    return {
+        key: amount
+        for key, amount in points.items()
+        if amount > 0 and not getattr(character, f"{key}_bonus_given")
+    }
+
+
+def _lengths(character, key):
+    """Return the shortest required text length and its floor. Missing fields count as zero."""
+    if key == "appearance":
+        if not character.height_in or not character.weight_lb:
+            return 0, APPEARANCE_FLOOR
+        return len(character.physical_description.strip()), APPEARANCE_FLOOR
+    return min(
+        len(getattr(character, field).strip()) for field in PERSONALITY_FIELDS
+    ), PERSONALITY_FLOOR
+
+
+def short_bonuses(character, points=None):
+    short = {}
+    for key, amount in open_points(character, points).items():
+        length, floor = _lengths(character, key)
+        if 0 < length < floor:
+            short[key] = amount
+    return short
+
+
+def _note(key, name):
+    if key == "appearance":
+        return f"Described {name}"
+    return f"Filled in the personality of {name}"
+
+
+@transaction.atomic
+def grant(character, user, *, points=None):
+    """Lock and check the saved character so each award and its flag commit together."""
+    from downtime.services import award
+
+    locked = Character.objects.select_for_update().get(pk=character.pk)
+    if locked.owner.user_id != user.pk:
+        return []
+    given = []
+    flags = []
+    for key, amount in open_points(locked, points).items():
+        length, floor = _lengths(locked, key)
+        if length < floor:
+            continue
+        award(
+            locked,
+            amount,
+            note=_note(key, locked.name),
+            by=user,
+            kind="award",
+            source=f"describe_bonus:{key}:{locked.pk}",
+            club=locked.club,
+        )
+        flag = f"{key}_bonus_given"
+        setattr(locked, flag, True)
+        flags.append(flag)
+        given.append((key, amount))
+    if flags:
+        locked.save(update_fields=flags)
+        for flag in flags:
+            setattr(character, flag, True)
+    return given
+
+
+def reward_owner(request, character):
+    if character.owner.user_id != request.user.pk:
+        return
+    points = open_points(character)
+    if not points:
+        return
+    for key, amount in grant(character, request.user, points=points):
+        unit = "point" if amount == 1 else "points"
+        note = _note(key, character.name)
+        messages.success(request, f"+{amount} downtime {unit}: {note[0].lower()}{note[1:]}.")
+    for amount in short_bonuses(character, points).values():
+        unit = "point" if amount == 1 else "points"
+        messages.info(request, f"A little more and you earn {amount} downtime {unit}.")

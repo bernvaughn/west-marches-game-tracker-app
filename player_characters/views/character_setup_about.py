@@ -3,12 +3,13 @@
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-from player_characters import setup
+from player_characters import describe_bonus, setup
 from player_characters.access import can_edit_character
 from player_characters.character_forms import (
     WEIGHT_WIDGET,
@@ -106,7 +107,9 @@ def about(request, club_slug, pk):
     form = AboutForm(request.POST or None, instance=character)
     if request.method == "POST" and form.is_valid():
         character = form.save(commit=False)
-        character.save(update_fields=[*FIELDS, "height_in"])
+        with transaction.atomic():
+            character.save(update_fields=[*FIELDS, "height_in"])
+            describe_bonus.reward_owner(request, character)
         messages.success(request, f"Saved {character.name}.")
         fallback = setup.hub_url(character) if character.setup_open else sheet_url
         return setup.redirect_after_save(request, character, "about", fallback)

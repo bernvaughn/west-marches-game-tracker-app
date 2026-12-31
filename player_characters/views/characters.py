@@ -49,7 +49,7 @@ from starting_equipment.services import (
     needs_choices,
 )
 
-from .. import setup, sheet_context, sheet_tabs
+from .. import describe_bonus, setup, sheet_context, sheet_tabs
 from ..access import can_edit_character
 from ..character_forms import CharacterForm, HandoverForm
 from ..classes import edit_snapshot, record_edit
@@ -468,8 +468,11 @@ class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             },
         )
 
+    @transaction.atomic
     def post(self, request, club_slug, pk):
-        character = self.get_club_object_or_404(Character, pk=pk)
+        # CharacterForm saves all non-XP columns. Lock before reading the award flags.
+        characters = self.get_club_queryset(Character).select_for_update()
+        character = self.get_club_object_or_404(Character, queryset=characters, pk=pk)
         if not can_edit_character(request.user, character):
             raise PermissionDenied
         before = edit_snapshot(character)
@@ -478,9 +481,9 @@ class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         )
         form = self._form(request, character, request.POST)
         if form.is_valid():
-            with transaction.atomic():
-                form.save()
-                record_edit(character, before, by=self.membership)
+            form.save()
+            describe_bonus.reward_owner(request, character)
+            record_edit(character, before, by=self.membership)
             messages.success(request, f"Saved {character.name}.")
             return setup.redirect_after_save(
                 request,

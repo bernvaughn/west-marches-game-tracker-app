@@ -11,6 +11,8 @@ from ledger.models import AppendOnlyManager, AppendOnlyModel
 
 NEW_CLUB_AWARD_POINTS = 5
 DEFAULT_RSVP_POINTS = 1
+DEFAULT_PERSONALITY_BONUS_POINTS = 1
+DEFAULT_APPEARANCE_BONUS_POINTS = 1
 DEFAULT_NEW_CHARACTER_POINTS = 2
 
 
@@ -268,6 +270,18 @@ class SessionSettings(models.Model):
         default=DEFAULT_NEW_CHARACTER_POINTS,
         db_default=DEFAULT_NEW_CHARACTER_POINTS,
         validators=[MaxValueValidator(10)],
+    )
+    appearance_bonus_points = models.PositiveSmallIntegerField(
+        "Downtime points for describing appearance",
+        default=DEFAULT_APPEARANCE_BONUS_POINTS,
+        db_default=DEFAULT_APPEARANCE_BONUS_POINTS,
+        validators=[MaxValueValidator(5)],
+    )
+    personality_bonus_points = models.PositiveSmallIntegerField(
+        "Downtime points for personality, ideals, bonds and flaws",
+        default=DEFAULT_PERSONALITY_BONUS_POINTS,
+        db_default=DEFAULT_PERSONALITY_BONUS_POINTS,
+        validators=[MaxValueValidator(5)],
     )
     default_location = models.CharField("Default session location", max_length=200, blank=True)
     feed_token = models.CharField(max_length=64, blank=True)

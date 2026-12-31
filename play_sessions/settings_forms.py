@@ -5,19 +5,35 @@ from django.forms import NumberInput
 
 from .models import SessionSettings
 
+BONUS_HELP = (
+    "Whole downtime points, given once per character. "
+    "0 turns this bonus off. Bonuses already given do not change."
+)
+
 
 class SessionSettingsForm(forms.ModelForm):
     """Form for editing session settings."""
 
     class Meta:
         model = SessionSettings
-        fields = ["award_points", "rsvp_points", "new_character_points", "default_location"]
+        fields = [
+            "award_points",
+            "rsvp_points",
+            "new_character_points",
+            "appearance_bonus_points",
+            "personality_bonus_points",
+            "default_location",
+        ]
         widgets = {
+            "personality_bonus_points": NumberInput(attrs={"min": 0, "max": 5, "step": 1}),
+            "appearance_bonus_points": NumberInput(attrs={"min": 0, "max": 5, "step": 1}),
             "award_points": NumberInput(attrs={"min": "0", "max": "10", "step": "1"}),
             "rsvp_points": NumberInput(attrs={"min": "0", "max": "10", "step": "1"}),
             "new_character_points": NumberInput(attrs={"min": "0", "max": "10", "step": "1"}),
         }
         help_texts = {
+            "personality_bonus_points": BONUS_HELP,
+            "appearance_bonus_points": BONUS_HELP,
             "award_points": (
                 "Whole downtime points per character that played. "
                 "0 means no award. Past awards never change."
@@ -38,19 +54,16 @@ class SessionSettingsForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.is_bound and self.add_prefix("rsvp_points") not in self.data:
-            # Preserve the award for settings submissions that omit the new field.
-            self.fields["rsvp_points"].required = False
-        if self.is_bound and self.add_prefix("new_character_points") not in self.data:
-            self.fields["new_character_points"].required = False
-
-    def clean_rsvp_points(self):
-        value = self.cleaned_data["rsvp_points"]
-        return self.instance.rsvp_points if value is None else value
-
-    def clean_new_character_points(self):
-        value = self.cleaned_data["new_character_points"]
-        return self.instance.new_character_points if value is None else value
+        # Older forms omit newer settings. Leave those values on the instance.
+        if self.is_bound:
+            for name in (
+                "rsvp_points",
+                "new_character_points",
+                "appearance_bonus_points",
+                "personality_bonus_points",
+            ):
+                if self.add_prefix(name) not in self.data:
+                    del self.fields[name]
 
     def clean_award_points(self):
         value = self.cleaned_data["award_points"]
