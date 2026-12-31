@@ -3,12 +3,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const count = document.createElement("p");
     count.className = "form-text mb-0";
     count.setAttribute("aria-live", "polite");
+    count.hidden = true;
     field.after(count);
     const update = () => {
       const length = field.value.length;
-      count.textContent = length >= Number(field.dataset.wmCountFrom)
-        ? `${length.toLocaleString("en-US")} of ${field.maxLength.toLocaleString("en-US")} characters`
-        : "";
+      count.hidden = length < Number(field.dataset.wmCountFrom);
+      if (!count.hidden) {
+        count.textContent = `${length.toLocaleString("en-US")} of ${field.maxLength.toLocaleString("en-US")} characters`;
+      }
     };
     field.addEventListener("input", update);
     update();

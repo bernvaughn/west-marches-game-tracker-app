@@ -10,7 +10,11 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from player_characters import setup
 from player_characters.access import can_edit_character
-from player_characters.character_forms import CharacterForm, _dropdown, _dropdown_with_other
+from player_characters.character_forms import (
+    PhysicalDescriptionWidget,
+    _dropdown,
+    _dropdown_with_other,
+)
 from player_characters.models import ALIGNMENT_CHOICES, OTHER, PRONOUNS_CHOICES, Character
 
 FIELDS = ["pronouns", "alignment", "physical_description", "description"]
@@ -38,7 +42,7 @@ class AboutForm(forms.ModelForm):
     class Meta:
         model = Character
         fields = FIELDS
-        widgets = {"physical_description": CharacterForm.Meta.widgets["physical_description"]}
+        widgets = {"physical_description": PhysicalDescriptionWidget}
 
     field_order = ["pronouns", "pronouns_freetext", *FIELDS[1:]]
 
