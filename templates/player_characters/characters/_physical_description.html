@@ -1,8 +1,14 @@
-{% if character.physical_description %}
+{% load character_tags %}
+{% with line=character|appearance_line %}
+{% if line or character.physical_description %}
   <section class="wm-sheet-box wm-sheet-full no-print" aria-labelledby="sheet-physical-description">
-    <h2 class="wm-sheet-box-title" id="sheet-physical-description">Physical description</h2>
-    {% include "player_characters/characters/_about_text.html" with key="physical" text=character.physical_description heading_id="sheet-physical-description" %}
+    <h2 class="wm-sheet-box-title" id="sheet-physical-description">Appearance</h2>
+    {% if line %}<p class="mb-1" id="sheet-appearance-line">{{ line }}</p>{% endif %}
+    {% if character.physical_description %}
+      {% include "player_characters/characters/_about_text.html" with key="physical" text=character.physical_description heading_id="sheet-physical-description" %}
+    {% endif %}
   </section>
 {% elif can_edit %}
-  <a class="wm-sheet-full small no-print" href="{% url 'characters:edit' club.slug character.pk %}#id_physical_description">Add a physical description</a>
+  <a class="wm-sheet-full small no-print" href="{% url 'characters:edit' club.slug character.pk %}#id_physical_description">Add height, weight or a description</a>
 {% endif %}
+{% endwith %}

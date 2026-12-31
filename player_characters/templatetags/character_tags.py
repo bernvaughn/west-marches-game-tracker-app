@@ -8,7 +8,7 @@ from django.template.loader import render_to_string
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
-from .. import portraits, sheet_tabs
+from .. import appearance, portraits, sheet_tabs
 from ..selector_context import all_characters_selector_context, character_selector_context
 from ..sheet_sections import get_sheet_sections
 
@@ -22,6 +22,16 @@ register = template.Library()
 @register.filter
 def portrait_key(value):
     return portraits.canonical(value)
+
+
+@register.filter
+def appearance_line(character):
+    """Join the height and weight that are set, e.g. "5 ft 2 in · 150 lb"."""
+    parts = (
+        appearance.format_height(character.height_in),
+        appearance.format_weight(character.weight_lb),
+    )
+    return " · ".join(part for part in parts if part)
 
 
 @register.filter

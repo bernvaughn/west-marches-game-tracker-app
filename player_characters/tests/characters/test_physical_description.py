@@ -19,7 +19,7 @@ def test_add_change_clear(login, player, other_player, character, page):
     sheet = url(character, "detail")
     form = url(character, page)
     assert 'name="physical_description"' in owner.get(form).content.decode()
-    assert "Add a physical description" in owner.get(sheet).content.decode()
+    assert "Add height, weight or a description" in owner.get(sheet).content.decode()
     assert "physical_description" not in reader.get(sheet).content.decode()
     for text in ("Blue eyes", "A <cloak> & **boots**", ""):
         response = owner.post(
@@ -36,7 +36,7 @@ def test_add_change_clear(login, player, other_player, character, page):
         assert character.description == "Private history"
         html = reader.get(sheet).content.decode()
         assert "Private history" not in html
-        assert "Add a physical description" not in html
+        assert "Add height, weight or a description" not in html
         if text == "Blue eyes":
             assert "Blue eyes" in html
             assert "data-wm-show-more hidden" in html
