@@ -59,7 +59,8 @@ def test_prints_do_not_show_line(login, club, player, character):
     client = login(player)
     slip = reverse("characters:slips_print", args=[club.slug]) + f"?characters={character.pk}"
     pack = reverse("characters:print_session_pack", args=[club.slug, character.pk])
-    for address in (slip, pack):
+    table = reverse("play_tracker:table_sheet", args=[club.slug, character.pk])
+    for address in (slip, pack, table):
         html = client.get(address).content.decode()
         assert "5 ft 2 in" not in html
         assert "150 lb" not in html
