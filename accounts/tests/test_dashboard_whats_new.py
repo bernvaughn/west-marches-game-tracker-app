@@ -90,7 +90,7 @@ def test_old_quest_has_no_badge_and_downtime_never_does(club, player, character,
 
 @pytest.mark.django_db
 @pytest.mark.story("U1009")
-def test_badge_renders_with_status_prefix(client, club, player, character, ready):
+def test_badge_renders_with_status_prefix(rf, club, player, character, ready):
     _visit(club, player, 10)
     ctx = _context(club, player, character)
     from django.template.loader import render_to_string
@@ -98,6 +98,7 @@ def test_badge_renders_with_status_prefix(client, club, player, character, ready
     out = render_to_string(
         "accounts/_dashboard_ready.html",
         {"provider_context": ctx, "club": club},
+        request=rf.get("/"),
     )
     assert 'data-whats-new="new"' in out
     assert "Status: " in out
