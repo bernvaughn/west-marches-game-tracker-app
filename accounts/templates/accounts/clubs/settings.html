@@ -6,6 +6,21 @@
 {% include "components/page_header.html" with title="Club settings" subtitle="Set the club time zone, weight options, and features." back_url=club_url back_label="Back to club home" %}
 <p class="wm-narrow-block"><a href="{% url 'accounts:club_plan_use' club.slug %}">Plan use: see this club's use against its plan limits</a></p>
 
+{% if held_notice %}
+<div class="wm-narrow-block" id="held-points">
+  {% include "components/card_open.html" with title="Held downtime points" %}
+  <form method="post" class="wm-form">
+    {% csrf_token %}
+    <input type="hidden" name="form" value="held_points">
+    {% include "accounts/clubs/_held_points.html" with held=held_notice mode="notice" only %}
+    <div class="wm-form-actions">
+      <button type="submit" class="btn btn-primary">Pay ticked points</button>
+    </div>
+  </form>
+  {% include "components/card_close.html" %}
+</div>
+{% endif %}
+
 {% if all_errors %}
 {% include "components/alert.html" with level="danger" title="Nothing was saved" text="Fix the errors below." %}
 {% endif %}

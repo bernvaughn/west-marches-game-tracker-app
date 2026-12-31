@@ -10,7 +10,7 @@ from django.utils import timezone
 from character_build import hit_points
 from character_build.ability_methods import METHOD_LABELS
 from character_build.ability_scores import rules_for
-from downtime.held_points import turn_downtime_on
+from downtime.held_points import CHOOSABLE, held_summary, settle_held_points, turn_downtime_on
 from items.models import ClubWeightSettings
 
 from ..features import FEATURES, feature_enabled, feature_switch_on, set_feature
@@ -40,12 +40,37 @@ def club_settings(request, club_slug):
     return response
 
 
+def _settlement_message(result):
+    parts = []
+    for action, lines in (("Paid", result.paid), ("Cleared", result.cleared)):
+        for line in lines.values():
+            unit = "point" if abs(line.total) == 1 else "points"
+            parts.append(f"{action} {line.label} ({line.total} {unit}).")
+    for item in result.failed:
+        parts.append(
+            f"{item.character.name} has too few points for {item.reason}. "
+            f"The correction ({item.points} points) is still held."
+        )
+    return " ".join(parts)
+
+
 def _handle(request, club_slug):
     club = request.club
     weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=club)
 
     if request.method == "POST":
         form_key = request.POST.get("form")
+        if form_key == "held_points":
+            if not feature_enabled(club, "downtime"):
+                return HttpResponseForbidden()
+            pay = [key for key in request.POST.getlist("pay") if key in CHOOSABLE]
+            result = settle_held_points(club, request.user, pay=pay)
+            message = _settlement_message(result)
+            if message:
+                messages.success(request, message)
+            else:
+                messages.info(request, "No held points to pay.")
+            return redirect("accounts:club_settings", club_slug=club.slug)
         if form_key == "all":
             return _save_all(request, club, weight_settings)
         if form_key == "features":
@@ -360,6 +385,7 @@ def _build_context(
 
     context = {
         "club": club,
+        "held_notice": held_summary(club) if feature_enabled(club, "downtime") else {},
         "fold_values": _fold_values(club, saved_rules),
         "hp_form": hp_form,
         "ability_form": ability_form,

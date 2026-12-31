@@ -1,0 +1,30 @@
+{% if mode == "notice" %}
+<p>Downtime is on, but some points are still on hold. Choose which rewards to pay.</p>
+{% endif %}
+{% for key, line in held.items %}
+  <div class="text-break mb-3">
+    {% if key == "upcoming_rsvp" %}
+      <strong>{{ line.label }}: {{ line.total }} point{{ line.total|pluralize }} for {{ line.character_count }} character{{ line.character_count|pluralize }}</strong>
+      <p>We pay these points automatically when you confirm.</p>
+    {% else %}
+      <div class="form-check">
+        <input class="form-check-input" id="pay-{{ key }}" type="checkbox" name="pay" value="{{ key }}" checked{% if form_attr %} form="{{ form_attr }}"{% endif %}>
+        <label class="form-check-label" for="pay-{{ key }}">{{ line.label }}: {{ line.total }} point{{ line.total|cut:"-"|pluralize }} for {{ line.character_count }} character{{ line.character_count|pluralize }}</label>
+      </div>
+    {% endif %}
+    {% if line.taken_back %}
+      <p>This includes a correction that takes back {{ line.taken_back|cut:"-" }} point{{ line.taken_back|cut:"-"|pluralize }}.</p>
+    {% endif %}
+    <details>
+      <summary>Show details for {{ line.label|lower }}</summary>
+      <ul>
+        {% for item in line.items %}
+          <li>{{ item.character.name }}{% if item.points < 0 %} loses {{ item.points|cut:"-" }} point{{ item.points|cut:"-"|pluralize }}{% else %} gets {{ item.points }} point{{ item.points|pluralize }}{% endif %}. {{ item.reason }}</li>
+        {% endfor %}
+      </ul>
+    </details>
+  </div>
+{% endfor %}
+{% if held.quests or held.past_rsvp or held.attendance %}
+  {% include "components/alert.html" with level="warning" text="If you leave a line unticked, we clear its held points for good." only %}
+{% endif %}
