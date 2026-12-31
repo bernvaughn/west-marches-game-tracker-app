@@ -1,0 +1,3 @@
+summary = "A connected agent can now read the locations and encounters of a map or one tile, and sees only the places you have found."
+audience = "everyone"
+agent_tools = ["list_map_locations"]

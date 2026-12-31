@@ -2,11 +2,22 @@
 
 from typing import Any
 
-from map import hexgrid
-from map.models import HexMap, Tile
-from map.terrain import TERRAINS, terrain_label
-from map.visibility import is_map_editor, visible_positions_for
+from django.db.models import F, Prefetch
 
+from accounts.models import Membership
+from map import hexgrid
+from map.models import Encounter, HexMap, Location, Tile
+from map.terrain import TERRAINS, terrain_label
+from map.visibility import (
+    found_location_ids,
+    is_map_editor,
+    revealed_location_ids,
+    visible_positions,
+    visible_positions_for,
+)
+from player_characters.models import Character
+
+from .paging import paginate
 from .server import ToolError, agent_tool
 
 
@@ -68,3 +79,82 @@ def get_map_terrain(ctx, map_id: int, q: int = 0, r: int = 0, radius: int = 6) -
         "terrains": [{"key": t.key, "label": t.label} for t in TERRAINS],
         "tiles": tiles,
     }
+
+
+@agent_tool(read_only=True, feature="map")
+def list_map_locations(
+    ctx,
+    map_id: int,
+    q: int | None = None,
+    r: int | None = None,
+    limit: int = 25,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """List the locations of one map, with their encounters.
+
+    Send both `q` and `r` to read one tile, or neither to read the whole map.
+    Rows are ordered by tile `r`, `q`, then name. Each row has `id`, `name`,
+    `q`, `r`, `band` (`{key, label}` or null), `player_notes`,
+    `revealed_to_club` and `encounters` (`{id, date, text}`, oldest first).
+    Game masters and club admins also get `gm_notes` and `is_starter`, and see
+    every location. Players see only locations their characters found or a
+    game master showed to the club, on tiles they can see.
+    """
+    if (q is None) != (r is None):
+        raise ToolError("Send both q and r, or neither.")
+    hex_map = _get_map(ctx, map_id)
+    editor = is_map_editor(ctx.user, ctx.club)
+    qs = Location.objects.filter(tile__map=hex_map).select_related("tile")
+    if q is not None:
+        qs = qs.filter(tile__q=q, tile__r=r)
+    if not editor:
+        membership = Membership.objects.current().filter(user=ctx.user, club=ctx.club).first()
+        if membership is None:
+            characters = Character.objects.none()
+        else:
+            characters = (
+                Character.objects.for_club(ctx.club).filter(owner=membership).not_archived()
+            )
+        visible = visible_positions(hex_map, characters)
+        allowed = found_location_ids(characters) | revealed_location_ids(hex_map)
+        keep = [
+            pk
+            for pk, tq, tr in qs.values_list("pk", "tile__q", "tile__r")
+            if pk in allowed and (tq, tr) in visible
+        ]
+        qs = qs.filter(pk__in=keep)
+    qs = qs.prefetch_related(
+        Prefetch(
+            "encounters",
+            queryset=Encounter.objects.order_by(F("date").asc(nulls_last=True), "pk"),
+        )
+    ).order_by("tile__r", "tile__q", "name", "pk")
+    rows, meta = paginate(qs, limit, offset)
+    out = []
+    for loc in rows:
+        row = {
+            "id": loc.pk,
+            "name": loc.name,
+            "q": loc.tile.q,
+            "r": loc.tile.r,
+            "band": (
+                {"key": loc.target_band, "label": loc.get_target_band_display()}
+                if loc.target_band
+                else None
+            ),
+            "player_notes": loc.player_notes,
+            "revealed_to_club": loc.revealed_to_club,
+            "encounters": [
+                {
+                    "id": e.pk,
+                    "date": e.date.isoformat() if e.date else None,
+                    "text": e.description,
+                }
+                for e in loc.encounters.all()
+            ],
+        }
+        if editor:
+            row["gm_notes"] = loc.gm_notes
+            row["is_starter"] = loc.is_starter
+        out.append(row)
+    return {"map_id": hex_map.pk, "locations": out, **meta}
