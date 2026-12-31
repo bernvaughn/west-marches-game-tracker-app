@@ -12,9 +12,9 @@ pytestmark = [
 
 
 @pytest.fixture
-def paint_page(club, hex_map, game_master, live_server):
+def paint_page(club, hex_map, club_admin, live_server):
     client = Client()
-    client.force_login(game_master)
+    client.force_login(club_admin)
     session_id = client.cookies["sessionid"].value
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
