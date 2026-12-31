@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from ledger.services import Line
 from rewards.grant import grant_request
-from tests.browser import new_page, session_cookie
+from tests.browser import context_page, new_page, session_cookie
 
 pytestmark = [pytest.mark.browser, pytest.mark.django_db, pytest.mark.story("U976")]
 
@@ -82,5 +82,36 @@ def test_javascript_off_opens_full_page(live_server, club, player, granted):
             page.get_by_role("link", name="See reward").first.click()
             expect(page.locator(".wm-reward-card").first).to_be_visible()
             assert "/reward/" in page.url
+        finally:
+            browser.close()
+
+
+@pytest.mark.story("U2430")
+def test_undo_withdraws_grant_notice(live_server, club, game_master, player, reward_request):
+    gm_session = session_cookie(game_master)
+    player_session = session_cookie(player)
+    base = f"{live_server.url}/c/{club.slug}"
+    with sync_playwright() as pw:
+        browser, gm = new_page(pw, live_server, gm_session)
+        try:
+            dashboard = context_page(browser, live_server, player_session)
+            gm.goto(f"{base}/rewards/requests/{reward_request.pk}/grant/")
+            grant = gm.get_by_role("button", name="Grant", exact=True)
+            undo = gm.get_by_role("button", name="Undo this grant")
+            grant.click()
+            expect(undo).to_be_visible()
+            dashboard.goto(f"{base}/accounts/dashboard/")
+            notices = dashboard.locator("#dashboard-card-notices li").filter(has_text="was granted")
+            expect(notices).to_have_count(1)
+
+            undo.click()
+            expect(grant).to_be_visible()
+            dashboard.reload()
+            expect(notices).to_have_count(0)
+
+            grant.click()
+            expect(undo).to_be_visible()
+            dashboard.reload()
+            expect(notices).to_have_count(1)
         finally:
             browser.close()
