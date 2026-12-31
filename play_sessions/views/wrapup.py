@@ -21,6 +21,7 @@ from ledger.parcels import (
     shared_parcels_for,
 )
 from ledger.services import LedgerError
+from player_characters.about import about_section
 from player_characters.access import owns_character
 from player_characters.xp_levels import level_for_xp
 from rewards.wrapup import mark_handled, merge_into, open_requests, reopen_for, ticked_pks
@@ -414,6 +415,12 @@ def wrapup(request, club_slug, pk):
         give_text=form.give_text(),
         wrapup_requests=requests,
         wrapup_ticked=wrapup_ticked,
+        about=about_section(
+            user,
+            club,
+            [r.character for r in form.rows if r.is_played],
+            {r.character.pk for r in form.rows if r.is_played},
+        ),
     )
     return render(request, "play_sessions/wrapup.html", context)
 
