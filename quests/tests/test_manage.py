@@ -542,7 +542,7 @@ def test_summary_links_point_to_existing_elements_modal(club_admin_client, club,
         assert soup.find(id=anchor), f"Summary link #{anchor} not found in modal HTML"
 
 
-@pytest.mark.story("U0")
+@pytest.mark.story("U2432")
 def test_edit_page_saves_with_rendered_form_fields(club_admin_client, club, item, reward_item):
     """Post back exactly what the edit page renders: saved rows keep their ids."""
     quest = Quest.objects.create(club=club, name="Round trip", description="old")

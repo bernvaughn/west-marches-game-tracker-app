@@ -13,7 +13,7 @@ from quests.models import Quest, QuestRequirement, QuestReward
 pytestmark = [pytest.mark.browser, pytest.mark.django_db(transaction=True)]
 
 
-@pytest.mark.story("U0")
+@pytest.mark.story("U2432")
 def test_edit_description_keeps_rows(club, club_admin, live_server):
     parchment = Item.objects.create(club=club, name="Parchment", symbol="📜", value_cp=100)
     quest = Quest.objects.create(club=club, name="Maps", description="old")
