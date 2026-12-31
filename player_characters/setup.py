@@ -19,7 +19,7 @@ from starting_equipment.magic import (
 )
 from starting_equipment.services import would_grant
 
-from . import levelup
+from . import describe_bonus, levelup
 from .models import ABILITIES, Character
 
 
@@ -114,7 +114,20 @@ def _starting_steps(character: Character) -> list[SetupStep]:
     return rows
 
 
-def steps(character: Character, build: BuildState | None = None) -> list[SetupStep]:
+def describe_step(character, *, show_bonus):
+    return SetupStep(
+        "describe",
+        describe_bonus.todo_label(character) if show_bonus else "Describe your character",
+        _character_url("characters:setup_about", character) + "#form-appearance",
+        True,
+        describe_bonus.described(character),
+        optional=True,
+    )
+
+
+def steps(
+    character: Character, build: BuildState | None = None, *, show_bonus=False
+) -> list[SetupStep]:
     """Return the applicable steps in order."""
     if build is None:
         build = load_build(character)
@@ -184,6 +197,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
         )
     rows.extend(
         [
+            describe_step(character, show_bonus=show_bonus),
             SetupStep(
                 "about",
                 "About your character",

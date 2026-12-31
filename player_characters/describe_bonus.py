@@ -45,6 +45,28 @@ def open_points(character, points=None):
     }
 
 
+def owner_points(character, user):
+    return open_points(character) if character.owner.user_id == user.pk else {}
+
+
+def described(character):
+    return bool(
+        character.height_in
+        or character.weight_lb
+        or character.physical_description.strip()
+        or character.personality_entries()
+    )
+
+
+def todo_label(character):
+    label = "Describe your character"
+    total = sum(open_points(character).values())
+    if total:
+        unit = "point" if total == 1 else "points"
+        return f"{label}: earn up to {total} downtime {unit}"
+    return label
+
+
 def _lengths(character, key):
     """Return the shortest required text length and its floor. Missing fields count as zero."""
     if key == "appearance":
@@ -106,9 +128,7 @@ def grant(character, user, *, points=None):
 
 
 def reward_owner(request, character):
-    if character.owner.user_id != request.user.pk:
-        return
-    points = open_points(character)
+    points = owner_points(character, request.user)
     if not points:
         return
     for key, amount in grant(character, request.user, points=points):

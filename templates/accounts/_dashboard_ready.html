@@ -13,6 +13,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
       Ready for the next session
     </h3>
   </div>
+  {% url 'accounts:player_dashboard' club.slug as dashboard_url %}
   <div class="card-body p-0">
     {% if provider_context.total > 0 %}
     <div class="wm-ready-meter-row d-flex align-items-center gap-2 px-3 py-2">
@@ -65,7 +66,6 @@ progress meter and a small celebration when every row is done.{% endcomment %}
           </div>
         </div>
         {% if row.dismiss_key or row.dismiss_url %}
-        {% url 'accounts:player_dashboard' club.slug as dashboard_url %}
         <div class="position-relative z-2">
           {% if row.dismiss_key %}
           {% include "components/dismiss_hint.html" with key=row.dismiss_key label=row.dismiss_label next=dashboard_url %}
@@ -85,16 +85,24 @@ progress meter and a small celebration when every row is done.{% endcomment %}
     <ul class="list-group list-group-flush">
       {% for row in provider_context.optional_rows %}
       <li{% if row.dismiss_key %} data-hint="{{ row.dismiss_key }}"{% endif %} class="list-group-item wm-ready-row d-flex flex-wrap align-items-center gap-2 px-3 py-2">
+        {% if row.done %}
+        {% include "components/icon.html" with name="check-circle-fill" class="text-success" %}
+        <span>Done</span>
+        {% else %}
         {% include "components/icon.html" with name="circle" %}
+        {% endif %}
         <a
           href="{{ row.url }}"
-          class="text-decoration-none stretched-link"
+          class="text-decoration-none{% if not row.dismiss_key %} stretched-link{% endif %}"
           {% if row.modal_url %}
           hx-get="{{ row.modal_url }}"
           hx-target="#app-modal .modal-content"
           data-app-modal
           {% endif %}
         >{{ row.label }}</a>
+        {% if row.dismiss_key %}
+        {% include "components/dismiss_hint.html" with key=row.dismiss_key character=row.character next=dashboard_url %}
+        {% endif %}
       </li>
       {% endfor %}
     </ul>

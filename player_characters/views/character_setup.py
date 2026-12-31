@@ -30,7 +30,7 @@ def hub(request, club_slug, pk):
     if not character.setup_open:
         return redirect(setup.sheet_url(character))
 
-    rows = setup.steps(character)
+    rows = setup.steps(character, show_bonus=character.owner.user_id == request.user.pk)
     progress = setup.progress_from_steps(rows)
     blockers = setup.blockers(rows)
     wear_gear = (
