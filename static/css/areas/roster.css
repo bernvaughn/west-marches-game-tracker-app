@@ -46,10 +46,10 @@
   font-weight: 400;
   font-size: var(--wm-text-sm);
 }
-.wm-roster-about td { white-space: normal; overflow-wrap: anywhere; }
+.wm-roster .wm-roster-about td { white-space: normal; overflow-wrap: anywhere; }
 .wm-roster-about dl, .wm-roster-about dd:last-child { margin: 0; }
 @media screen {
-  .wm-roster-collapsed,
+  .wm-roster .wm-roster-collapsed,
   [data-wm-roster-about][aria-expanded="true"] + .wm-roster-about-line { display: none; }
 }
 
@@ -71,6 +71,7 @@
   .wm-roster .wm-roster-about { display: none; }
   body:has(#roster-print-notes:checked) .wm-roster-about { display: table-row; height: auto; }
   .wm-roster-about dd { margin-bottom: 2pt; }
+  .wm-roster tr:has(+ .wm-roster-about) { break-after: avoid; }
   .wm-roster tbody tr { height: 0.46in; break-inside: avoid; }
   .wm-roster th, .wm-roster td { padding: 2px 3px; vertical-align: top; line-height: 1.15; }
   /* The tablet layout moves Speed and Perception into the name cell; paper keeps its own columns. */
