@@ -1,0 +1,4 @@
+summary = "You can write your character's personality traits, ideals, bonds and flaws on the edit page or during setup. Only you, the game masters and club admins see them."
+audience = "everyone"
+stories = ["U2411"]
+agent_fields = ["get_character.personality_traits", "get_character.ideals", "get_character.bonds", "get_character.flaws"]
