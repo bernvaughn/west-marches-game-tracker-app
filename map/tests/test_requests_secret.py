@@ -118,7 +118,8 @@ def test_visit_form_hides_unfound_name(login, club, player, hex_map, character, 
 def test_visit_form_names_found_location(login, club, player, hex_map, character, loc):
     add_found_marks(loc, [character])
     body = _visit_get(login(player), club, hex_map, "?q=1&r=0")
-    assert "Old Watchtower, The Marches" in body
+    assert "Request a visit: Old Watchtower" in body
+    assert "The Marches, tile (1, 0)" in body
 
 
 def test_cross_club_isolation(login, club, other_club_member, game_master, loc):
@@ -131,3 +132,34 @@ def test_request_page_shows_location_line_once(login, club, player, character, l
     for kind in ("found", "explored"):
         body = _page(login(player), club, kind, loc).content.decode()
         assert body.count("Tile: 1, 0") == 1
+
+
+def _title(client, club, hex_map, query):
+    body = _visit_get(client, club, hex_map, query)
+    return body, "Request a visit: " in body and body.split("Request a visit: ")[1].split("<")[
+        0
+    ].strip()
+
+
+@pytest.mark.story("U241001")
+def test_visit_form_title_unfound_place_is_unknown(login, club, player, hex_map, character, loc):
+    body, title = _title(login(player), club, hex_map, "?q=1&r=0")
+    assert title == "Unknown location"
+    assert "Old Watchtower" not in body
+
+
+@pytest.mark.story("U241001")
+def test_visit_form_title_empty_tile(login, club, player, hex_map, character):
+    TileVisit.objects.create(map=hex_map, q=2, r=4, character=character)
+    _, title = _title(login(player), club, hex_map, "?q=2&r=4")
+    assert title == "Uncharted land"
+
+
+@pytest.mark.story("U241001")
+def test_visit_form_title_matches_tile_page(login, club, player, hex_map, character, loc):
+    add_found_marks(loc, [character])
+    client = login(player)
+    _, title = _title(client, club, hex_map, "?q=1&r=0")
+    page = client.get(_url("tile", club, hex_map.pk, 1, 0)).content.decode()
+    assert title == "Old Watchtower"
+    assert title in page

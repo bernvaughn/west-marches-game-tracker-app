@@ -88,7 +88,7 @@ def test_empty_description_one_line(club, login, player, sheet):
     sheet.description = ""
     sheet.save()
     html = login(player).get(u("characters:detail", club, sheet.pk)).content.decode()
-    assert "No description yet." in html
+    assert "No additional details yet." in html
 
 
 @pytest.mark.story("U37")

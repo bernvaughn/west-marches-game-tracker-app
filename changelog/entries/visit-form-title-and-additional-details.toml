@@ -1,0 +1,3 @@
+summary = "The visit request form now shows the same place name as the tile page. The older character Description box is now called Additional details."
+audience = "everyone"
+stories = ["U241001", "U241002"]

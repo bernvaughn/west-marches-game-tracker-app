@@ -81,7 +81,7 @@ def test_printed_sheet_has_no_prompts(live_server, login, club, player, characte
             assert "Starting equipment available" in page.content()
             for prompt in (
                 "Starting equipment available",
-                "No description yet",
+                "No additional details yet",
                 "Pick an item",
                 "No magic starting items",
             ):
