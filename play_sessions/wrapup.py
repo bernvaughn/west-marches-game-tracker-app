@@ -11,8 +11,8 @@ from accounts.features import feature_enabled
 from downtime.services import award as award_points
 from ledger.models import LootParcel
 from ledger.services import LedgerError, Line, record_many
-from map.models import Location, LocationCredit
-from map.services import add_to_credit
+from map.models import HexMap, Location, LocationCredit
+from map.services import add_to_credit, record_visits
 from play_sessions.core import to_club_local
 from play_sessions.models import PlaySession, SessionTable, SessionWrapup, WrapupXP
 from play_sessions.services_attendance import SeatTaken, save_table_attendance
@@ -42,6 +42,7 @@ class WrapupData:
     xp: dict[Character, int] = field(default_factory=dict)
     points: dict[Character, int] = field(default_factory=dict)
     map_credits: list[tuple[Location, str]] = field(default_factory=list)
+    visits: list[tuple[HexMap, int, int]] = field(default_factory=list)
     parcels: list[LootParcel] = field(default_factory=list)
     also_ids: set[int] = field(default_factory=set)
 
@@ -80,6 +81,10 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
             raise WrapupError(f"Location {location} is not in the session's club.")
         if kind not in LocationCredit.Kind.values:
             raise WrapupError(f"Invalid map credit kind: {kind}")
+
+    for hex_map, _q, _r in data.visits:
+        if hex_map.club_id != club.id:
+            raise WrapupError(f"Map {hex_map} is not in the session's club.")
 
     # Loot lines, XP and points must be positive (0 entries dropped, negative raises)
     for _character, lines in data.loot.items():
@@ -125,7 +130,7 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
             for character in data.points.keys():
                 if character.pk not in played:
                     raise WrapupError(f"{character} did not play at this table.")
-            if data.map_credits and not played:
+            if (data.map_credits or data.visits) and not played:
                 raise WrapupError("Mark who played first.")
 
             # Create the SessionWrapup
@@ -207,6 +212,10 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
             for location, kind in data.map_credits:
                 characters = Character.objects.filter(pk__in=played)
                 add_to_credit(location, kind, characters, date=day)
+
+            # Visits: every character who played gets each tile (existing visits stay)
+            for hex_map, q, r in data.visits:
+                record_visits(hex_map, q, r, Character.objects.filter(pk__in=played), date=day)
 
     except IntegrityError as exc:
         raise WrapupExists("This table is already wrapped up (race condition).") from exc
