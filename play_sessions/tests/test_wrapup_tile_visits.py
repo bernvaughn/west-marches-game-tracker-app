@@ -17,7 +17,7 @@ from play_sessions.tests.test_wrapup_view_tables import guest_setup as guest_set
 from play_sessions.tests.test_wrapup_view_tables import session as session
 from play_sessions.tests.test_wrapup_view_tables import two as two
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U2417")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2427")]
 
 
 @pytest.fixture
