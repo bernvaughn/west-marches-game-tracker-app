@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from accounts.models import Club, ClubInviteLink, Membership, User, WhitelistEntry
 from agent_access.models import AgentConnection
+from character_options.models import Background
 from core import club_export
 from core.club_export import (
     POLICY,
@@ -138,6 +139,20 @@ def test_zip_holds_no_secrets_and_no_other_club(club, other_club):
     assert "accounts.WhitelistEntry" in manifest["left_out"]
     people = json.loads(zf.read("people.json"))
     assert people == {str(owner.pk): "Name a"}
+
+
+@pytest.mark.story("U2420")
+def test_export_includes_background_prompts(club):
+    prompts = {
+        "personality_traits_prompts": "What habit stayed with you?\nWhy?",
+        "ideals_prompts": "What matters most?",
+        "bonds_prompts": "Who do you miss?",
+        "flaws_prompts": "What tempts you?",
+    }
+    Background.objects.create(club=club, name="Guard", **prompts)
+    with _zip(build_export(club)) as archive:
+        rows = json.loads(archive.read("data/character_options.background.json"))
+    assert prompts.items() <= rows[0]["fields"].items()
 
 
 @pytest.mark.story("U596")
