@@ -11,7 +11,7 @@ from character_options.services import seed_default_options
 from player_characters.models import PERSONALITY_FIELDS
 from tests.browser import open_page, session_cookie
 
-pytestmark = pytest.mark.story("U2411")
+pytestmark = pytest.mark.story("U2425")
 
 
 def url(character, page):
