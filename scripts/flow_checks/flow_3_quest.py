@@ -161,20 +161,27 @@ QuestRequirement.objects.filter(
 """
 
 SHEET_JS = """() => {
-  const rows = [...document.querySelectorAll('tr')]
+  const rows = [...document.querySelectorAll('tr[data-inv-group]')]
     .filter(tr => tr.querySelector('.wm-sheet-item-name'))
     .map(tr => {
       const name = tr.querySelector('.wm-sheet-item-name').cloneNode(true);
-      name.querySelectorAll('.wm-item-symbol, .wm-item-info').forEach(e => e.remove());
-      const inline = tr.querySelector('.wm-sheet-owned-inline');
-      const cells = [...tr.querySelectorAll('td.wm-col-optional')].map(td => td.textContent.trim());
-      return {name: name.textContent.trim(), inline: inline ? inline.textContent.trim() : null,
-              owned: cells.length ? cells[0] : null};
+      name.querySelectorAll('.wm-item-symbol, .wm-item-info, .wm-sheet-note, .wm-fav-mark')
+        .forEach(e => e.remove());
+      const qty = tr.querySelector('td.wm-col-qty');
+      return {name: name.textContent.trim(), qty: qty ? qty.textContent.trim() : null,
+              group: tr.dataset.invGroup};
     });
   const coins = [...document.querySelectorAll('.wm-sheet-coins-total .coin')]
     .map(e => e.textContent.trim());
   return {rows, coins};
 }"""
+
+
+def parse_inv_qty(text: str | None) -> int | None:
+    """Owned count from a Qty cell: "5 sheets", "×2 (1 available)", "3 of 10 sheets" -> 10."""
+    text = re.sub(r"\(.*?\)", "", text or "")
+    of = re.search(r"\bof\s*\D*?(\d[\d,]*)", text)
+    return first_int(of.group(1)) if of else first_int(text)
 
 
 def coin_texts_equal(a: str | None, b: str | None) -> bool:
@@ -188,7 +195,7 @@ def notice_have_text(shown: int, need: int, have: int, unit_name: str, short: bo
     """The text the board renders for one progress row (mirrors _notice.html)."""
     parts = [f"{shown} of {need}"]
     if unit_name:
-        parts[0] += f" {unit_name}"
+        parts[0] += f" {unit_name}" if need == 1 else f" {unit_name}s"
     if have > need:
         parts.append(f"(you have {have})")
     if not short:
@@ -212,6 +219,8 @@ class Walker:
         self.ctx = browser.new_context(viewport={"width": width, "height": height})
         self.page = self.ctx.new_page()
         self.page.set_default_timeout(8000)
+        # Reward and goal submissions can take longer than local control interactions.
+        self.page.set_default_navigation_timeout(20000)
         self.rec = lib.Recorder()
         self.rec.attach(self.page)
         # Highest quantity seen per item on any sheet read: proves a row that is
@@ -289,15 +298,48 @@ class Walker:
 
     # -- reading ---------------------------------------------------------
 
+    def open_overview_tab(self) -> None:
+        """Show the first sheet tab. A reload on ?tab=inventory leaves it as an unloaded panel."""
+        page = self.page
+        if page.locator(".wm-sheet-coins-total .coin").count() == 0:
+            first = page.locator("[data-wm-tabs] [role=tab]").first
+            if first.count():
+                first.click()
+                wait_until(lambda: page.locator(".wm-sheet-coins-total .coin").count() > 0, 10)
+
+    def open_inventory_tab(self) -> bool:
+        """Show the sheet Inventory tab (its rows load on demand) and wait for its rows."""
+        page = self.page
+        panel = page.locator("#sheet-tab-inventory-panel")
+        if panel.count() == 0 or panel.first.is_hidden():
+            tab = page.locator("#sheet-tab-inventory")
+            if tab.count() == 0:
+                return False
+            tab.first.click()
+        return wait_until(
+            lambda: (
+                page.locator("#sheet-tab-inventory-panel:not([hidden]):not([aria-busy])").count()
+                > 0
+                and page.locator("#sheet-inventory").count() > 0
+            ),
+            10,
+        )
+
     def read_sheet(self) -> dict:
-        data = self.page.evaluate(SHEET_JS)
+        page = self.page
+        self.open_overview_tab()
+        self.open_inventory_tab()
+        data = page.evaluate(SHEET_JS)
         items: dict[str, int | None] = {}
         for row in data["rows"]:
-            qty = first_int(row["inline"] if row["inline"] else row["owned"])
-            if row["name"] in items and items[row["name"]] is not None and qty is not None:
-                items[row["name"]] += qty
+            qty = parse_inv_qty(row["qty"])
+            name = row["name"]
+            if row["group"] == "junk" and name in items:
+                continue  # a junk row repeats an item already counted in its own group
+            if name in items and items[name] is not None and qty is not None:
+                items[name] += qty
             else:
-                items[row["name"]] = qty
+                items[name] = qty
         for name, qty in items.items():
             if qty is not None:
                 self.seen_max[name] = max(self.seen_max.get(name, 0), qty)
@@ -315,7 +357,14 @@ class Walker:
         return self.page.locator(".wm-toast .wm-toast-message").first.inner_text().strip()
 
     def achievement_count(self, title: str) -> int:
-        return self.page.locator("strong").filter(has_text=title).count()
+        self.page.locator("#sheet-tab-journal").click()
+        journal = self.page.locator("#sheet-tab-journal-panel")
+        journal.get_by_role("heading", name="Achievements", exact=True).wait_for()
+        # The next unearned achievement also appears in the ledger.
+        earned = journal.locator(".wm-sheet-ledger li").filter(
+            has_not=self.page.get_by_text("Next", exact=True)
+        )
+        return earned.get_by_text(title, exact=True).count()
 
 
 # ---------------------------------------------------------------------------
@@ -340,12 +389,12 @@ def check_sheet_baseline(w: Walker) -> dict:
         and items.get("Parchment") == 25
         and items.get("Torch") == 5,
     )
-    # "First quest" is not earned yet: no quest completions.
+    count = w.achievement_count("First quest")
     w.ck(
         "baseline: no quest achievement yet",
         "'First quest' absent",
-        f"count={w.achievement_count('First quest')}",
-        w.achievement_count("First quest") == 0,
+        f"count={count}",
+        count == 0,
     )
     return sheet
 
@@ -372,7 +421,6 @@ def check_board(w: Walker) -> dict:
     pelts, maps, pack = w.notice(PELTS), w.notice(MAPS), w.notice(PACK)
     progress = {
         PELTS: {
-            "text": "3 of 3",
             "bar": ("3", "3"),
             "ready": True,
             "have": 3,
@@ -380,7 +428,6 @@ def check_board(w: Walker) -> dict:
             "unit": "",
         },
         MAPS: {
-            "text": "25 of 30 sheet",
             "bar": ("25", "30"),
             "ready": False,
             "have": 25,
@@ -388,7 +435,6 @@ def check_board(w: Walker) -> dict:
             "unit": "sheet",
         },
         PACK: {
-            "text": "3 of 99",
             "bar": ("3", "99"),
             "ready": False,
             "have": 3,
@@ -398,7 +444,7 @@ def check_board(w: Walker) -> dict:
     }
     for title, notice in ((PELTS, pelts), (MAPS, maps), (PACK, pack)):
         info = progress[title]
-        have = notice.locator(".wm-notice-have").first.inner_text().strip()
+        have = " ".join(notice.locator(".wm-notice-have").first.text_content().split())
         bar = notice.locator("progress.wm-notice-bar").first
         got_bar = (bar.get_attribute("value"), bar.get_attribute("max"))
         shown = min(info["have"], info["need"])
@@ -410,9 +456,7 @@ def check_board(w: Walker) -> dict:
             f"progress bar: {title}",
             f"{expected_text}, value/max {info['bar']}",
             f"{have}, bar {got_bar}",
-            info["text"] in have
-            and (f"(you have {info['have']})" in have if info["have"] > info["need"] else True)
-            and got_bar == info["bar"],
+            have == expected_text and got_bar == info["bar"],
         )
         w.ck(
             f"'Ready to turn in' stamp: {title}",
@@ -520,6 +564,10 @@ def check_board(w: Walker) -> dict:
         )
         h1 = page.locator("h1").first.inner_text().strip()
         w.ck(f"detail heading: {title}", title, h1, h1 == title)
+        if title == MAPS:
+            counts = page.locator("#turn-in tbody tr").first.locator("td.num").all_inner_texts()
+            expected = ["30 sheets", "25 sheets"]
+            w.ck("Maps turn-in card needs and holdings", expected, counts, counts == expected)
         w.click_nav(
             page.locator("a.wm-back-link").filter(has_text="Back to Town").first,
             f"'Back to Town' from {title}",
@@ -739,7 +787,9 @@ def check_header_controls(w: Walker) -> None:
     w.close_menu("side menu close button")
 
 
-def check_celebration(w: Walker, title: str, quest_names: list[str], rows: list[str]) -> None:
+def check_celebration(
+    w: Walker, title: str, quest_names: list[str], rows: list[str], *, sound_on: bool
+) -> None:
     """Check the fanfare panel: heading, reveal rows, Replay, sound toggle."""
     page = w.page
     fan = page.locator("[data-fanfare]")
@@ -781,17 +831,17 @@ def check_celebration(w: Walker, title: str, quest_names: list[str], rows: list[
     )
 
     sound = page.locator("[data-wm-fanfare-sound]")
-    before = sound.get_attribute("aria-pressed")
+    # Leave sound on for the next celebration, across the board reload.
+    initial, toggled, preference = ("true", "false", "off") if sound_on else ("false", "true", "on")
+    before = sound.get_attribute("aria-checked")
     sound.click()
-    after = sound.get_attribute("aria-pressed")
-    stored = page.evaluate("localStorage.getItem('containerFanfareSound')")
-    sound.click()
-    back = sound.get_attribute("aria-pressed")
+    after = sound.get_attribute("aria-checked")
+    stored = page.evaluate("localStorage.getItem('rewardSound')")
     w.ck(
-        "celebration sound toggle",
-        "false -> true (stored on) -> false",
-        f"{before} -> {after} (stored {stored}) -> {back}",
-        (before, after, stored, back) == ("false", "true", "on", "false"),
+        f"celebration sound toggle: {title}",
+        f"{initial} -> {toggled} (stored {preference})",
+        f"{before} -> {after} (stored {stored})",
+        (before, after, stored) == (initial, toggled, preference),
     )
 
 
@@ -973,7 +1023,7 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
     toast = w.toast_text()
     w.ck(f"modal turn-in toast: {PELTS}", expected_toast, toast, toast == expected_toast)
     # Single-quest celebration on the board.
-    check_celebration(w, PELTS, [PELTS], ["Healing potion", pelts_reward])
+    check_celebration(w, PELTS, [PELTS], ["Healing potion", pelts_reward], sound_on=False)
 
     # Details: the quest page the row links to (a click on the row opens the modal).
     if quest_match:
@@ -1020,6 +1070,9 @@ def check_board_after_pelts(w: Walker) -> None:
         f"{have}, bar {bar.get_attribute('value')}/{bar.get_attribute('max')}, stamps={stamp}",
         have == "0 of 3" and bar.get_attribute("value") == "0" and stamp == 0,
     )
+    maps_have = " ".join(w.notice(MAPS).locator(".wm-notice-have").first.text_content().split())
+    expected = notice_have_text(10, 10, 25, "sheet", short=False)
+    w.ck("Maps progress after release", expected, maps_have, maps_have == expected)
     maps_stamp = w.notice(MAPS).locator(".wm-stamp--ready").count()
     w.ck("board after turn-in: Maps still ready", "ready stamp", maps_stamp, maps_stamp == 1)
     torch_stamp = w.notice(TORCHES).locator(".wm-stamp--ready").count()
@@ -1071,6 +1124,8 @@ def check_reload_and_sheet(
     before: dict,
     gained_cp: int,
     deltas: dict[str, tuple[int, str]],
+    *,
+    expected_sound: str,
 ) -> dict:
     """Reload the board (celebration gone), then read the sheet and compare with the baseline.
 
@@ -1081,6 +1136,8 @@ def check_reload_and_sheet(
     resp = page.reload(wait_until="networkidle")
     status = resp.status if resp else None
     w.ck("board reload", "2xx/3xx", status, status is not None and 200 <= status < 400)
+    stored = page.evaluate("localStorage.getItem('rewardSound')")
+    w.ck("sound after reload", expected_sound, stored, stored == expected_sound)
     fanfares = page.locator("[data-fanfare]").count()
     toasts = page.locator(".wm-toast").count()
     w.ck(
@@ -1099,12 +1156,12 @@ def check_reload_and_sheet(
         f"{after['cp']} cp ({after['coins_text']})",
         ok_nav and after["cp"] == exp_cp,
     )
-    # "First quest" is earned by the first completion and shown once (no duplicate).
+    count = w.achievement_count("First quest")
     w.ck(
         "achievement after first turn-in: 'First quest' once",
         "1",
-        w.achievement_count("First quest"),
-        w.achievement_count("First quest") == 1,
+        count,
+        count == 1,
     )
     for name, (expected, _why) in deltas.items():
         got = after["items"].get(name)
@@ -1160,7 +1217,7 @@ def check_turn_in_all(w: Walker) -> int:
         toast,
         expected_toast in toast,
     )
-    check_celebration(w, "turn in all", [MAPS, TORCHES], ["8 gp"])
+    check_celebration(w, "turn in all", [MAPS, TORCHES], ["8 gp"], sound_on=True)
     new_problems = w.rec.since(mark)
     w.ck(
         "turn in all section clean",
@@ -1722,9 +1779,10 @@ def run_flow(w: Walker) -> None:
                 modal_gained,
                 {
                     "Wolf pelt": (0, "handed in"),
-                    "Healing potion": (base["items"]["Healing potion"] + 1, "reward"),
-                    "Torch": (base["items"]["Torch"], "untouched"),
+                    "Healing potion": (3, "reward"),
+                    "Torch": (5, "untouched"),
                 },
+                expected_sound="on",
             ),
         ),
     )
@@ -1748,10 +1806,11 @@ def run_flow(w: Walker) -> None:
             turnin_all_gained,
             {
                 "Parchment": (15, "10 handed in"),
-                "Torch": (after_pelts["items"]["Torch"] - 4, "handed in 4"),
+                "Torch": (1, "handed in 4"),
                 "Wolf pelt": (0, "untouched"),
-                "Healing potion": (after_pelts["items"]["Healing potion"], "untouched"),
+                "Healing potion": (3, "untouched"),
             },
+            expected_sound="off",
         ),
     )
 

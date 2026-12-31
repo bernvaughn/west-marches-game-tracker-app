@@ -6,6 +6,7 @@ from scripts.flow_checks.flow_3_quest import (
     coin_texts_equal,
     fanfare_title,
     notice_have_text,
+    parse_inv_qty,
 )
 
 
@@ -30,8 +31,9 @@ def test_notice_have_text_mirrors_the_board_row():
     # Capped at the need, with the real holding shown when it exceeds the need.
     assert notice_have_text(3, 3, 3, "", short=False) == "3 of 3 Enough"
     assert (
-        notice_have_text(10, 10, 25, "sheet", short=False) == "10 of 10 sheet (you have 25) Enough"
+        notice_have_text(10, 10, 25, "sheet", short=False) == "10 of 10 sheets (you have 25) Enough"
     )
+    assert notice_have_text(1, 1, 1, "sheet", short=False) == "1 of 1 sheet Enough"
     # Short rows (have < need) show the cap and no "Enough".
     assert notice_have_text(3, 99, 3, "", short=True) == "3 of 99"
     assert notice_have_text(0, 5, 0, "", short=True) == "0 of 5"
@@ -50,3 +52,11 @@ def test_coin_reader_ignores_full_unit_name():
 
     assert coin_texts_equal("60 gpgold pieces", "6,000 cpcopper pieces")
     assert not coin_texts_equal("60 gpgold pieces", "5 gpgold pieces")
+
+
+@pytest.mark.story("U131")
+def test_parse_inv_qty_reads_owned_units():
+    assert parse_inv_qty("5 sheets") == 5
+    assert parse_inv_qty("×2 (1 available)") == 2
+    assert parse_inv_qty("3 of 10 sheets") == 10
+    assert parse_inv_qty(None) is None
