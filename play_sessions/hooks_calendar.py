@@ -63,7 +63,7 @@ def _next_session_ctx(request, club, membership=None):
     """
     now = timezone.now()
     data = upcoming_sessions(club, now, membership, limit=3)
-    guest_ids = {g.pk for g in guest_sessions(request.user, club)}
+    guest_ids = {g.pk for g in guest_sessions(request.user, club)} if data["sessions"] else set()
     rows = []
     for row in data["sessions"]:
         row = dict(row)
