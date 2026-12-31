@@ -8,7 +8,7 @@
     <dl class="mb-1">
       {% for label, text, key in entry.public %}
       <dt class="small text-body-secondary" id="{{ key }}-label">{{ label }}</dt>
-      <dd class="mb-1">{% include "player_characters/characters/_about_text.html" with key="about-"|add:entry.character.pk|add:"-p"|add:forloop.counter text=text heading_id="about-"|add:entry.character.pk|add:"-p"|add:forloop.counter %}</dd>
+      <dd class="mb-1">{% include "player_characters/characters/_about_text.html" with key=key text=text heading_id=key|add:"-label" %}</dd>
       {% endfor %}
     </dl>
     {% endif %}
@@ -16,7 +16,7 @@
     <dl class="mb-1">
       {% for label, text, key in entry.private %}
       <dt class="small text-body-secondary" id="{{ key }}-label">{{ label }}</dt>
-      <dd class="mb-1">{% include "player_characters/characters/_about_text.html" with key="about-"|add:entry.character.pk|add:"-q"|add:forloop.counter text=text heading_id="about-"|add:entry.character.pk|add:"-q"|add:forloop.counter %}</dd>
+      <dd class="mb-1">{% include "player_characters/characters/_about_text.html" with key=key text=text heading_id=key|add:"-label" %}</dd>
       {% endfor %}
     </dl>
     <p class="form-text mb-0">Personality notes are private. Use them for flavor, but do not quote them in a recap other players read.</p>
