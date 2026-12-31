@@ -181,6 +181,7 @@ from . import (  # noqa: E402
     starting_magic_remove,  # noqa: F401
     subclass,  # noqa: F401
     tag,  # noqa: F401
+    tile_visits,  # noqa: F401
 )
 
 # Re-export for convenience

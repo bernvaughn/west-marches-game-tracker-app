@@ -1088,6 +1088,7 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
             "propose_location",
             "propose_location_update",
             "propose_encounter",
+            "propose_visits",
         ),
         (),
     ),
