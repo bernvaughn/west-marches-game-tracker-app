@@ -8,7 +8,7 @@ from django.views import View
 
 from accounts.htmx import render_modal_or_page
 from accounts.mixins import ClubContextMixin, ClubScopedMixin
-from accounts.permissions import club_member_required
+from accounts.permissions import club_member_required, is_club_admin
 from ledger.models import LootParcel
 from player_items.notices import join_names
 
@@ -26,6 +26,7 @@ def _map_context(request, hex_map, q, r, view, tile=None):
         "r": r,
         "tile": tile,
         "is_editor": view["is_editor"],
+        "can_edit_map": is_club_admin(request.user, request.club),
         "show_gm": view["show_gm"],
         "players_view": view["players_view"],
         "picked": view["picked"],
@@ -82,6 +83,7 @@ class IndexView(ClubScopedMixin, ClubContextMixin, View):
             {
                 "club": self.club,
                 "is_editor": is_editor,
+                "can_edit_map": is_club_admin(request.user, self.club),
                 "maps": maps.filter(archived=False),
                 "archived": maps.filter(archived=True) if is_editor else [],
             },

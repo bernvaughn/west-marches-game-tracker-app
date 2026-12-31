@@ -22,7 +22,7 @@ def test_whitelist_form_renders_club_admin_and_help_texts(club, club_admin, logi
     resp = login(club_admin).get(wl(club))
     body = resp.content.decode()
     assert "Club admin" in body
-    assert "Manages members, items, shops and the inbox." in body
+    assert "Manages members, items, shops, maps and the inbox." in body
     assert "Game master" in body
     assert "Runs games and awards loot." in body
 

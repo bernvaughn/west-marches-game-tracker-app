@@ -13,7 +13,7 @@ class MapConfig(AppConfig):
         approvals.register(open_map_requests, feature="map")
 
         from accounts import navigation
-        from accounts.apps import is_gm_or_admin
+        from accounts.apps import is_admin
 
         reg = navigation.register
         reg(
@@ -26,7 +26,7 @@ class MapConfig(AppConfig):
         )
         reg("map", "XP table", "map:xp", None, 120, icon="table")
         reg("map", "Map requests", "map:requests", None, 70, icon="pin-map")
-        reg("map", "New map", "map:map_create", is_gm_or_admin, 80, icon="plus-square")
+        reg("map", "New map", "map:map_create", is_admin, 80, icon="plus-square")
 
         from accounts import review_inbox
 

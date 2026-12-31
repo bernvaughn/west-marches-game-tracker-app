@@ -1,0 +1,3 @@
+summary = "Only club admins can make a map, rename or archive it, or paint its terrain. Game masters still add locations and encounters, set one tile's terrain and record visits."
+audience = "gm"
+stories = ["U2414"]
