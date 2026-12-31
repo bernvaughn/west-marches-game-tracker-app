@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import redirect, render
 
-from accounts.permissions import club_member_required, is_club_admin
+from accounts.permissions import REFUSAL_CLUB_ADMIN, club_member_required, is_club_admin
 from map import xp
 from map.models import XPLevel
 
@@ -27,7 +27,7 @@ def xp_table(request, club_slug):
     form = None
     if request.method == "POST":
         if not can_edit:
-            raise PermissionDenied
+            raise PermissionDenied(REFUSAL_CLUB_ADMIN)
         form = _build_form(rows, request.POST)
         if form.is_valid():
             with transaction.atomic():

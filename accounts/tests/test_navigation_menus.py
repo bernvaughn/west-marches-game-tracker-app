@@ -58,10 +58,10 @@ def test_game_master_menu(login, club, game_master):
     assert "wm-nav-mark-gm" in nav and "wm-nav-mark-admin" not in nav
     for name in (
         "map:requests",
-        "map:map_create",
         "agent_access:batches",
     ):
         assert q(reverse(name, args=[club.slug])) in nav
+    assert q(reverse("map:map_create", args=[club.slug])) not in nav
 
 
 @pytest.mark.story("U29")
@@ -69,6 +69,7 @@ def test_club_admin_menus(login, club, club_admin):
     nav = nav_html(page(login, club_admin, club))
     assert "wm-nav-mark-gm" in nav and "wm-nav-mark-admin" in nav
     assert q(reverse("accounts:whitelist", args=[club.slug])) in nav
+    assert q(reverse("map:map_create", args=[club.slug])) in nav
     assert q(reverse("agent_access:proposed_items", args=[club.slug])) in nav
     assert "Invites" in nav and "Invited people" not in nav
     for name in GM_ONLY:

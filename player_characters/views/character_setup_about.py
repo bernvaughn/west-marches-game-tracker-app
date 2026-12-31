@@ -39,10 +39,13 @@ class AboutForm(forms.ModelForm):
         widget=forms.Select(choices=_dropdown(ALIGNMENT_CHOICES)),
     )
     description = forms.CharField(
-        label="Description",
+        label="Additional details",
         required=False,
         widget=forms.Textarea(attrs={"rows": 6}),
-        help_text="Looks, manner or history. You can change it later.",
+        help_text=(
+            "History, goals or other notes about your character. "
+            "Put looks in Physical description. You can change it later."
+        ),
     )
 
     class Meta:

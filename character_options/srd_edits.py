@@ -10,9 +10,23 @@ import json
 
 from character_options.srd_seed import NUMBER_FIELDS
 
+RANGE_FIELDS = (
+    "usual_height_min_in",
+    "usual_height_max_in",
+    "usual_weight_min_lb",
+    "usual_weight_max_lb",
+)
+
 SEEDED_FIELDS = {
     "Subclass": ("name", "edition", "description"),
-    "Species": ("name", "edition", "speed", "sizes", "speeds"),
+    "Species": (
+        "name",
+        "edition",
+        "speed",
+        "sizes",
+        "speeds",
+        *RANGE_FIELDS,
+    ),
     "CharacterClass": ("name", "edition", "hit_die"),
     "Background": ("name", "edition"),
     "Feat": ("name", "category", "prerequisite", "repeatable", "description", "effects"),

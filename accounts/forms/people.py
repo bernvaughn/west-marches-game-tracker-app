@@ -9,7 +9,7 @@ class WhitelistForm(forms.Form):
     is_club_admin = forms.BooleanField(
         required=False,
         label="Club admin",
-        help_text="Manages members, items, shops and the inbox.",
+        help_text="Manages members, items, shops, maps and the inbox.",
     )
     is_game_master = forms.BooleanField(
         required=False,
@@ -35,7 +35,7 @@ class RolesForm(forms.Form):
     is_club_admin = forms.BooleanField(
         required=False,
         label="Club admin",
-        help_text="Manages members, items, shops and the inbox.",
+        help_text="Manages members, items, shops, maps and the inbox.",
     )
     is_game_master = forms.BooleanField(
         required=False,

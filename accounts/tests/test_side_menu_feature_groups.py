@@ -294,7 +294,6 @@ EXPECTED_URLS = {
         "password_change",  # Change password
         # GM additions
         "characters:index",  # All characters
-        "map:map_create",  # New map
         "play_sessions:session_create",  # New session
         "downtime:points_award",  # Award loot (Downtime points)
         "agent_access:index",  # Agent access
@@ -327,6 +326,7 @@ EXPECTED_URLS = {
         "home",  # Your clubs (goes to home page)
         "password_change",  # Change password
         # Club admin additions
+        "map:map_create",  # New map
         "player_items:review",  # Review player items
         "character_options:index",  # Character options
         "accounts:message_inbox",  # Inbox

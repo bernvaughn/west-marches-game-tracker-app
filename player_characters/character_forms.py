@@ -215,7 +215,14 @@ class CharacterForm(forms.ModelForm):
             "portrait",
             "portrait_color",
         ]
-        help_texts = {"size": "Pick one when your species allows more than one size."}
+        labels = {"description": "Additional details"}
+        help_texts = {
+            "size": "Pick one when your species allows more than one size.",
+            "description": (
+                "History, goals or other notes about your character. "
+                "Put looks in Physical description."
+            ),
+        }
         widgets = {
             "size": forms.Select(choices=(("", "Species size"), *movement.SIZES)),
             "portrait": PortraitSelect,

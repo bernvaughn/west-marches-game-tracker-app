@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from accounts.permissions import admin_or_gm_required
+from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404
 
 from .. import services
@@ -74,7 +74,7 @@ def _plural(count):
     return f"{count} tile" if count == 1 else f"{count} tiles"
 
 
-@admin_or_gm_required
+@club_admin_required
 def terrain_paint(request, club_slug, map_id):
     hex_map = club_get_object_or_404(request, HexMap, pk=map_id)
     params = request.POST if request.method == "POST" else request.GET

@@ -72,7 +72,7 @@ def test_print_pages_have_one_shared_print_button(login, club, player, funded, i
 def test_empty_sheet_lists_show_dashed_panel(login, club, player, character):
     body = _get(login(player), "detail", club.slug, character.pk)
     assert body.count("wm-empty--compact") >= 3
-    assert "No description yet." in body
+    assert "No additional details yet." in body
     assert "No history yet." in body
 
 
