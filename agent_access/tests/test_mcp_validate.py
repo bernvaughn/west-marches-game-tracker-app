@@ -460,6 +460,9 @@ VALID_SAMPLES = {
     "tag_retire": {"name": "rope"},
     "tag_delete": {"name": "rope"},
     "enchanted_item_create": {"base_item_id": 1, "enchantment_id": 1},
+    "location_create": {"map_id": 1, "q": 3, "r": -1, "name": "Keep"},
+    "location_update": {"location_id": 1, "name": "Fort"},
+    "encounter_create": {"location_id": 1, "text": "Giant"},
     "map_terrain": {"map_id": 1, "tiles": [{"q": 3, "r": 0, "terrain": "forest"}]},
     # Subclass, feat and feature kinds: final payload shapes (stubs until M2, M3).
     "subclass_create": {"class_id": 1, "name": "Placeholder", "description": "d"},
@@ -521,6 +524,15 @@ def test_every_kind_has_valid_sample():
 
 def _setup_for_kind(club, kind_key):
     """Set up prerequisite objects for a kind's valid sample."""
+    if kind_key in ("location_create", "location_update", "encounter_create"):
+        from map.models import HexMap, Location
+
+        world = HexMap.objects.create(club=club, name="Wilds")
+        sample = VALID_SAMPLES[kind_key]
+        if kind_key == "location_create":
+            return {**sample, "map_id": world.pk}
+        loc = Location.objects.create(tile=world.tiles.first(), name="Tower")
+        return {**sample, "location_id": loc.pk}
     if kind_key == "map_terrain":
         from map.models import HexMap
 
@@ -709,6 +721,9 @@ def _setup_starting_kind(club, kind_key):
 # Kinds whose sample payload names rows that _setup_for_kind creates, so the
 # payload takes the real primary keys instead of a guessed id.
 _PAYLOAD_FROM_SETUP_KINDS = {
+    "location_create",
+    "location_update",
+    "encounter_create",
     "map_terrain",
     "goal_update",
     "parcel_update",
@@ -905,6 +920,9 @@ PROPOSE_TOOL_LIMITS = [
             "propose_enchantment_update",
             "propose_enchantment_retire",
             "propose_enchanted_item",
+            "propose_location",
+            "propose_location_update",
+            "propose_encounter",
             "propose_map_terrain",
             "propose_tag",
             "propose_tag_retire",
@@ -1532,6 +1550,9 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_enchantment_update",
         "propose_enchantment_retire",
         "propose_enchanted_item",
+        "propose_location",
+        "propose_location_update",
+        "propose_encounter",
         "propose_map_terrain",
         "propose_tag",
         "propose_tag_retire",

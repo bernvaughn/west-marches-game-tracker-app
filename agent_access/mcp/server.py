@@ -444,6 +444,7 @@ from . import (  # noqa: E402,F401
     tools_items,
     tools_lookup,
     tools_map,
+    tools_map_locations,
     tools_option_features,
     tools_parcels,
     tools_pending,

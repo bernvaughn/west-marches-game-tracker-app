@@ -1080,7 +1080,15 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
         "Maps, terrain, locations and encounters. No tool makes, edits or deletes a whole "
         "map. Club admins make maps on the site.",
         "map",
-        ("list_maps", "get_map_terrain", "list_map_locations", "propose_map_terrain"),
+        (
+            "list_maps",
+            "get_map_terrain",
+            "list_map_locations",
+            "propose_map_terrain",
+            "propose_location",
+            "propose_location_update",
+            "propose_encounter",
+        ),
         (),
     ),
     "proposals": (

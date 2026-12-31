@@ -9,6 +9,7 @@ from items.leaves_behind import MAX_LEAVES_BEHIND_QTY  # noqa: F401 (re-exported
 from items.magic_types import MagicType
 from items.rarity import GROUPS
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
+from map.models import BANDS
 from map.terrain import Terrain
 from shops.buildings import Building
 from shops.models import Shop
@@ -265,6 +266,7 @@ LIMITS = {
     "max_bundle_children": MAX_BUNDLE_CHILDREN,
     "max_terrain_tiles": MAX_TERRAIN_TILES,
     "terrains": TERRAINS,
+    "bands": tuple(key for key, _ in BANDS),
     "shop_colors": SHOP_COLORS,
     "shop_silhouettes": SHOP_SILHOUETTES,
     "buildings": BUILDINGS,
