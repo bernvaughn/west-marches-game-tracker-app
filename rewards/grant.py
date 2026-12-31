@@ -12,6 +12,7 @@ from downtime.services import award as award_points
 from ledger.services import InsufficientFunds, Line, record, record_many
 from play_sessions import tables
 from player_characters.models import Character
+from player_items.models import PlayerNotice
 
 from . import notices
 from .models import RewardGrant
@@ -130,7 +131,8 @@ def grant_request(reward_request, *, by, lines, coins, xp, points, note, date):
                     points=points,
                 )
                 outcome, text = "changed", notices.changed_text(reward_request, given)
-            notices.notify_outcome(reward_request, outcome, text)
+            grant.notice = notices.notify_outcome(reward_request, outcome, text)
+            grant.save(update_fields=["notice"])
     except IntegrityError as exc:
         raise GrantError(ALREADY_ANSWERED) from exc
     return grant
@@ -192,6 +194,9 @@ def undo_grant(grant, by):
         if grant.xp:
             Character.objects.filter(pk=character.pk).update(xp=F("xp") - grant.xp)
 
+        if grant.notice_id:
+            PlayerNotice.objects.filter(pk=grant.notice_id).delete()
+            grant.notice = None
         grant.undone_at = timezone.now()
         grant.undone_by = by
         grant.save(update_fields=["undone_at", "undone_by"])

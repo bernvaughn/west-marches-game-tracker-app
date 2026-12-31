@@ -125,3 +125,16 @@ def test_wrapup_hint(reward_request, game_master, character, played_session):
     assert "300 XP" in wrapup_hint(reward_request)["xp"]
     reward_request.ask_xp = False
     assert wrapup_hint(reward_request)["xp"] == ""
+
+
+@pytest.mark.story("U705")
+def test_undo_and_regrant_notice_count(reward_request, game_master):
+    granted = PlayerNotice.objects.filter(
+        character=reward_request.character, text__contains="was granted"
+    )
+    grant = give(reward_request, game_master)
+    assert granted.count() == 1
+    undo_grant(grant, game_master)
+    assert granted.count() == 0
+    give(reward_request, game_master)
+    assert granted.count() == 1
