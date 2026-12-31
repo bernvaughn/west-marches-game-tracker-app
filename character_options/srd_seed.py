@@ -778,6 +778,7 @@ def _fill_appearance(club, report):
         usual_weight_min_lb=None,
         usual_weight_max_lb=None,
     )
+    changed = []
     for row in rows:
         values = appearance_for(row.name, row.edition or default_edition)
         if values is None:
@@ -790,16 +791,19 @@ def _fill_appearance(club, report):
             row.usual_weight_min_lb,
             row.usual_weight_max_lb,
         ) = values
-        row.save(
-            update_fields=[
+        changed.append(row)
+        report.lines.append(f"  Species: {row.name}: filled usual height and weight")
+    if changed:
+        Species.objects.bulk_update(
+            changed,
+            [
                 "usual_height_min_in",
                 "usual_height_max_in",
                 "usual_weight_min_lb",
                 "usual_weight_max_lb",
-            ]
+            ],
         )
-        report.filled_appearance += 1
-        report.lines.append(f"  Species: {row.name}: filled usual height and weight")
+        report.filled_appearance += len(changed)
 
 
 def _fill_sizes(club, report):
