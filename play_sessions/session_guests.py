@@ -70,7 +70,7 @@ def guest_sessions(user, club):
         guest_gms__membership__user=user,
         guest_gms__membership__club=club,
         guest_gms__membership__deactivated_at__isnull=True,
-    ).exclude(wrapups__undone_at__isnull=True)
+    ).exclude(pk__in=SessionWrapup.objects.filter(undone_at__isnull=True).values("session_id"))
     return list(sessions.distinct())
 
 
