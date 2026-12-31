@@ -211,6 +211,7 @@ def test_get_character_no_leaks(
 
     # Set a description on the character
     char.description = "SECRET DESCRIPTION"
+    char.physical_description = "Blue cloak"
     char.save()
 
     data = sc(mcp, secret, "get_character", character_id=char.pk)
@@ -224,6 +225,7 @@ def test_get_character_no_leaks(
 
     # Character description not present
     assert "SECRET DESCRIPTION" not in dump
+    assert data["physical_description"] == "Blue cloak"
 
     # Note on entry with source_message is blanked
     for entry in data["history"]:

@@ -147,6 +147,16 @@ def portrait_choices(active_set, saved):
 HAND_NUMBERS = ("armor_class", "max_hp", "carrying_capacity_lb")
 
 
+class PhysicalDescriptionWidget(forms.Textarea):
+    def __init__(self):
+        super().__init__(attrs={"rows": 4, "data-wm-count-from": 3600})
+
+    def value_from_datadict(self, data, files, name):
+        # Browsers count a line break once but submit it as CRLF.
+        value = super().value_from_datadict(data, files, name)
+        return value.replace("\r\n", "\n") if value else value
+
+
 class CharacterForm(forms.ModelForm):
     # A Select widget with the club's active options, but a plain
     # CharField: any value stays valid (the model is an unrestricted CharField),
@@ -198,6 +208,7 @@ class CharacterForm(forms.ModelForm):
             "armor_class",
             "max_hp",
             "description",
+            "physical_description",
             "carrying_capacity_lb",
             "portrait",
             "portrait_color",
@@ -211,6 +222,7 @@ class CharacterForm(forms.ModelForm):
             **{a[0]: forms.NumberInput(attrs={"min": 1, "max": 30}) for a in ABILITIES},
             "armor_class": forms.NumberInput(attrs={"min": 0, "max": 40}),
             "max_hp": forms.NumberInput(attrs={"min": 1}),
+            "physical_description": PhysicalDescriptionWidget,
             "description": forms.Textarea(attrs={"rows": 6}),
             "carrying_capacity_lb": forms.NumberInput(attrs={"min": 1}),
         }

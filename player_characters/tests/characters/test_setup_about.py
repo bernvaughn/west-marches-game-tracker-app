@@ -18,7 +18,7 @@ def _url(character):
     return reverse("characters:setup_about", args=[character.club.slug, character.pk])
 
 
-def test_saves_only_the_three_fields(login, player, character):
+def test_saves_only_the_about_fields(login, player, character):
     client = login(player)
     resp = client.post(
         _url(character),
@@ -26,6 +26,7 @@ def test_saves_only_the_three_fields(login, player, character):
             "pronouns": "they/them",
             "alignment": "Neutral Good",
             "description": "Tall and quiet.",
+            "physical_description": "Black hair.",
             "name": "Hacked",
             "level": "9",
             "strength": "20",
@@ -38,6 +39,7 @@ def test_saves_only_the_three_fields(login, player, character):
         "Neutral Good",
         "Tall and quiet.",
     )
+    assert fresh.physical_description == "Black hair."
     assert fresh.name == character.name
     assert fresh.level == character.level
     assert fresh.strength == character.strength

@@ -1,0 +1,4 @@
+summary = "You can describe what your character looks like on the edit page or during setup. Club members can read it on the character sheet."
+audience = "everyone"
+stories = ["U2409"]
+agent_fields = ["get_character.physical_description"]

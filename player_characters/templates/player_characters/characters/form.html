@@ -124,7 +124,8 @@
         {% endif %}
       </section>
       <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-description">
-        <h2 class="wm-sheet-box-title" id="form-description">Description</h2>
+        <h2 class="wm-sheet-box-title" id="form-description">Descriptions</h2>
+        {{ form.physical_description.as_field_group }}
         {% include "player_characters/characters/_field_current.html" with field=form.description current=current.description wide=True %}
       </section>
     </div>

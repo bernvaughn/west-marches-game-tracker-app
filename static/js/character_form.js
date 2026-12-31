@@ -1,3 +1,22 @@
+document.addEventListener("DOMContentLoaded", () => {
+  for (const field of document.querySelectorAll("textarea[data-wm-count-from]")) {
+    const count = document.createElement("p");
+    count.className = "form-text mb-0";
+    count.setAttribute("aria-live", "polite");
+    count.hidden = true;
+    field.after(count);
+    const update = () => {
+      const length = field.value.length;
+      count.hidden = length < Number(field.dataset.wmCountFrom);
+      if (!count.hidden) {
+        count.textContent = `${length.toLocaleString("en-US")} of ${field.maxLength.toLocaleString("en-US")} characters`;
+      }
+    };
+    field.addEventListener("input", update);
+    update();
+  }
+});
+
 // Show each "Other" freetext input and flag only when "Other" is picked in its dropdown.
 document.addEventListener("DOMContentLoaded", () => {
   const pairs = [

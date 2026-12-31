@@ -129,6 +129,7 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
                     "pronouns",
                     "alignment",
                     "description",
+                    "physical_description",
                 ]
             },
         ),

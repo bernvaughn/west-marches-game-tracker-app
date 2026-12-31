@@ -189,7 +189,7 @@ def steps(character: Character, build: BuildState | None = None) -> list[SetupSt
                 "About your character",
                 _character_url("characters:setup_about", character),
                 True,
-                bool(character.description.strip()),
+                bool(character.description.strip() or character.physical_description.strip()),
                 optional=True,
             ),
         ]
