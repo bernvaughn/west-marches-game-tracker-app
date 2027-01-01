@@ -390,9 +390,7 @@ class ActionView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View)
 
     def get(self, request, club_slug, pk):
         today = timezone.localdate()
-        action = get_object_or_404(
-            self.get_club_queryset(DowntimeAction).with_play_flags(), pk=pk
-        )
+        action = get_object_or_404(self.get_club_queryset(DowntimeAction).with_play_flags(), pk=pk)
         staff = is_club_admin(request.user, request.club) or is_game_master(
             request.user, request.club
         )
@@ -443,9 +441,12 @@ class ActionView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View)
     @staticmethod
     def _player_may_see(action, character, status, has_rewards):
         """Match the list: live or upcoming with rewards, or an unfinished run here."""
-        if character is not None and AdventureRun.objects.filter(
-            action=action, character=character, result_id=None
-        ).exists():
+        if (
+            character is not None
+            and AdventureRun.objects.filter(
+                action=action, character=character, result_id=None
+            ).exists()
+        ):
             return True
         return status in ("live", "upcoming") and has_rewards
 

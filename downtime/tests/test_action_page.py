@@ -9,7 +9,7 @@ from accounts.models import Membership
 from downtime import services
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimeResult
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U0")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2467")]
 
 
 def _make(club, name="Job", **kw):
@@ -60,7 +60,10 @@ def test_upcoming_shows_date_and_no_start(club, player, character, login):
     start = timezone.localdate() + timedelta(days=5)
     action = _make(club, "Later Job", start_date=start)
     client = login(player)
-    for url in (_url(club, action), reverse("downtime:play", args=[club.slug]) + "?availability=upcoming"):
+    for url in (
+        _url(club, action),
+        reverse("downtime:play", args=[club.slug]) + "?availability=upcoming",
+    ):
         body = client.get(url).content.decode()
         assert "Starts on" in body
         assert not _start_button(body)
@@ -126,5 +129,7 @@ def test_dashboard_saving_card_links_to_page(club, player, character, login):
     from downtime import saving
 
     saving.set_goal(character, action)
-    body = login(player).get(reverse("accounts:dashboard", args=[club.slug])).content.decode()
+    body = (
+        login(player).get(reverse("accounts:player_dashboard", args=[club.slug])).content.decode()
+    )
     assert f'href="{_url(club, action)}"' in body
