@@ -14,9 +14,10 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from play_sessions.core import to_club_local
 
-from .. import invites, poster
+from .. import invites, join_sheet, poster
+from ..features import feature_enabled
 from ..htmx import htmx_or_redirect
-from ..models import ClubInviteLink
+from ..models import ClubInviteLink, ClubPosterSettings
 from ..permissions import club_admin_required
 from ..scoping import club_get_object_or_404, club_queryset
 
@@ -129,13 +130,55 @@ def link_qr(request, club_slug, pk):
     return response
 
 
-class PosterStatsForm(forms.Form):
+class JoinSheetForm(forms.Form):
+    tagline = forms.CharField(
+        label="Your line",
+        max_length=120,
+        required=False,
+        help_text=(
+            "One line under the club name. For example: "
+            "Play Dungeons & Dragons with us. New players welcome."
+        ),
+    )
     stats = forms.MultipleChoiceField(
-        label="Numbers on the poster",
+        label="Club numbers on the sheet",
         required=False,
         choices=[(s.key, s.label) for s in poster.STATS],
         widget=forms.CheckboxSelectMultiple,
     )
+
+    def __init__(self, *args, club, today, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.slots = []
+        for slot, label in _SLOT_LABELS:
+            if not feature_enabled(club, slot):
+                continue
+            rows = join_sheet.live_examples(club, slot, today)
+            choices = [(join_sheet.AUTO, "Let the site pick")]
+            choices += [(str(pk), name) for pk, name in rows]
+            choices.append((join_sheet.HIDE, "Leave this part out"))
+            self.fields[slot] = forms.ChoiceField(label=label, choices=choices, required=False)
+            self.slots.append(slot)
+            saved = join_sheet.choice(club, slot)
+            saved = str(saved)
+            self.initial.setdefault(
+                slot, saved if saved in {c[0] for c in choices} else join_sheet.AUTO
+            )
+
+
+_SLOT_LABELS = (
+    ("downtime", "Small adventure to name"),
+    ("quests", "Quest to name"),
+    ("shops", "Shop to name"),
+)
+
+
+def _examples_from(form):
+    out = {}
+    for slot in form.slots:
+        value = form.cleaned_data.get(slot) or join_sheet.AUTO
+        out[slot] = int(value) if value.isdigit() else value
+    return out
 
 
 @club_admin_required
@@ -145,16 +188,49 @@ def link_poster(request, club_slug, pk):
     if not link.is_live():
         raise Http404
     club = request.club
+    now = timezone.now()
+    today = timezone.localdate()
     if request.method == "POST":
-        known = [k for k in request.POST.getlist("stats") if k in poster.STAT_KEYS]
-        form = PosterStatsForm({"stats": known})
+        data = request.POST.copy()
+        data.setlist("stats", [k for k in data.getlist("stats") if k in poster.STAT_KEYS])
+        form = JoinSheetForm(data, club=club, today=today)
         if form.is_valid():
+            # Slots that are off or missing from the form keep their saved choice.
+            saved = {
+                slot: join_sheet.choice(club, slot)
+                for slot in join_sheet.SLOTS
+                if slot not in form.slots
+            }
+            join_sheet.save_choices(
+                club,
+                tagline=form.cleaned_data["tagline"],
+                examples={**saved, **_examples_from(form)},
+            )
             poster.save_keys(club, form.cleaned_data["stats"])
-            messages.success(request, "Poster numbers saved.")
+            messages.success(request, "Join sheet saved.")
             return redirect("invites:link_poster", club_slug=club.slug, pk=link.pk)
     else:
-        form = PosterStatsForm(initial={"stats": poster.chosen_keys(club)})
+        row = ClubPosterSettings.objects.filter(club=club).first()
+        form = JoinSheetForm(
+            initial={
+                "tagline": row.tagline if row else "",
+                "stats": poster.chosen_keys(club),
+            },
+            club=club,
+            today=today,
+        )
+    sheet = join_sheet.build(club, link, now)
     chosen = poster.chosen_keys(club)
+    warning = None
+    if sheet.link_expires_first:
+        ends = to_club_local(club, link.expires_at)
+        game = to_club_local(club, sheet.next_game.starts_at)
+        warning = (
+            f"This link stops working on {ends:%B} {ends.day}, {ends.year}. "
+            f"The next game is on {game:%B} {game.day}, {game.year}. "
+            "Make a new link before you print."
+        )
+    name = club.name
     return render(
         request,
         "accounts/invites/poster.html",
@@ -162,7 +238,10 @@ def link_poster(request, club_slug, pk):
             "link": link,
             "join_url": _join_url(request, link),
             "form": form,
+            "sheet": sheet,
+            "warning": warning,
             "numbers": poster.poster_numbers(club, chosen),
-            "as_of": to_club_local(club, timezone.now()).date(),
+            "as_of": to_club_local(club, now).date(),
+            "long_name": len(name) > 28,
         },
     )

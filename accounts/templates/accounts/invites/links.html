@@ -31,7 +31,7 @@
       <details><summary class="btn btn-sm btn-outline-secondary">QR code</summary>
         <img src="{% url 'invites:link_qr' club.slug link.pk %}" loading="lazy" width="200" height="200" alt="QR code for the invite link{% if link.label %} {{ link.label }}{% endif %}">
       </details>
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'invites:link_poster' club.slug link.pk %}">Print poster</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'invites:link_poster' club.slug link.pk %}">Print join sheet</a>
       <form method="post" action="{% url 'invites:link_auto' club.slug link.pk %}">
         {% csrf_token %}<input type="hidden" name="on" value="{% if link.auto_approve %}0{% else %}1{% endif %}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% if link.auto_approve %}Let an admin approve{% else %}Approve automatically{% endif %}</button>
       </form>
