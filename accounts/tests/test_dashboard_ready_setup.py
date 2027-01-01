@@ -116,7 +116,7 @@ def _info(club, player, character, **fields):
     return result, {r["key"]: r for r in result["optional_rows"] + result["rows"]}
 
 
-@pytest.mark.story("UPR")
+@pytest.mark.story("U2465")
 @pytest.mark.parametrize("field", ["physical_description", "description"])
 def test_described_character_gets_one_optional_row(club, player, character, field):
     result, by_key = _info(club, player, character, **{field: "Tall and scarred."})
@@ -132,14 +132,14 @@ def test_described_character_gets_one_optional_row(club, player, character, fiel
     assert "info_pronouns" not in {r["key"] for r in result["rows"]}
 
 
-@pytest.mark.story("UPR")
+@pytest.mark.story("U2465")
 def test_no_description_keeps_the_description_row(club, player, character):
     result, by_key = _info(club, player, character, description="", physical_description="")
     assert by_key["info_description"]["detail"] == "Also: pronouns, alignment"
     assert "info_pronouns" not in by_key
 
 
-@pytest.mark.story("UPR")
+@pytest.mark.story("U2465")
 @pytest.mark.parametrize(
     ("fields", "label", "anchor"),
     [
@@ -153,7 +153,7 @@ def test_one_label_for_each_missing_field(club, player, character, fields, label
     assert by_key["info_pronouns"]["url"].endswith(anchor)
 
 
-@pytest.mark.story("UPR")
+@pytest.mark.story("U2465")
 def test_complete_identity_has_no_row(club, player, character):
     _result, by_key = _info(
         club, player, character, physical_description="Tall.", pronouns="she/her", alignment="NG"

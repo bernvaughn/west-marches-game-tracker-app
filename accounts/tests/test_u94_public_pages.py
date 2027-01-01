@@ -118,7 +118,7 @@ def test_about_shows_both_srd_credits_signed_out():
     assert "https://www.dndbeyond.com/srd" in html
 
 
-@pytest.mark.story("UPR")
+@pytest.mark.story("U2465")
 @pytest.mark.django_db
 def test_footer_year_follows_the_date(monkeypatch):
     monkeypatch.setattr(
