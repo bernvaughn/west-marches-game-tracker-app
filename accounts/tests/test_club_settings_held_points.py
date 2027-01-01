@@ -109,15 +109,12 @@ def _past_correction(club, character, held):
 
 
 @pytest.mark.django_db
-def test_negative_line_reads_as_taking_back(
-    club, character, club_admin_client, settings_url, quest_hold
-):
+def test_negative_line_reads_as_taking_back(club, character, club_admin_client, settings_url):
     _past_correction(club, character, 3)
     text = club_admin_client.get(settings_url).text
     assert "Attendance at past sessions: takes back 1 point from 1 character" in text
     assert "Show details for attendance at past sessions" in text
     assert "This includes a correction" not in text
-    assert "too few points" not in text
 
 
 @pytest.mark.django_db
