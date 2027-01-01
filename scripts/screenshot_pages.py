@@ -984,8 +984,8 @@ def _build_pages() -> list[Page]:
         P("plans", "anon", lambda d: reverse("plans")),
         P("changelog", "anon", lambda d: reverse("changelog")),
         P("changelog-alice", "alice", lambda d: reverse("changelog")),
-        P("home-alice", "alice", lambda d: reverse("home")),
-        P("home-site-admin", "site_admin", lambda d: reverse("home")),
+        P("home-alice", "alice", lambda d: reverse("your_clubs")),
+        P("home-site-admin", "site_admin", lambda d: reverse("your_clubs")),
         P("password-change", "alice", lambda d: reverse("password_change")),
         P("club-home-alice", "alice", lambda d: reverse("club_home", args=[d.slug])),
         P("club-home-gm", "gm", lambda d: reverse("club_home", args=[d.slug])),
@@ -1875,7 +1875,7 @@ def _build_pages() -> list[Page]:
     for role, suffix in (("gm_only", "gm-only"), ("club_admin", "club-admin")):
         pages += [
             P(f"club-home-{suffix}", role, lambda d: reverse("club_home", args=[d.slug])),
-            P(f"home-{suffix}", role, lambda d: reverse("home")),
+            P(f"home-{suffix}", role, lambda d: reverse("your_clubs")),
             P(f"items-index-{suffix}", role, _c("items:index")),
             P(f"items-detail-{suffix}", role, _c("items:detail", "item.pk")),
             P(f"shops-index-{suffix}", role, _c("shops:index")),

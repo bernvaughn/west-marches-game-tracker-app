@@ -111,15 +111,23 @@ def _has_pending_picker_items(user):
     ).exists()
 
 
-def after_sign_in_url(user):
-    """Return the club home for a person with exactly one club, else the usual page."""
+def _only_club_slug(user):
+    """Return the slug of the one club this person should land in, else None."""
     slugs = list(
         Membership.objects.current()
         .filter(user=user, club__archived_at__isnull=True)
         .values_list("club__slug", flat=True)[:2]
     )
     if len(slugs) == 1 and not _has_pending_picker_items(user):
-        return reverse("club_home", args=[slugs[0]])
+        return slugs[0]
+    return None
+
+
+def after_sign_in_url(user):
+    """Return the club home for a person with exactly one club, else the usual page."""
+    slug = _only_club_slug(user)
+    if slug:
+        return reverse("club_home", args=[slug])
     return resolve_url(settings.LOGIN_REDIRECT_URL)
 
 
@@ -239,6 +247,15 @@ def home(request):
             return redirect_to_login(request.get_full_path())
         response = render(request, "public/landing.html", {"demo_url": settings.DEMO_SITE_URL})
         return _no_shared_cache(response)
+    slug = _only_club_slug(request.user)
+    if slug:
+        return _no_shared_cache(redirect("club_home", club_slug=slug))
+    return your_clubs(request)
+
+
+@login_required
+def your_clubs(request):
+    """Always show the list of clubs, invitations and waiting requests."""
     ctx = clubs_context(request)
     clubs = list(ctx["user_clubs"])
     prefetch_related_objects(clubs, "owner", "demo_sandbox")  # for the plan badge

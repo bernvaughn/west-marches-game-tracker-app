@@ -48,6 +48,7 @@ urlpatterns = [
     path("favicon.ico", config_views.favicon, name="favicon"),
     path("healthz", config_views.healthz, name="healthz"),
     path("", account_views.home, name="home"),
+    path("clubs/", account_views.your_clubs, name="your_clubs"),
     path("", include("accounts.urls_site")),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path(
