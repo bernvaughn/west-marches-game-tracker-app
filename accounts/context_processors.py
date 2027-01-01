@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from .features import enabled_features
@@ -40,6 +41,6 @@ def app_name(request):
     return {
         "APP_NAME": settings.APP_NAME,
         "APP_TAGLINE": settings.APP_TAGLINE,
-        "SITE_COPYRIGHT_YEAR": settings.SITE_COPYRIGHT_YEAR,
+        "SITE_COPYRIGHT_YEAR": timezone.localdate().year,
         "APP_VERSION": settings.APP_VERSION,
     }

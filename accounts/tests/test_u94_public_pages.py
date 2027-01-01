@@ -1,9 +1,11 @@
+import datetime
 from pathlib import Path
 
 import pytest
 from django.conf import settings
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 
 @pytest.mark.story("U94")
@@ -44,7 +46,7 @@ def test_footer_on_public_pages(name, player, login):
     else:
         body = Client().get(reverse(name)).content.decode()
     # Copyright text
-    assert "© 2026 Vaughn Bernard" in body
+    assert f"© {timezone.localdate().year} Vaughn Bernard" in body
     # Credit text with link
     assert "Designed by Vaughn Bernard, built by" in body
     assert 'href="https://codeherder.com/"' in body
@@ -69,7 +71,7 @@ def test_footer_on_club_pages(club, player, login):
         assert r.status_code == 200
         body = r.content.decode()
         # Copyright text
-        assert "© 2026 Vaughn Bernard" in body
+        assert f"© {timezone.localdate().year} Vaughn Bernard" in body
         # Credit text with link
         assert "Designed by Vaughn Bernard, built by" in body
         assert 'href="https://codeherder.com/"' in body
@@ -86,7 +88,7 @@ def test_footer_on_club_pages(club, player, login):
 def test_footer_on_signin_page():
     body = Client().get(reverse("login")).content.decode()
     # Copyright text
-    assert "© 2026 Vaughn Bernard" in body
+    assert f"© {timezone.localdate().year} Vaughn Bernard" in body
     # Credit text with link
     assert "Designed by Vaughn Bernard, built by" in body
     assert 'href="https://codeherder.com/"' in body
@@ -114,3 +116,13 @@ def test_about_shows_both_srd_credits_signed_out():
     assert "System Reference Document 5.2.1" in html
     assert "https://dnd.wizards.com/resources/systems-reference-document" in html
     assert "https://www.dndbeyond.com/srd" in html
+
+
+@pytest.mark.story("UPR")
+@pytest.mark.django_db
+def test_footer_year_follows_the_date(monkeypatch):
+    monkeypatch.setattr(
+        "accounts.context_processors.timezone.localdate", lambda: datetime.date(2031, 5, 1)
+    )
+    body = Client().get(reverse("login")).content.decode()
+    assert "© 2031 Vaughn Bernard" in body

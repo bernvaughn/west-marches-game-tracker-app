@@ -31,7 +31,6 @@ def load_app_version(base_dir: Path = BASE_DIR, environ: dict | None = None) -> 
 APP_NAME = "Downtime Market"
 APP_VERSION = load_app_version()
 APP_TAGLINE = "Spend your loot between sessions."
-SITE_COPYRIGHT_YEAR = 2026
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") not in ("0", "false", "False", "")

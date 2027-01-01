@@ -122,6 +122,8 @@ def character(club, player):
         wisdom=15,
         charisma=11,
         description="Bold",
+        pronouns="she/her",
+        alignment="NG",
     )
     OutsideRewardsDismissal.objects.create(character=created)
     return created
@@ -900,6 +902,8 @@ def test_dashboard_partial_ready(club, player, character, login):
         wisdom=15,
         charisma=11,
         description="Bold",
+        pronouns="she/her",
+        alignment="NG",
     )
     OutsideRewardsDismissal.objects.create(character=eria)
     hints.dismiss(membership2, "todo:describe", eria)

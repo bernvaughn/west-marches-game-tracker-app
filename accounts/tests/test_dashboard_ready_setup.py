@@ -14,6 +14,7 @@ SETUP_KEYS = {
     "info_stats",
     "info_abilities",
     "info_description",
+    "info_pronouns",
     "level_choices",
     "hit_points",
     "spells",
@@ -38,6 +39,8 @@ def test_one_setup_row_replaces_the_step_rows(club, player, in_setup):
     keys = [r["key"] for r in rows]
     assert keys.count("setup") == 1
     assert not SETUP_KEYS & set(keys)
+    optional = _ready_result(club, player, in_setup)["optional_rows"]
+    assert "info_pronouns" not in {r["key"] for r in optional}
     row = next(r for r in rows if r["key"] == "setup")
     assert row["label"] == "Finish setting up Aria"
     assert row["detail"].endswith("left")
@@ -86,3 +89,74 @@ def test_build_loads_once_in_setup(club, player, in_setup, monkeypatch):
     _rows(club, player, in_setup)
     assert len(calls) == 1
     assert isinstance(in_setup, Character)
+
+
+COMPLETE = {
+    "char_class": "Fighter",
+    "species": "Human",
+    "background": "Soldier",
+    "level": 1,
+    "max_hp": 10,
+    "armor_class": 12,
+    "strength": 10,
+    "dexterity": 14,
+    "constitution": 12,
+    "intelligence": 13,
+    "wisdom": 15,
+    "charisma": 11,
+}
+
+
+def _info(club, player, character, **fields):
+    fields = {**COMPLETE, "pronouns": "", "alignment": "", **fields}
+    for name, value in fields.items():
+        setattr(character, name, value)
+    character.save(update_fields=list(fields))
+    result = _ready_result(club, player, character)
+    return result, {r["key"]: r for r in result["optional_rows"] + result["rows"]}
+
+
+@pytest.mark.story("UPR")
+@pytest.mark.parametrize("field", ["physical_description", "description"])
+def test_described_character_gets_one_optional_row(club, player, character, field):
+    result, by_key = _info(club, player, character, **{field: "Tall and scarred."})
+    assert "info_description" not in by_key
+    row = next(r for r in result["optional_rows"] if r["key"] == "info_pronouns")
+    assert row["optional"] is True
+    assert row["label"] == "Add pronouns and alignment"
+    assert row["url"].endswith("#id_pronouns")
+    full, _ = _info(
+        club, player, character, pronouns="she/her", alignment="NG", **{field: "Tall and scarred."}
+    )
+    assert result["total"] == full["total"]
+    assert "info_pronouns" not in {r["key"] for r in result["rows"]}
+
+
+@pytest.mark.story("UPR")
+def test_no_description_keeps_the_description_row(club, player, character):
+    result, by_key = _info(club, player, character, description="", physical_description="")
+    assert by_key["info_description"]["detail"] == "Also: pronouns, alignment"
+    assert "info_pronouns" not in by_key
+
+
+@pytest.mark.story("UPR")
+@pytest.mark.parametrize(
+    ("fields", "label", "anchor"),
+    [
+        ({"alignment": "NG"}, "Add pronouns", "#id_pronouns"),
+        ({"pronouns": "she/her"}, "Add alignment", "#id_alignment"),
+    ],
+)
+def test_one_label_for_each_missing_field(club, player, character, fields, label, anchor):
+    _result, by_key = _info(club, player, character, physical_description="Tall.", **fields)
+    assert by_key["info_pronouns"]["label"] == label
+    assert by_key["info_pronouns"]["url"].endswith(anchor)
+
+
+@pytest.mark.story("UPR")
+def test_complete_identity_has_no_row(club, player, character):
+    _result, by_key = _info(
+        club, player, character, physical_description="Tall.", pronouns="she/her", alignment="NG"
+    )
+    assert "info_pronouns" not in by_key
+    assert "info_description" not in by_key
