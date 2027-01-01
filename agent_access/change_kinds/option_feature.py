@@ -812,6 +812,8 @@ def _choice_text(kind, count, choice_from, count_kind) -> str:
 
 def _source_text(state) -> str:
     label = SOURCE_TYPES[state["source_type"]][2]
+    if not state.get("source_id"):
+        return f"{label}: {state.get('source_name') or state.get('source_ref', '')}"
     source = _model(state["source_type"]).objects.filter(pk=state["source_id"]).first()
     return f"{label}: {source.name}" if source else f"{label} {state['source_id']}"
 

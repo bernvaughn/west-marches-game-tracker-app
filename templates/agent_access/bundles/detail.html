@@ -31,6 +31,8 @@
 {% endfor %}
 {% if card.preview and card.preview.0 %}
 {% include card.preview.0 with change=card.child preview=card.preview.1 %}
+{% elif not card.preview and not card.grouped %}
+{% if card.rows %}{% include "agent_access/bundles/_diff_rows.html" with rows=card.rows %}{% else %}<p>The details of this change cannot be shown.</p>{% endif %}
 {% endif %}
 {% if card.waiting %}
 {% include "components/alert.html" with level="warning" title="Waiting for" text=card.waiting|join:", " %}

@@ -1,0 +1,12 @@
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-agent-table wm-stack-table">
+  <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td data-label="Field">{{ row.label }}</td>
+      <td data-label="Before">{{ row.before|default:"—" }}</td>
+      <td data-label="After">{{ row.after|default:"—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
