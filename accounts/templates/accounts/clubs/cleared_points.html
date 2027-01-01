@@ -14,7 +14,7 @@
   <div class="text-muted small">Cleared by {{ record.cleared_by_label }} on {{ record.cleared_local|date:"DATETIME_FORMAT" }}</div>
 </div>
 {% empty %}
-<p class="mb-0">No held points were cleared.</p>
+{% include "components/empty_state.html" with text="No held points were cleared." icon="inbox" %}
 {% endfor %}
 {% if page.has_other_pages %}
 <p class="mb-0">
