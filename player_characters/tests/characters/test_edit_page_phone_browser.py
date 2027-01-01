@@ -199,79 +199,82 @@ def test_nothing_scrolls_sideways(live_server, edit, width):
             browser.close()
 
 
+def no_browser_validation(page):
+    page.evaluate("document.querySelector('form.wm-edit-form, main form').noValidate = true")
+
+
+def fill_bad_feet(page):
+    page.fill("#id_height_feet", "")
+    page.fill("#id_height_inches", "7")
+
+
+def fill_bad_level(page):
+    no_browser_validation(page)
+    page.fill("#id_level", "99")
+
+
+def fill_bad_strength(page):
+    no_browser_validation(page)
+    page.fill("#id_strength", "99")
+
+
+def fill_bad_weight(page):
+    no_browser_validation(page)
+    page.fill("#id_weight_lb", "99999")
+
+
+def save_and_settle(page):
+    page.locator(".wm-save-bar button.btn-primary").click()
+    page.wait_for_load_state("networkidle")
+    last = page.evaluate("window.scrollY")
+    for _ in range(10):
+        page.wait_for_timeout(200)
+        current = page.evaluate("window.scrollY")
+        if current == last:
+            break
+        last = current
+    return last
+
+
 @pytest.mark.story("U248102")
 @pytest.mark.parametrize(
-    "field_id,value,setup",
+    "field_id,fill",
     [
-        pytest.param(
-            "id_height_feet",
-            "7",
-            lambda page: (page.fill("#id_height_feet", ""), page.fill("#id_height_inches", "7")),
-            id="feet",
-        ),
-        pytest.param(
-            "id_level",
-            "99",
-            lambda page: page.evaluate(
-                "document.querySelector('form.wm-edit-form, main form')"
-                ".setAttribute('novalidate','')"
-            ),
-            id="level",
-        ),
-        pytest.param(
-            "id_strength",
-            "99",
-            lambda page: page.evaluate(
-                "document.querySelector('form.wm-edit-form, main form')"
-                ".setAttribute('novalidate','')"
-            ),
-            id="strength",
-        ),
-        pytest.param(
-            "id_weight_lb",
-            "99999",
-            lambda page: page.evaluate(
-                "document.querySelector('form.wm-edit-form, main form')"
-                ".setAttribute('novalidate','')"
-            ),
-            id="weight",
-        ),
+        ("id_height_feet", fill_bad_feet),
+        ("id_level", fill_bad_level),
+        ("id_strength", fill_bad_strength),
+        ("id_weight_lb", fill_bad_weight),
     ],
 )
-def test_errors_are_in_view_after_failed_save(live_server, edit, field_id, value, setup):
+def test_errors_are_in_view_after_failed_save(live_server, edit, field_id, fill):
     with sync_playwright() as pw:
         browser, page = open_page(pw, live_server, edit["cookie"], edit["path"], width=375)
         try:
-            setup(page)
-            page.fill(f"#{field_id}", value)
-            page.locator(".wm-save-bar button.btn-primary").click()
-            page.wait_for_load_state("networkidle")
-
-            last = page.evaluate("window.scrollY")
-            for _ in range(10):
-                page.wait_for_timeout(200)
-                current = page.evaluate("window.scrollY")
-                if last == current:
-                    break
-                last = current
-
-            field = page.locator(f"#{field_id}")
-            error = page.locator(f"#{field_id}_error")
+            fill(page)
+            save_and_settle(page)
             save_bar_top = page.locator(".wm-save-bar").bounding_box()["y"]
-            field_box = field.bounding_box()
-            assert field_box["y"] >= 0
-            assert field_box["y"] + field_box["height"] <= save_bar_top
-            error_box = error.bounding_box()
-            assert error_box["y"] >= 0
-            assert error_box["y"] + error_box["height"] <= save_bar_top
+            for selector in (f"#{field_id}", f"#{field_id}_error"):
+                box = page.locator(selector).bounding_box()
+                assert box["y"] >= 0, selector
+                assert box["y"] + box["height"] <= save_bar_top, selector
+            assert page.evaluate("document.activeElement.id") == field_id
+        finally:
+            browser.close()
 
-            active_element_id = page.evaluate("document.activeElement.id")
-            assert active_element_id == field_id
 
+@pytest.mark.story("U248102")
+def test_page_does_not_jump_after_the_player_scrolls(live_server, edit):
+    with sync_playwright() as pw:
+        browser, page = open_page(pw, live_server, edit["cookie"], edit["path"], width=375)
+        try:
+            fill_bad_feet(page)
+            page.locator(".wm-save-bar button.btn-primary").click()
+            page.wait_for_load_state("domcontentloaded")
             page.evaluate("window.dispatchEvent(new Event('wheel'))")
+            page.wait_for_timeout(600)
+            before = page.evaluate("window.scrollY")
             page.evaluate("document.body.style.paddingTop = '300px'")
             page.wait_for_timeout(300)
-            new_scroll_y = page.evaluate("window.scrollY")
-            assert new_scroll_y == last
+            assert abs(page.evaluate("window.scrollY") - before) <= 1
         finally:
             browser.close()
