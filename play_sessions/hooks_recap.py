@@ -10,6 +10,7 @@ from accounts.permissions import can_see_gm_details
 
 from . import core, haul, last_session, table_access, tables
 from .models import SessionTable
+from .upcoming import upcoming_sessions
 
 
 def _recap_rows(session):
@@ -66,10 +67,24 @@ def _visible_fn(request, session):
     return bool(_recap_rows(session)) or _guest_table(request, session) is not None
 
 
+def _unanswered_next_session(request, session):
+    """Return the next open session the member has not answered, or None."""
+    membership = getattr(request, "membership", None)
+    if membership is None:
+        return None
+    upcoming = upcoming_sessions(request.club, timezone.now(), membership, limit=3)
+    for row in upcoming["sessions"]:
+        if row["can_rsvp"] and row["id"] != session.pk:
+            return row if row["my_answer"] == "none" else None
+    return None
+
+
 def _haul_context(request, session):
+    haul_all = can_see_gm_details(request.user, request.club)
     return {
         "haul_rows": haul.for_viewer(request.user, request.club, session),
-        "haul_all": can_see_gm_details(request.user, request.club),
+        "haul_all": haul_all,
+        "haul_rsvp": None if haul_all else _unanswered_next_session(request, session),
     }
 
 
