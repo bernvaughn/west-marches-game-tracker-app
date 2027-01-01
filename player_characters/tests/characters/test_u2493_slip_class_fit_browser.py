@@ -8,7 +8,7 @@ from character_options.models import CharacterClass
 from player_characters.models import Character, CharacterAddedClass
 from player_characters.tests.test_class_subclass_pages import pick
 
-pytestmark = [pytest.mark.browser, pytest.mark.story("U2492")]
+pytestmark = [pytest.mark.browser, pytest.mark.story("U2493")]
 
 MEASURE = """() => [...document.querySelectorAll('.wm-slip')].map(s => {
   const box = e => { const r = e.getBoundingClientRect();
