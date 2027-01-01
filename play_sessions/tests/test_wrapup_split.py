@@ -373,3 +373,21 @@ def test_split_gold_and_save_copper(
     html = client.get(overview).content.decode()
     assert html.count(str(coins(share))) == count
     assert f"{share} cp" not in html
+
+
+@pytest.mark.story("U247503")
+def test_split_area_says_when_every_shared_parcel_is_added(login, game_master, url, cast, hoard):
+    client = login(game_master)
+    added = client.get(url, {"split": hoard.pk}).content.decode()
+    assert "All shared parcels are added." in added
+    assert "No shared parcels are available." not in added
+    free = client.get(url).content.decode()
+    assert "All shared parcels are added." not in free
+    assert "No shared parcels are available." not in free
+
+
+@pytest.mark.story("U247503")
+def test_split_area_keeps_the_none_line_when_no_parcel_exists(login, game_master, url, cast):
+    html = login(game_master).get(url).content.decode()
+    assert "No shared parcels are available." in html
+    assert "All shared parcels are added." not in html

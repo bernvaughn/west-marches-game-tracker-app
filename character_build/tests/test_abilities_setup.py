@@ -1,5 +1,7 @@
 """Tests for the ability scores page as a setup step."""
 
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -144,3 +146,26 @@ def test_check_shows_old_score_when_one_was_stored(club, in_setup, player, login
     lines = html.split('aria-label="Your new scores"')[1].split("</ul>")[0]
     assert "Strength 12 &rarr; 15 (+2)" in lines
     assert "Dexterity 14 &rarr; 14 (+2)" in lines
+
+
+def _others_fold(html):
+    summary = re.search(r"<summary>(\d+) other numbers? changes?</summary>", html)
+    assert summary, "the other numbers sit in a fold with a count"
+    fold_start = html.rindex("<details", 0, summary.start())
+    fold = html[fold_start : html.index("</details>", summary.end())]
+    assert fold.startswith('<details class="mb-3">'), "the fold is closed"
+    assert int(summary.group(1)) == fold.count("<li>")
+    assert html.index('name="confirm"') > html.index("</details>", summary.end())
+
+
+@pytest.mark.story("U247501")
+def test_other_numbers_sit_in_a_closed_fold_for_a_first_save(club, in_setup, player, login):
+    _others_fold(body(post(login(player), club, in_setup, "array", ARRAY)))
+
+
+@pytest.mark.story("U247501")
+def test_other_numbers_sit_in_a_closed_fold_for_a_later_change(club, in_setup, player, login):
+    for key, value in zip(KEYS, (12, 14, 13, 15, 10, 8), strict=True):
+        setattr(in_setup, key, value)
+    in_setup.save(update_fields=list(KEYS))
+    _others_fold(body(post(login(player), club, in_setup, "array", ARRAY)))
