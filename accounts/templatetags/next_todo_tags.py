@@ -1,7 +1,7 @@
 from django import template
 from django.utils import timezone
 
-from accounts.dashboard_ready import build_ready
+from accounts.dashboard_ready import build_ready, describe_row
 from player_characters import life
 
 register = template.Library()
@@ -21,4 +21,5 @@ def next_todo(context, character, skip=""):
         return {"show": False}
     ready = build_ready(request, request.club, character, membership, timezone.now())
     rows = [r for r in ready["rows"] if not r["done"] and r["key"] != skip]
-    return {"show": True, "row": rows[0] if rows else None, "character": character}
+    row = rows[0] if rows else describe_row(character, membership)
+    return {"show": True, "row": row, "character": character}
