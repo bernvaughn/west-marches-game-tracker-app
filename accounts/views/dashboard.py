@@ -33,7 +33,7 @@ from ledger.models import LedgerEntry, LedgerLine
 from play_sessions.core import club_zone
 from play_sessions.models import SessionWrapup, WrapupXP
 from play_sessions.rsvp_awards import rsvp_points_for
-from play_sessions.upcoming import upcoming_sessions
+from play_sessions.upcoming import next_open_session
 from player_characters.classes import prefetch_classes
 from player_characters.models import Character, CharacterAddedClass
 from player_characters.selection import selected_character
@@ -222,8 +222,7 @@ def _welcome_context(request):
     sessions_on = feature_enabled(club, "sessions")
     next_session = None
     if sessions_on:
-        rows = upcoming_sessions(club, timezone.now(), membership, 3)["sessions"]
-        next_session = next((row for row in rows if not row["cancelled"]), None)
+        next_session = next_open_session(club, timezone.now(), membership)
     rsvp_points = None
     if next_session and next_session["can_rsvp"] and feature_enabled(club, "downtime"):
         rsvp_points = rsvp_points_for(club) or None
