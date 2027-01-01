@@ -32,7 +32,11 @@
 {% if summary.tiles %}<p data-summary-tiles>Visits recorded: {{ summary.tiles|join:", " }}.</p>{% endif %}
 {% if summary.locations %}<p class="text-break" data-summary-locations>Locations credited: {% for label, names in summary.locations %}{{ names|join:", " }} ({{ label }}){% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
 {% if level_ups %}<p>Can level up now: {% for r in level_ups %}{{ r.name }} (to {{ r.to }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
-<p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
+{% if all_done %}<p data-all-wrapped-up>All tables are wrapped up.</p>{% endif %}
+<p class="d-flex flex-wrap gap-2">
+  {% if next_table %}<a class="btn btn-primary" href="{{ next_table.url }}" data-next-table>{{ next_table.label }}</a>{% endif %}
+  <a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a>
+</p>
 {% if can_undo %}
 <details class="mb-3">
   <summary>Undo this wrap-up</summary>
@@ -55,7 +59,36 @@
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
 {% else %}
 {% if form.marked %}
-<div class="mb-4">{% include "ledger/_parcel_picker.html" %}</div>
+<section class="mb-4" aria-labelledby="loot-parcels-heading" data-loot-parcels>
+  <h2 class="h5" id="loot-parcels-heading">Loot parcels</h2>
+  <div class="row g-3">
+    <div class="col-12 col-md-6">
+      <h3 class="h6 mb-1">Same for everyone</h3>
+      <p class="text-body-secondary">Each character gets everything in the parcel.</p>
+      {% include "ledger/_parcel_picker.html" %}
+    </div>
+    <div class="col-12 col-md-6">
+      <h3 class="h6 mb-1">Split between players</h3>
+      <p class="text-body-secondary">One parcel is shared out.</p>
+      {% if shared_parcels %}
+      <div class="row g-2 align-items-end">
+        <div class="col-8">
+          <label class="form-label" for="split-add">Use a parcel</label>
+          <select id="split-add" name="split_add" class="form-select" form="wrapup-form">
+            <option value="">Choose a parcel</option>
+            {% for parcel in shared_parcels %}<option value="{{ parcel.pk }}">{{ parcel.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-4">
+          <button type="submit" name="split_do" value="add" class="btn btn-outline-secondary w-100" form="wrapup-form" formnovalidate>Add</button>
+        </div>
+      </div>
+      {% elif not form.split_parcels %}
+      <p class="text-body-secondary">No shared parcels are available.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
 <p class="mb-2" data-who-played><strong>Who played (<span data-who-count>{{ form.played_count }}</span>)</strong></p>
 <div class="d-flex flex-wrap gap-2 mb-3">
   {% for row in form.rows %}<span data-who-chip="{{ row.character.pk }}" {% if not row.is_played %}hidden{% endif %}>{% include "components/character_chip.html" with name=row.character.name %}</span>{% endfor %}
@@ -64,7 +97,7 @@
 {% include "components/empty_state.html" with text="No one is marked as played yet. Take attendance, then wrap up." icon="people" action_url=attendance_url action_label="Take attendance" %}
 {% endif %}
 
-<form method="post" class="wm-form" data-submit-once data-wm-draft-key="wrapup:{{ table.pk }}:{{ request.user.pk }}">
+<form method="post" id="wrapup-form" class="wm-form" data-submit-once data-wm-draft-key="wrapup:{{ table.pk }}:{{ request.user.pk }}">
   {% csrf_token %}{% once_token %}
   {% if form.marked %}<button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Save wrap-up</button>{% endif %}
   <input type="hidden" name="table" value="{{ table.pk }}">

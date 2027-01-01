@@ -19,6 +19,8 @@ from .tables import (
     default_table,
     my_table,
     pending_update,
+    shown_tables,
+    table_link,
     table_state,
 )
 
@@ -134,3 +136,31 @@ def table_runner_required(view):
         return view(request, club_slug, pk, *args, **kwargs)
 
     return wrapper
+
+
+def next_table(user, session, current):
+    """Return the next open table this user can act on, or None.
+
+    The result is a dict with ``label`` (the button text) and ``url``. A draft table
+    counts when the user can run it. A waiting table counts when the user can finalize
+    it and it has a pending update to review.
+    """
+    from django.urls import reverse
+
+    for table in shown_tables(user, session):
+        if table.pk == current.pk:
+            continue
+        state = table_state(table)
+        if state == DONE:
+            continue
+        if state == WAITING:
+            update = pending_update(table)
+            if update and can_finalize_table(user, table):
+                url = reverse(
+                    "play_sessions:table_update",
+                    args=[session.club.slug, session.pk, update.pk],
+                )
+                return {"label": f"Review {table.label}", "url": url}
+        elif can_run_table(user, table):
+            return {"label": f"Wrap up {table.label}", "url": table_link("wrapup", table)}
+    return None

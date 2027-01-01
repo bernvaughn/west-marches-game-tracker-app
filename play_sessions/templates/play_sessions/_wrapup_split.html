@@ -1,24 +1,8 @@
 {# Split shared parcels between the characters who played. Works as a plain form; wrapup_split.js adds tap-to-move. #}
-<section class="mb-4" aria-labelledby="split-heading" data-wrapup-split>
-  <h2 class="h5" id="split-heading">Split a shared parcel</h2>
+<section class="mb-4"{% if form.split_parcels %} aria-labelledby="split-heading"{% endif %} data-wrapup-split>
+  {% if form.split_parcels %}<h2 class="h5" id="split-heading">Split a shared parcel</h2>{% endif %}
   {% for parcel in form.split_parcels %}<input type="hidden" name="splits" value="{{ parcel.pk }}">{% endfor %}
   {% if leftover_ask %}<input type="hidden" name="split_leftovers_ok" value="1">{% else %}<input type="hidden" name="split_leftovers_ok" value="" data-split-ok>{% endif %}
-  {% if shared_parcels %}
-  <div class="row g-2 align-items-end mb-3">
-    <div class="col-8 col-md-6">
-      <label class="form-label" for="split-add">Use a parcel</label>
-      <select id="split-add" name="split_add" class="form-select">
-        <option value="">Choose a parcel</option>
-        {% for parcel in shared_parcels %}<option value="{{ parcel.pk }}">{{ parcel.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-4 col-md-3">
-      <button type="submit" name="split_do" value="add" class="btn btn-outline-secondary w-100" formnovalidate>Add</button>
-    </div>
-  </div>
-  {% elif not form.split_parcels %}
-  <p class="text-body-secondary">No shared parcels are available.</p>
-  {% endif %}
   {% for block in form.split_blocks %}
   <div class="card mb-3" data-split-block="{{ block.parcel.pk }}">
     <div class="card-body">
