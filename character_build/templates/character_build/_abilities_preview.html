@@ -15,11 +15,14 @@
     {% endfor %}
   </details>
   {% if preview.others %}
-  <ul class="small list-unstyled" aria-label="Other numbers that change">
-    {% for c in preview.others %}
-    <li>{{ c.label }}: {{ c.before|default_if_none:"—" }} &rarr; {{ c.after|default_if_none:"—" }}</li>
-    {% endfor %}
-  </ul>
+  <details class="mb-3">
+    <summary>{% with n=preview.others|length %}{{ n }} other number{{ n|pluralize }} change{{ n|pluralize:"s," }}{% endwith %}</summary>
+    <ul class="small list-unstyled mt-2" aria-label="Other numbers that change">
+      {% for c in preview.others %}
+      <li>{{ c.label }}: {{ c.before|default_if_none:"—" }} &rarr; {{ c.after|default_if_none:"—" }}</li>
+      {% endfor %}
+    </ul>
+  </details>
   {% endif %}
   <input type="hidden" name="confirm" value="1">
   {% include "components/save_bar_open.html" %}

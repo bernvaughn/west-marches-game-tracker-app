@@ -7,6 +7,7 @@ from django.urls import reverse
 from ledger.models import LootParcel
 from play_sessions.models import SessionTable, TableUpdate
 from play_sessions.table_access import next_table
+from play_sessions.tables import default_table
 from play_sessions.tests.test_wrapup_view_tables import (  # noqa: F401
     _member,
     _seat,
@@ -78,3 +79,16 @@ def test_parcel_pickers_share_one_block(login, club, session, two, game_master):
     assert 'id="parcel-picker"' in block
     assert 'id="split-add"' in block
     assert 'form="wrapup-form"' in block
+
+
+@pytest.mark.story("UPRN02")
+def test_club_table_page_names_its_table_when_there_are_more(login, club, session, two, club_admin):
+    club_table = default_table(session)
+    html = login(club_admin).get(url(club, session, club_table)).content.decode()
+    assert "Table: Club table" in html
+
+
+@pytest.mark.story("UPRN02")
+def test_club_table_page_has_no_table_line_when_alone(login, club, session, club_admin):
+    html = login(club_admin).get(url(club, session, default_table(session))).content.decode()
+    assert "Table:" not in html

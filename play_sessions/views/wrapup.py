@@ -280,7 +280,7 @@ def wrapup(request, club_slug, pk):
         "mode": mode,
         "state": state,
         "state_label": table_access.state_label(user, table, state),
-        "show_table": not table.is_default,
+        "show_table": not table.is_default or tables.tables_for(session).count() > 1,
         "table_characters": tables.table_characters(table),
         "back_url": reverse("play_sessions:session_detail", args=[club_slug, pk]),
         "attendance_url": tables.table_link("attendance", table),
