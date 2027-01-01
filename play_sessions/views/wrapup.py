@@ -21,6 +21,7 @@ from ledger.parcels import (
     shared_parcels_for,
 )
 from ledger.services import LedgerError
+from map.models import Location, LocationCredit
 from player_characters.about import about_section
 from player_characters.access import owns_character
 from player_characters.xp_levels import level_for_xp
@@ -37,6 +38,26 @@ from ..table_updates import (
 )
 from ..wrapup import WrapupError, WrapupExists, WrapupNotUndoable, save_wrapup, undo_wrapup
 from ..wrapup_forms import WrapupForm, split_ids_from_payload, tile_labels
+
+
+def credited_location_groups(club, credited):
+    """Names of the saved credited locations, grouped by kind. One query, none when empty."""
+    if not credited:
+        return []
+    ids = {c["location_id"] for c in credited}
+    names = dict(
+        Location.objects.filter(pk__in=ids, tile__map__club=club).values_list("pk", "name")
+    )
+    groups = []
+    for kind, label in LocationCredit.Kind.choices:
+        found = [
+            names[c["location_id"]]
+            for c in credited
+            if c["kind"] == kind and c["location_id"] in names
+        ]
+        if found:
+            groups.append((label, found))
+    return groups
 
 
 def wrapup_summary(wrapup):
@@ -81,6 +102,7 @@ def wrapup_summary(wrapup):
         "when": wrapup.created,
         "rows": ordered,
         "tiles": [labels[k] for k in keys if k in labels],
+        "locations": credited_location_groups(wrapup.session.club, wrapup.credited_locations),
     }
 
 
