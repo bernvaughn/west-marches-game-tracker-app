@@ -121,3 +121,26 @@ def test_roll_and_undo_in_setup_return_to_page(club, in_setup, player, login):
     assert saved.status_code == 302
     response = client.post(reverse("character_build:abilities_undo", args=[club.slug, in_setup.pk]))
     assert response.status_code == 302 and response.url == url(club, in_setup)
+
+
+@pytest.mark.story("U2462")
+def test_check_shows_one_short_line_for_a_blank_character(club, in_setup, player, login):
+    html = body(post(login(player), club, in_setup, "array", ARRAY))
+    lines = html.split('aria-label="Your new scores"')[1].split("</ul>")[0]
+    assert "<li>Strength 15 (+2)</li>" in lines
+    assert "<li>Charisma 8 (−1)</li>" in lines
+    assert "&rarr;" not in lines and "Entered by hand" not in lines and "—" not in lines
+    assert "Your new scores</h3>" in html and "Check scores</button>" in html
+    assert ">Preview<" not in html
+    assert '<details class="mb-3">' in html and "How each score is worked out" in html
+
+
+@pytest.mark.story("U2462")
+def test_check_shows_old_score_when_one_was_stored(club, in_setup, player, login):
+    for key, value in zip(KEYS, (12, 14, 13, 15, 10, 8), strict=True):
+        setattr(in_setup, key, value)
+    in_setup.save(update_fields=list(KEYS))
+    html = body(post(login(player), club, in_setup, "array", ARRAY))
+    lines = html.split('aria-label="Your new scores"')[1].split("</ul>")[0]
+    assert "Strength 12 &rarr; 15 (+2)" in lines
+    assert "Dexterity 14 &rarr; 14 (+2)" in lines

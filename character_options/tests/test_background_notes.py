@@ -3,7 +3,12 @@
 import pytest
 from django.urls import reverse
 
-from character_options.background_notes import NO_RULES_LABEL, NO_RULES_LINE, no_rules_notes
+from character_options.background_notes import (
+    NO_RULES_LABEL,
+    NO_RULES_LINE,
+    PLAIN_LINE,
+    no_rules_notes,
+)
 from character_options.models import Background, OptionFeature
 from character_options.services import seed_default_options
 from character_options.srd_seed import seed_srd_features
@@ -14,7 +19,7 @@ from starting_equipment.models import (
     StartingEquipmentTemplate,
 )
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1090")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2464")]
 
 SRD = {"Acolyte", "Criminal", "Sage", "Soldier"}
 
@@ -40,7 +45,11 @@ def test_twelve_are_listed_and_the_srd_four_are_not(seeded):
     notes = no_rules_notes(seeded)
     assert len(notes) == 12
     assert not SRD & set(notes)
-    assert all(line.startswith(NO_RULES_LINE) for line in notes.values())
+    assert all(
+        line.startswith(NO_RULES_LINE) for line in no_rules_notes(seeded, club_admin=True).values()
+    )
+    assert all(line.startswith(PLAIN_LINE) for line in notes.values())
+    assert "rules data" not in " ".join(notes.values())
 
 
 def test_gm_added_active_feature_removes_the_note(seeded):
@@ -57,7 +66,9 @@ def test_gm_added_active_feature_removes_the_note(seeded):
 def test_fifty_gp_follows_the_kit(seeded):
     assert "GP" not in no_rules_notes(seeded)["Guard"]
     _kit(seeded, "Guard", 5000)
-    assert no_rules_notes(seeded)["Guard"] == NO_RULES_LINE + " You get 50 GP."
+    assert no_rules_notes(seeded)["Guard"] == PLAIN_LINE + " You get 50 GP."
+    admin = no_rules_notes(seeded, club_admin=True)
+    assert admin["Guard"] == NO_RULES_LINE + " You get 50 GP."
     entry = _kit(seeded, "Noble", 5000)
     StartingEquipmentBackgroundLine.objects.create(
         background_entry=entry, item=_item(seeded), quantity=1

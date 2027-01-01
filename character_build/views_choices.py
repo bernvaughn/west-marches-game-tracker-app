@@ -91,11 +91,11 @@ def _preview_block(character, state, feature, slot, value, source, parts_form):
     }
     parts = {}
     if parts_form:
+        if parts_form.spreads:
+            # The feature text already says the rule once.
+            block["description"] = ""
         if not parts_form.complete():
-            if len(parts_form.rows) == 2:
-                hint = "Choose both parts to see the result"
-            else:
-                hint = "Choose every part to see the result"
+            hint = parts_form.missing_message()
             block.update(hint=hint, status_text=hint)
             return block
         try:
@@ -274,7 +274,11 @@ def _render(
         for feature, slot, pick in rows
     ]
     error_summary = [
-        (f"{c['feature'].name}: fix this choice.", f"#{c['anchor']}")
+        (
+            (c["parts_form"].spread_message() if c["parts_form"] else "")
+            or f"{c['feature'].name}: fix this choice.",
+            f"#{c['anchor']}",
+        )
         for c in cards + waiting
         if c["form_errors"] or (c["feature"].pk, c["slot"]) in problems
     ]
@@ -457,12 +461,12 @@ def _save_parts(request, character, state, item, membership, saved, problems):
         request.POST,
         _blocked(character, item.source, state),
     )
-    parts = parts_form.parts()
-    if not parts:
+    if not parts_form.touched():
         return
     if not parts_form.complete():
         problems[(feature.pk, slot)] = ()
         return
+    parts = parts_form.parts()
     pick = state.picks.get((feature.pk, slot))
     value = _item_value(state, item)
     try:

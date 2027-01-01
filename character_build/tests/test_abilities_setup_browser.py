@@ -74,7 +74,7 @@ def test_preview_focuses_heading_and_error_wins(
         try:
             assert page.evaluate("window.scrollY") == 0
             _fill(page, ARRAY)
-            page.get_by_role("button", name="Preview").click()
+            page.get_by_role("button", name="Check scores").click()
             page.wait_for_selector("#abilities-preview-heading")
             assert page.evaluate("document.activeElement.id") == "abilities-preview-heading"
             page.wait_for_timeout(1000)
@@ -88,7 +88,7 @@ def test_preview_focuses_heading_and_error_wins(
                 }"""
             )
             _fill(page, dict(ARRAY, strength=""))
-            page.get_by_role("button", name="Preview").click()
+            page.get_by_role("button", name="Check scores").click()
             page.wait_for_selector("[data-error-summary]")
             assert page.evaluate("!!document.activeElement.closest('[data-error-summary]')")
             assert page.locator("[data-focus-on-load]").count() == 0
@@ -121,10 +121,51 @@ def test_score_counts_and_save_button_in_reach(
             assert page.locator("#id_strength option[value='14']").is_disabled() is False
             assert page.locator("#id_constitution option[value='14']").is_disabled()
             _fill(page, dict(zip(KEYS, (14, 14, 15, 12, 10, 8), strict=True)))
-            page.get_by_role("button", name="Preview").click()
+            page.get_by_role("button", name="Check scores").click()
             page.wait_for_selector("#abilities-preview-heading")
             page.wait_for_timeout(1000)
             box = page.locator(".wm-save-bar button.btn-primary").bounding_box()
             assert box["y"] >= 0 and box["y"] + box["height"] <= 844
+        finally:
+            browser.close()
+
+
+@pytest.mark.story("U2462")
+def test_six_lines_fit_one_phone_screen(
+    transactional_db, live_server, club, player, character, login
+):
+    from playwright.sync_api import sync_playwright
+
+    from character_build.tests.test_abilities_page import ARRAY
+
+    for key in KEYS:
+        setattr(character, key, None)
+    character.setup_open = True
+    character.save(update_fields=[*KEYS, "setup_open"])
+    path = reverse("character_build:abilities", args=[club.slug, character.pk]) + "?method=array"
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": 375, "height": 812})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            assert page.goto(live_server.url + path).ok
+            _fill(page, ARRAY)
+            page.get_by_role("button", name="Check scores").click()
+            page.wait_for_selector("#abilities-preview-heading")
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            box = page.evaluate(
+                """() => {
+                  const h = document.getElementById("abilities-preview-heading")
+                    .getBoundingClientRect();
+                  const l = document.querySelector('[aria-label="Your new scores"]')
+                    .getBoundingClientRect();
+                  return {height: l.bottom - h.top};
+                }"""
+            )
+            assert box["height"] <= 812
         finally:
             browser.close()

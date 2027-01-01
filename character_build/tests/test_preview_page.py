@@ -1,5 +1,7 @@
 """The Try a build page: access, a read-only sheet from the query string, and no writes."""
 
+import re
+
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -204,3 +206,18 @@ def test_background_with_no_rules_data_is_labelled_and_explained(seeded, club_ad
     assert "This background has no rules data here." in html
     html = _get(client, club, background=acolyte.pk).content.decode()
     assert "preview-background-note" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2464")
+@pytest.mark.parametrize("role", ["player", "game_master"])
+def test_plain_wording_for_player_and_game_master(seeded, role, login, request):
+    club = seeded
+    guard = Background.objects.get(club=club, name="Guard")
+    client = login(request.getfixturevalue(role))
+    html = _get(client, club, background=guard.pk).content.decode()
+    assert "Guard (adds no bonuses)" in html
+    assert "rules data" not in html
+    assert "This background adds no bonuses here." in html
+    labels = re.findall(r"<option[^>]*>([^<]*)</option>", html)
+    assert labels.index("Soldier") < labels.index("Artisan (adds no bonuses)")

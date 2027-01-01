@@ -1,19 +1,19 @@
 {% load setup_tags %}
 <div class="mt-3" role="region" aria-labelledby="abilities-preview-heading">
-  <h3 id="abilities-preview-heading" class="h5" tabindex="-1" data-focus-on-load>Preview</h3>
+  <h3 id="abilities-preview-heading" class="h5" tabindex="-1" data-focus-on-load>Your new scores</h3>
   {% if preview.hand_warning %}<div class="alert alert-warning" role="alert">{{ preview.hand_warning }}</div>{% endif %}
-  {% for row in preview.rows %}
-  <div class="row g-2 mb-2">
-    <div class="col-12 col-md-6">
-      <p class="small text-muted mb-1">{{ row.label }} before</p>
-      {% include "character_build/_number_working.html" with w=row.before %}
-    </div>
-    <div class="col-12 col-md-6">
-      <p class="small text-muted mb-1">{{ row.label }} after</p>
-      {% include "character_build/_number_working.html" with w=row.after %}
-    </div>
-  </div>
-  {% endfor %}
+  <ul class="list-unstyled mb-2" aria-label="Your new scores">
+    {% for row in preview.rows %}
+    <li>{{ row.label }} {% if row.old_text %}{{ row.old_text }} &rarr; {% endif %}{{ row.new_text }}</li>
+    {% endfor %}
+  </ul>
+  <details class="mb-3">
+    <summary>How each score is worked out</summary>
+    {% for row in preview.rows %}
+    <p class="small text-muted mt-2 mb-1">{{ row.label }}</p>
+    {% include "character_build/_number_working.html" with w=row.after %}
+    {% endfor %}
+  </details>
   {% if preview.others %}
   <ul class="small list-unstyled" aria-label="Other numbers that change">
     {% for c in preview.others %}

@@ -1,0 +1,3 @@
+summary = "In character setup, the Check scores button now lists your new ability scores in six short lines. The full workings are in a closed section below."
+audience = "everyone"
+stories = ["U2462"]

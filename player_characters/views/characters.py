@@ -259,6 +259,7 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             staff=can_pick,
             membership=self.membership,
             ability_data=ability_data,
+            club_admin=self.is_club_admin(self.request.user, self.club),
         )
 
     def _render(self, request, form, **extra):
@@ -450,6 +451,7 @@ class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             club=self.club,
             ability_rules=rules_for(self.club),
             staff=staff,
+            club_admin=self.is_club_admin(request.user, self.club),
         )
 
     def get(self, request, club_slug, pk):
