@@ -31,7 +31,7 @@ BUDGETS = {
     "gm_shop": 35,
     "player_rewards": 31,
     "gm_grant": 36,
-    "gm_sheet": 65,  # +1: subclass picks; +1: "Characters of people who left" count; +1: seeded spell grants load
+    "gm_sheet": 65,  # +1 subclass picks, +1 people who left count, +1 spell grants
     "player_shop_table": 44,
     "player_sheet_inventory": 61,
 }
