@@ -24,7 +24,13 @@
         {{ form.species_freetext.as_field_group }}
         {% include "player_characters/characters/_other_flag.html" with field_name="species" %}
         {% if "species" in form.custom_fields %}{% include "components/badge.html" with text="custom" status="warning" %}{% endif %}
-        {% if form.size %}{{ form.size.as_field_group }}{% endif %}
+        {% if form.size %}
+          {{ form.size_options|json_script:"size-options" }}
+          <div data-size-field{% if form.size_state == "hidden" %} hidden{% endif %}>
+            <div data-size-choice{% if form.size_state != "choice" %} hidden{% endif %}>{{ form.size.as_field_group }}</div>
+            <p class="mb-3" data-size-one{% if form.size_state != "one" %} hidden{% endif %}><span class="form-label d-block mb-1">Size</span><span data-size-label>{{ form.size_label }}</span></p>
+          </div>
+        {% endif %}
         {% include "player_characters/characters/_field_current.html" with field=form.background current=current.background %}
         {% if form.background_summaries %}{{ form.background_summaries|json_script:"guided-option-summaries" }}<div class="form-text mt-0 mb-3" id="id_background_summary" aria-live="polite" data-option-summary="id_background"></div>{% endif %}
         {{ form.background_freetext.as_field_group }}

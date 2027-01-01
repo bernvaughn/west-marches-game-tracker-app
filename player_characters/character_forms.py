@@ -307,7 +307,7 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
             ),
         }
         widgets = {
-            "size": forms.Select(choices=(("", "Species size"), *movement.SIZES)),
+            "size": forms.Select(choices=(("", "Pick a size"), *movement.SIZES)),
             "portrait": PortraitSelect,
             "portrait_color": forms.RadioSelect,
             "level": forms.NumberInput(attrs={"min": 1}),
@@ -430,6 +430,7 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
         self.appearance_guides = {
             obj.name: guide for obj in species if (guide := appearance_guide(obj))
         }
+        self._setup_size(species)
         unruled = no_rules_notes(club, edition, club_admin)
         backgrounds = _option_records(Background, club, self.instance.background, edition)
         self.fields["background"].widget.choices = _dropdown_with_other(
@@ -560,6 +561,27 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
             for key in ability_keys():
                 for message in self.assign_form.errors.get(key, []):
                     self.add_error(None, f"{new_abilities.LABELS[key]}: {message}")
+
+    def _setup_size(self, species):
+        """Offer only the sizes the chosen species allows."""
+        labels = dict(movement.SIZES)
+        self.size_options = {
+            obj.name: [[key, labels[key]] for key in labels if key in (obj.sizes or [])]
+            for obj in species
+            if obj.sizes
+        }
+        self.size_state = "hidden"
+        self.size_label = ""
+        if "size" not in self.fields:
+            return
+        chosen = self.data.get("species") if self.is_bound else self.instance.species
+        options = self.size_options.get(chosen or "", [])
+        self.fields["size"].widget.choices = [("", "Pick a size"), *options]
+        if len(options) == 1:
+            self.size_state = "one"
+            self.size_label = options[0][1]
+        elif options:
+            self.size_state = "choice"
 
     def _portrait_set(self, species):
         return self.portrait_sets.get(species.strip().lower())
