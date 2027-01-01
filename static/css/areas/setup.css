@@ -34,6 +34,11 @@
   color: var(--wm-text-muted);
 }
 
+/* Skip for now and Finish later alone on a step need space before the content below. */
+.wm-setup-actions:not(form):not(form .wm-setup-actions) {
+  margin-block-end: var(--wm-space-4);
+}
+
 @media (max-width: 575.98px) {
   .wm-setup-hub a,
   .wm-setup-progress a,

@@ -245,12 +245,18 @@ def _character_info_rows(character):
             }
         )
 
-    # 4. Write a short description
-    if not (character.description or "").strip():
+    # 4. Write a short description, or ask for the rest of the identity
+    described = bool(
+        (character.description or "").strip() or (character.physical_description or "").strip()
+    )
+    no_pronouns = not (character.pronouns or "").strip()
+    no_alignment = not (character.alignment or "").strip()
+    edit_url = reverse("characters:edit", args=[character.club.slug, character.pk])
+    if not described:
         also_missing = []
-        if not (character.pronouns or "").strip():
+        if no_pronouns:
             also_missing.append("pronouns")
-        if not (character.alignment or "").strip():
+        if no_alignment:
             also_missing.append("alignment")
         detail = "Also: " + ", ".join(also_missing) if also_missing else None
         rows.append(
@@ -258,9 +264,25 @@ def _character_info_rows(character):
                 "key": "info_description",
                 "label": "Write a short description",
                 "detail": detail,
-                "url": reverse("characters:edit", args=[character.club.slug, character.pk])
-                + "#form-description",
+                "url": edit_url + "#form-description",
                 "done": False,
+            }
+        )
+    elif no_pronouns or no_alignment:
+        if no_pronouns and no_alignment:
+            label = "Add pronouns and alignment"
+        elif no_pronouns:
+            label = "Add pronouns"
+        else:
+            label = "Add alignment"
+        rows.append(
+            {
+                "key": "info_pronouns",
+                "label": label,
+                "detail": None,
+                "url": edit_url + ("#id_pronouns" if no_pronouns else "#id_alignment"),
+                "done": False,
+                "optional": True,
             }
         )
 
@@ -552,8 +574,10 @@ def build_ready(request, club, character, membership, now):
             )
 
     # --- Character info rows ---------------------------------------------
+    optional_info_rows = []
     if not in_setup:
-        rows.extend(_character_info_rows(character))
+        for row in _character_info_rows(character):
+            (optional_info_rows if row.get("optional") else rows).append(row)
 
     # Skip starting items claim rows when admin marked them done
     starting_items_marked = character.starting_items_marked_done_at is not None or in_setup
@@ -606,7 +630,7 @@ def build_ready(request, club, character, membership, now):
 
     # Counted top rows first, then the other rows. An optional top row is never counted.
     rows = [row for row in top_rows if not row.get("optional")] + rows
-    for row in rows + top_rows:
+    for row in rows + top_rows + optional_info_rows:
         row.setdefault("modal_url", None)
         row.setdefault("whats_new_badge", None)
 
@@ -639,6 +663,7 @@ def build_ready(request, club, character, membership, now):
         "top_rows": top_rows,
         "display_rows": display_rows,
         "pointer_rows": pointer_rows,
+        "optional_info_rows": optional_info_rows,
         "done_count": done_count,
         "total": total,
         "percent": percent,
@@ -655,6 +680,7 @@ def _empty():
         "top_rows": [],
         "display_rows": [],
         "pointer_rows": [],
+        "optional_info_rows": [],
         "done_count": 0,
         "total": 0,
         "percent": 0,
@@ -729,6 +755,7 @@ class ReadyDashboardProvider(BaseDashboardProvider):
                     "character": character,
                 }
             )
+        optional_rows.extend(cached["optional_info_rows"])
         if has_potions:
             url = reverse("accounts:quick_action_buy_potions", args=[club.slug])
             optional_rows.append(
