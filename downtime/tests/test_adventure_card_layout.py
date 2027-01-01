@@ -85,7 +85,7 @@ def confirm_html(client, club, action):
 
 
 def card_of(html, name):
-    return html.split(f"<h3>{name}</h3>")[1].split("</li>")[0]
+    return html.split(f"{name}</a></h3>")[1].split("</li>")[0]
 
 
 def test_adventure_card_has_one_start_button(client_in, club, character, adventure, plain):
