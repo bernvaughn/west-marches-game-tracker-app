@@ -134,16 +134,19 @@ def _assert_hidden(response):
     assert not any("no_shows" in ctx for ctx in response.context)
 
 
+@pytest.mark.story("U2455")
 def test_player_does_not_see_no_show(attended, client):
     club, _member, seated, _gm, session = attended
     _assert_hidden(_page(client, club, session, seated.user))
 
 
+@pytest.mark.story("U2455")
 def test_no_show_themself_does_not_see_line(attended, client):
     club, member, _seated, _gm, session = attended
     _assert_hidden(_page(client, club, session, member.user))
 
 
+@pytest.mark.story("U2455")
 def test_guest_gm_does_not_see_no_show(attended, client):
     club, _member, _seated, gm, session = attended
     Membership.objects.create(user=gm, club=club)
@@ -153,6 +156,7 @@ def test_guest_gm_does_not_see_no_show(attended, client):
     assert "Ran a table:" in response.content.decode()
 
 
+@pytest.mark.story("U2455")
 def test_gm_sees_no_show(attended, client):
     club, _member, _seated, gm, session = attended
     Membership.objects.create(user=gm, club=club, is_game_master=True)
@@ -160,6 +164,7 @@ def test_gm_sees_no_show(attended, client):
     assert "Said yes, did not come: Pia" in body
 
 
+@pytest.mark.story("U2455")
 def test_club_admin_sees_no_show(attended, client):
     club, _member, _seated, gm, session = attended
     Membership.objects.create(user=gm, club=club, is_club_admin=True)
