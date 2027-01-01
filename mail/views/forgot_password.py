@@ -1,7 +1,7 @@
 """Forgot password and password reset views."""
 
 from django.contrib import messages
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, login
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils.cache import add_never_cache_headers
@@ -14,6 +14,7 @@ from accounts.passwords import (
     save_password_history,
 )
 from accounts.signals import EMAIL_RESET, send_password_set
+from accounts.views.core import after_sign_in_url, set_known_device
 from mail.sessions import end_all_sessions
 from mail.sign_in_links import (
     NO_EMAIL_MESSAGE,
@@ -137,5 +138,16 @@ def reset_password(request, token):
     # Sign out all other sessions for this user
     end_all_sessions(user)
 
-    messages.success(request, "Your password has been reset. You can now sign in.")
-    return redirect("login")
+    if not user.is_active:
+        messages.info(
+            request,
+            "Your password has been reset, but this account is deactivated. "
+            "Ask a club admin for help.",
+        )
+        return redirect("login")
+
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    messages.success(request, "Your password has been reset. You are signed in.")
+    response = redirect(after_sign_in_url(user))
+    set_known_device(request, response, user)
+    return response
