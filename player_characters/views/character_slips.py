@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from accounts.permissions import can_see_email, club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_queryset
+from player_characters.classes import class_summary as plain_class_summary
 from player_characters.classes import prefetch_classes
 
 from ..forms_slips import SlipsForm
@@ -37,6 +38,13 @@ def _pills(pairs):
 def _slip(c, viewer, show_email):
     owner = c.owner.user
     combat = combat_numbers(c)
+    pills_top = _pills(
+        [("Species", c.species), ("Class", plain_class_summary(c)), ("Level", c.level)]
+    )
+    full = c.class_summary
+    for pill in pills_top:
+        if pill["label"] == "Class" and full != pill["value"]:
+            pill["full"] = full
     return {
         "player": (
             (owner.display_name or owner.email)
@@ -47,9 +55,7 @@ def _slip(c, viewer, show_email):
         "portrait": c.portrait,
         "portrait_color": c.portrait_color,
         "pronouns": c.pronouns or "",
-        "pills_top": _pills(
-            [("Species", c.species), ("Class", c.class_summary), ("Level", c.level)]
-        ),
+        "pills_top": pills_top,
         "pills_bottom": _pills(
             [
                 ("AC", combat["ac"]),
