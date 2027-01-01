@@ -91,6 +91,10 @@ def _preview_block(character, state, method, scores):
     return {"rows": rows, "others": others, "hand_warning": HAND_WARNING if hand else ""}
 
 
+def _worked_one(all_numbers, key):
+    return panel_numbers.working(all_numbers[("ability", key)])
+
+
 def _short_row(label, before, after, stored):
     """Build the one-line text of an ability and keep its full working for the details."""
     total = after.total

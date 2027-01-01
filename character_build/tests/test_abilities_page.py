@@ -63,7 +63,7 @@ def test_array_previews_then_confirms(club, blank, player, login):
     preview = post(client, club, blank, "array", ARRAY)
     assert preview.status_code == 200
     body = preview.content.decode()
-    assert "Strength before" in body and "Strength after" in body
+    assert "Strength 15 (+2)" in body and "How each score is worked out" in body
     blank.refresh_from_db()
     assert blank.strength is None
     done = post(client, club, blank, "array", ARRAY, action="confirm")
