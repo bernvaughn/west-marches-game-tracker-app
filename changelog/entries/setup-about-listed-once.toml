@@ -1,0 +1,3 @@
+summary = "Guided setup now lists \"About your character\" once, and the step count has no gap."
+audience = "everyone"
+stories = ["U2492"]

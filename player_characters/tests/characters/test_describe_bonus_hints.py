@@ -49,7 +49,7 @@ def _step(login, player, character):
     character.setup_open = True
     character.save()
     response = login(player).get(setup.hub_url(character))
-    return next(row for row in response.context["steps"] if row.key == "describe"), response
+    return next(row for row in response.context["steps"] if row.key == "about"), response
 
 
 @pytest.mark.story("U2484")
@@ -86,9 +86,10 @@ def test_describe_step_parts(login, player, game_master, character, values, text
     assert step.optional
     assert step.done is (not text)
     assert step.url == f"{base}#form-{anchor}"
-    assert step.label == ("Describe your character. " + text if text else "Describe your character")
+    assert step.label == "About your character"
+    assert step.detail == text
     gm_step, _ = _step(login, game_master, character)
-    assert "Earn" not in gm_step.label
+    assert "Earn" not in gm_step.detail
 
 
 @pytest.mark.story("U2484")
@@ -104,4 +105,5 @@ def test_describe_hub_keeps_progress(login, player, character):
 def test_describe_bonus_off(login, player, character, club):
     SessionSettings.objects.create(club=club, appearance_bonus_points=0, personality_bonus_points=0)
     step, _ = _step(login, player, character)
-    assert step.label == "Describe your character. Still to do: appearance and personality."
+    assert step.label == "About your character"
+    assert step.detail == "Still to do: appearance and personality."

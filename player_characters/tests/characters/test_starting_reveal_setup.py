@@ -126,7 +126,7 @@ def test_town_is_main_button_when_no_steps_are_left(login, player, club, charact
     assert 'class="btn btn-primary" data-wm-town' in html
     assert 'class="btn btn-outline-secondary" data-wm-skip' in html
     assert html.index("Go to the Town") < html.index("Keep building")
-    assert "Two optional steps left. The Town will still be here." in html
+    assert "One optional step left. The Town will still be here." in html
 
 
 @pytest.mark.story("U2333")

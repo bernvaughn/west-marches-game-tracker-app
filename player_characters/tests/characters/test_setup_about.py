@@ -98,7 +98,7 @@ def test_outside_setup_is_plain_edit(login, player, character):
 
 def test_registry_marks_about_optional(login, player, in_setup):
     row = next(r for r in setup.steps(in_setup) if r.key == "about")
-    assert row.url == _url(in_setup)
+    assert row.url == _url(in_setup) + "#form-appearance"
     assert row.optional is True
     client = login(player)
     assert "Optional" in client.get(setup.hub_url(in_setup)).content.decode()

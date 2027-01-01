@@ -71,7 +71,7 @@ def test_about_with_only_physical_description(login, player, character):
     assert response.status_code == 302
     character.refresh_from_db()
     assert character.physical_description == text
-    assert next(step for step in setup.steps(character) if step.key == "about").done
+    assert not next(step for step in setup.steps(character) if step.key == "about").done
     html = client.get(url(character, "detail")).content.decode()
     assert text in html
     assert 'aria-controls="sheet-physical-text"' in html
