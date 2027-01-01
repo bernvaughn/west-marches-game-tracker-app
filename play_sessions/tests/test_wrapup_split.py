@@ -310,7 +310,8 @@ def test_guest_gm_own_character_is_not_a_target(login, club, session, club_admin
     form = resp.context["form"]
     targets = {r.character.name for r in form.rows if r.split_target}
     assert targets == {"Aria", "Bo", "Cy", "Di"}
-    assert "Gwen" not in resp.content.decode().split("Split a shared parcel")[1]
+    assert own.pk in form.characters
+    assert all(own.pk not in (t.character.pk for t in b.targets()) for b in form.split_blocks)
     assert form.split_blocks[0].unassigned_text == "1 Sword, 1 Dagger, 2 Torch, 3 cp"
 
 
