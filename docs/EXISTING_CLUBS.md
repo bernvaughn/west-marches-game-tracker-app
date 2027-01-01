@@ -148,29 +148,6 @@ The commands are not all the same, so check this column before you run one:
 | `seed_srd_common_magic` | Dry run | `--apply` |
 | `seed_background_prompts` | Dry run | `--apply` |
 | `seed_subclass_choices` | Dry run | `--apply` |
-### `seed_background_prompts (--club <slug> | --all) [--apply]`
-
-Needed for clubs created before 2026-12-31.
-
-Fills each blank prompt list on backgrounds that match a default name, ignoring case.
-Keeps the club's own text in each list. Safe to run twice.
-Dry run by default; `--apply` writes.
-
-
-### `seed_subclass_choices (--club <slug> | --all) [--apply]`
-
-Needed for clubs created before 2026-12-16. Run it after `seed_srd_features --all --apply`.
-
-Adds the feature "<Class> Subclass" (level 3, subclass choice, one pick, the class's edition) to each class that has no subclass choice. A class with any subclass choice, even a turned-off one, is left alone. A class with an SRD name is left for `seed_srd_features`. Run it after `seed_srd_features --all --apply`. Safe to run twice.
-Dry run by default; `--apply` writes.
-
-
-### `seed_srd_common_magic (--club <slug> | --all) [--apply]`
-
-Needed for clubs created before 2026-12-24.
-
-Creates the SRD 5.2.1 Common magic items that the club lacks: Potion of Healing, Potion of Climbing and Bead of Nourishment. A name matches in any case and also matches a retired item. An existing item is never changed. The command adds nothing to a shop and changes no downtime action. Safe to run twice.
-Dry run by default; `--apply` writes.
 | `seed_shop_departments` | Dry run | `--apply` |
 | `assign_club_owners` | Dry run | `--apply` |
 | `convert_seeded_bundles` | Dry run | `--apply` |
@@ -350,6 +327,32 @@ Sets the SRD damage, properties, range and category on seeded weapons. It create
 Needed for clubs created before 2026-12-15. Run it after `seed_rules_edition_templates --all --apply`, because it skips a club with no "2014 D&D Default" template. A second run refills an amount an admin cleared.
 
 Creates gold options for starting equipment levels on clubs that don't have them. It skips clubs that already have a gold option on their starting equipment level row. Dry run by default; `--apply` writes.
+
+
+### `seed_background_prompts (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-31.
+
+Fills each blank prompt list on backgrounds that match a default name, ignoring case.
+Keeps the club's own text in each list. Safe to run twice.
+Dry run by default; `--apply` writes.
+
+
+### `seed_subclass_choices (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-16. Run it after `seed_srd_features --all --apply`.
+
+Adds the feature "<Class> Subclass" (level 3, subclass choice, one pick, the class's edition) to each class that has no subclass choice. A class with any subclass choice, even a turned-off one, is left alone. A class with an SRD name is left for `seed_srd_features`. Run it after `seed_srd_features --all --apply`. Safe to run twice.
+Dry run by default; `--apply` writes.
+
+
+### `seed_srd_common_magic (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-24.
+
+Creates the SRD 5.2.1 Common magic items that the club lacks: Potion of Healing, Potion of Climbing and Bead of Nourishment. A name matches in any case and also matches a retired item. An existing item is never changed. The command adds nothing to a shop and changes no downtime action. Safe to run twice.
+Dry run by default; `--apply` writes.
+
 
 ### `seed_shop_departments (--club <slug> | --all) [--apply]`
 
