@@ -115,7 +115,15 @@ class AccountsConfig(AppConfig):
         reg("club", "Club settings", "accounts:club_settings", is_admin, 50, icon="gear")
 
         # Account links (visible to all authenticated users, not club-specific)
-        reg("account", "Your clubs", "your_clubs", lambda r: True, 10, icon="houses", club_required=False)
+        reg(
+            "account",
+            "Your clubs",
+            "your_clubs",
+            lambda r: True,
+            10,
+            icon="houses",
+            club_required=False,
+        )
         reg(
             "account",
             "Change password",

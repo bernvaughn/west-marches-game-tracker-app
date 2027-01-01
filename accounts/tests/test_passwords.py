@@ -76,7 +76,7 @@ def test_change_own_password_stays_signed_in(player):
     client = Client()
     assert client.login(email=player.email, password="pw")
     assert _change(client).status_code == 302
-    assert client.get("/").status_code == 200
+    assert client.get("/clubs/").status_code == 200
     assert authenticate(email=player.email, password="pw") is None
     assert authenticate(email=player.email, password=NEW_PW) is not None
 
@@ -84,7 +84,7 @@ def test_change_own_password_stays_signed_in(player):
 @pytest.mark.story("U21")
 def test_admin_resets_member(club, club_admin, player, login):
     target_client = login(player)
-    assert target_client.get("/").status_code == 200
+    assert target_client.get("/clubs/").status_code == 200
     _flag(player)
     client = login(club_admin)
     url = _reset_url(club, player)

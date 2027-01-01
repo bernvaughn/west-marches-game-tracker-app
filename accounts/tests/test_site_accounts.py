@@ -93,7 +93,7 @@ def test_badge_on_home_and_club_home(login, club, club_admin):
     club.owner = _owner()
     club.save()
     c = login(club_admin)
-    assert "Plus plan" in visible_text(c.get(reverse("home")).content.decode())
+    assert "Plus plan" in visible_text(c.get(reverse("your_clubs")).content.decode())
     text = visible_text(c.get(reverse("club_home", args=[club.slug])).content.decode())
     assert "Plus plan" in text and "Olive" in text and "owner@example.com" not in text
 
@@ -122,9 +122,9 @@ def test_home_query_count_flat_with_owners():
             Membership.objects.create(user=u, club=c)
         client = Client()
         client.force_login(u)
-        client.get(reverse("home"))
+        client.get(reverse("your_clubs"))
         with CaptureQueriesContext(connection) as ctx:
-            client.get(reverse("home"))
+            client.get(reverse("your_clubs"))
         return len(ctx)
 
     assert abs(count(1) - count(4)) <= 2

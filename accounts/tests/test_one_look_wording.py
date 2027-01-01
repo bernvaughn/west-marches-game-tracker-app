@@ -21,7 +21,7 @@ def test_logged_out_page(player, login):
 
 
 def test_side_menu_says_sign_out(player, login):
-    html = login(player).get("/").content.decode()
+    html = login(player).get("/clubs/").content.decode()
     assert "Sign out" in html
     assert "Log out" not in html
 

@@ -263,7 +263,7 @@ EXPECTED_URLS = {
         "accounts:message_new",  # Message the admins
         "mail:preferences",  # My email preferences
         "mail:change_email",  # My email address
-        "home",  # Your clubs (goes to home page)
+        "your_clubs",  # Your clubs
         "password_change",  # Change password
     ],
     "game_master": [
@@ -290,7 +290,7 @@ EXPECTED_URLS = {
         "accounts:message_new",  # Message the admins
         "mail:preferences",  # My email preferences
         "mail:change_email",  # My email address
-        "home",  # Your clubs (goes to home page)
+        "your_clubs",  # Your clubs
         "password_change",  # Change password
         # GM additions
         "characters:index",  # All characters
@@ -323,7 +323,7 @@ EXPECTED_URLS = {
         "accounts:message_new",  # Message the admins
         "mail:preferences",  # My email preferences
         "mail:change_email",  # My email address
-        "home",  # Your clubs (goes to home page)
+        "your_clubs",  # Your clubs
         "password_change",  # Change password
         # Club admin additions
         "map:map_create",  # New map
@@ -367,7 +367,7 @@ EXPECTED_URLS = {
         "accounts:message_new",  # Message the admins
         "mail:preferences",  # My email preferences
         "mail:change_email",  # My email address
-        "home",  # Your clubs (goes to home page)
+        "your_clubs",  # Your clubs
         "password_change",  # Change password
         # Site admin additions
         "site_clubs",  # Clubs
@@ -465,7 +465,7 @@ def test_top_bar_shortcuts_match_side_menu(login, club, role, request, game_mast
 def test_club_less_page(login, player, site_admin, club):
     """Club-less page (/) shows only Account plus Site admin for site admin, Account for player."""
     # Player
-    body = login(player).get(reverse("home")).content.decode()
+    body = login(player).get(reverse("your_clubs")).content.decode()
     headings = [text for text, *_ in parse_menu(body)[1]]
     # Only Account group should appear
     assert set(headings) == {"Account"}
@@ -474,7 +474,7 @@ def test_club_less_page(login, player, site_admin, club):
     from accounts.models import Membership
 
     Membership.objects.create(user=site_admin, club=club)
-    body = login(site_admin).get(reverse("home")).content.decode()
+    body = login(site_admin).get(reverse("your_clubs")).content.decode()
     headings = [text for text, *_ in parse_menu(body)[1]]
     assert "Account" in headings
     assert "Site admin" in headings

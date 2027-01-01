@@ -12,7 +12,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U28")]
 
 
 def body(login, user):
-    return login(user).get(reverse("home")).content.decode()
+    return login(user).get(reverse("your_clubs")).content.decode()
 
 
 def test_player_card(login, club, player, game_master, other_player, club_admin, character):
@@ -76,7 +76,7 @@ def _make_clubs(n, user):
 
 def _count(client):
     with CaptureQueriesContext(connection) as ctx:
-        client.get(reverse("home"))
+        client.get(reverse("your_clubs"))
     return len(ctx)
 
 

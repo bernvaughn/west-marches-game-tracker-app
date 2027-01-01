@@ -134,7 +134,7 @@ def test_context_processor_donate_url_same_site(player, club, login):
     site_settings.save()
 
     client = login(player)
-    response = client.get(reverse("home"))
+    response = client.get(reverse("your_clubs"))
     assert "donate_url" in response.context
     assert response.context["donate_url"] == "https://testserver/donate-page"
 
@@ -147,7 +147,7 @@ def test_context_processor_donate_url_external(player, club, login):
     site_settings.save()
 
     client = login(player)
-    response = client.get(reverse("home"))
+    response = client.get(reverse("your_clubs"))
     assert "donate_url" in response.context
     assert response.context["donate_url"] == ""
 
@@ -160,7 +160,7 @@ def test_context_processor_donate_url_unset(player, club, login):
     site_settings.save()
 
     client = login(player)
-    response = client.get(reverse("home"))
+    response = client.get(reverse("your_clubs"))
     assert "donate_url" in response.context
     assert response.context["donate_url"] == ""
 
@@ -173,7 +173,7 @@ def test_donate_link_in_templates_same_site(player, club, login):
     site_settings.save()
 
     client = login(player)
-    response = client.get(reverse("home"))
+    response = client.get(reverse("your_clubs"))
     html = response.content.decode()
     assert 'href="https://testserver/donate-page"' in html
     # Side menu uses wm-menu-link class, not donate class
@@ -215,7 +215,7 @@ def test_side_menu_donate_link_same_site(player, club, login):
     site_settings.save()
 
     client = login(player)
-    response = client.get(reverse("home"))
+    response = client.get(reverse("your_clubs"))
     html = response.content.decode()
     assert 'href="https://testserver/donate-page"' in html
     assert "Donate" in html
