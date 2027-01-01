@@ -82,6 +82,7 @@ def rsvp_set(request, club_slug, pk):
             "toast": {"message": saved, "type": "success"},
             "rsvpChanged": True,
         }
+        confirm = request.POST.get("confirm") == "1"
         card_id = f"coming-up-rsvp-{session.pk}"
         if request.headers.get("HX-Target") == card_id:
             ctx = _next_session_ctx(request, session.club, membership)
@@ -93,7 +94,13 @@ def rsvp_set(request, club_slug, pk):
                 return hx_response(redirect=fallback, trigger=trigger)
             html = render_to_string(
                 "play_sessions/_coming_up_rsvp.html",
-                {"session": row, "club": session.club, "rsvp_next": ctx["rsvp_next"]},
+                {
+                    "session": row,
+                    "club": session.club,
+                    "rsvp_next": ctx["rsvp_next"],
+                    "confirm": confirm,
+                    "saved_answer": PlayerRSVP.Answer(answer).label if confirm else None,
+                },
                 request=request,
             )
         else:

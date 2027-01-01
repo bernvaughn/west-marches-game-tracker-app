@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Membership
-from play_sessions.models import PlaySession
+from play_sessions.models import PlaySession, SessionSettings
 
 pytestmark = pytest.mark.story("U2334")
 
@@ -85,3 +85,69 @@ def test_admin_with_character_sees_plan_line(login, club_admin, club, site_admin
     html = _get(login(club_admin), club).content.decode()
     assert 'id="welcome-card"' not in html
     assert "wm-plan-badge" in html
+
+
+@pytest.mark.story("U2458")
+def test_card_shows_when_and_place(login, player, club):
+    PlaySession.objects.create(
+        club=club,
+        title="The Sunken Keep",
+        location="Dragon's Den Games",
+        starts_at=timezone.now() + timedelta(days=9),
+    )
+    html = _get(login(player), club).content.decode()
+    assert "<time" in html
+    assert " at " in html
+    assert "in 9 days" in html
+    assert "Dragon&#x27;s Den Games" in html
+
+
+@pytest.mark.story("U2458")
+def test_card_has_no_place_line_when_empty(login, player, club, future_session):
+    html = _get(login(player), club).content.decode()
+    block = html[html.index('id="welcome-next-session"') :]
+    assert block.count("text-muted") == 2  # when text and points line only
+
+
+@pytest.mark.story("U2458")
+def test_answer_confirms_in_place_only_with_flag(login, player, club, future_session):
+    client = login(player)
+    url = reverse("play_sessions:rsvp_set", args=[club.slug, future_session.pk])
+    headers = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": f"coming-up-rsvp-{future_session.pk}"}
+    first = _get(client, club).content.decode()
+    assert "Saved. You answered" not in first
+    assert 'name="confirm"' in first
+    with_flag = client.post(url, {"answer": "maybe", "confirm": "1", "next": "/"}, **headers)
+    text = with_flag.content.decode()
+    assert 'role="status"' in text
+    assert "Saved. You answered Maybe. You can change your answer until the session starts." in text
+    without = client.post(url, {"answer": "no", "next": "/"}, **headers)
+    assert "Saved. You answered" not in without.content.decode()
+
+
+@pytest.mark.story("U2458")
+def test_points_line_shows_club_number(login, player, club, future_session):
+    html = _get(login(player), club).content.decode()
+    assert "Answer to earn 1 downtime point." in html
+    assert "make it before the session starts" in html
+    SessionSettings.objects.create(club=club, rsvp_points=2)
+    html = _get(login(player), club).content.decode()
+    assert "Answer to earn 2 downtime points." in html
+    assert "gets them when you make it" in html
+
+
+@pytest.mark.story("U2458")
+def test_no_points_line_when_downtime_off(login, player, club, future_session, club_features_off):
+    club_features_off(club, "downtime")
+    assert "downtime point" not in _get(login(player), club).content.decode()
+
+
+@pytest.mark.story("U2458")
+def test_no_points_line_at_zero_points(login, player, club, future_session):
+    SessionSettings.objects.create(club=club, rsvp_points=0)
+    assert "downtime point" not in _get(login(player), club).content.decode()
+
+
+@pytest.mark.story("U2458")
+def test_no_points_line_without_session(login, player, club):
+    assert "downtime point" not in _get(login(player), club).content.decode()

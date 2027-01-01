@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load play_sessions_tags %}
 {% block title %}Welcome - {{ club.name }}{% endblock %}
 {% block content %}
 <div id="welcome-card" class="card wm-card-raised mb-4 no-print">
@@ -12,9 +13,14 @@
     {% if next_session %}
     <div id="welcome-next-session" class="mb-4">
       <div class="fw-medium">{{ next_session.title }}</div>
-      <div class="text-muted mb-2">{{ next_session.when_text }}</div>
+      <div>{{ next_session.local_start|session_when:club }}</div>
+      <div class="text-muted{% if not next_session.location %} mb-2{% endif %}">{{ next_session.when_text }}</div>
+      {% if next_session.location %}<div class="text-muted mb-2">{{ next_session.location }}</div>{% endif %}
       {% if next_session.can_rsvp %}
-      {% include "play_sessions/_coming_up_rsvp.html" with session=next_session club=club rsvp_next=rsvp_next %}
+      {% include "play_sessions/_coming_up_rsvp.html" with session=next_session club=club rsvp_next=rsvp_next confirm=True %}
+      {% if rsvp_points %}
+      <p class="small text-muted mt-2 mb-0" id="welcome-rsvp-points">Answer to earn {{ rsvp_points }} downtime point{{ rsvp_points|pluralize }}. Your character gets {{ rsvp_points|pluralize:"it,them" }} when you make it before the session starts.</p>
+      {% endif %}
       {% endif %}
     </div>
     {% endif %}
