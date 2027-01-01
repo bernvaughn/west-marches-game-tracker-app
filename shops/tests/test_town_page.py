@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Membership
-from downtime.models import DowntimeAction
+from downtime.models import DowntimeAction, DowntimeEntry
 from items.models import Item
 from ledger.services import Line, record
 from player_characters.models import Character, JunkMark
@@ -67,7 +67,8 @@ def test_town_buildings_follow_street_order_then_stalls(
     town = reverse("shops:index", args=[club.slug])
     body = client.get(town).content.decode()
     expected = [
-        (f"downtime-{action.pk}", reverse("downtime:play", args=[club.slug])) for action in actions
+        (f"downtime-{action.pk}", reverse("downtime:action", args=[club.slug, action.pk]))
+        for action in actions
     ]
     expected += [
         (f"quest-{quest.pk}", reverse("quests:detail", args=[club.slug, quest.pk]))
@@ -610,3 +611,16 @@ def test_town_filter_and_labels_in_browser(live_server, login, player, club, cha
             assert float(opacity) < 1
         finally:
             browser.close()
+
+
+@pytest.mark.story("U247201")
+def test_winter_errands_lot_opens_winter_errands(login, player, club, character):
+    action = DowntimeAction.objects.create(club=club, name="Winter Errands", cost=1)
+    DowntimeEntry.objects.create(action=action, label="Bread", weight=1, coins=10)
+    client = login(player)
+    town = client.get(reverse("shops:index", args=[club.slug])).content.decode()
+    link = reverse("downtime:action", args=[club.slug, action.pk])
+    assert f'href="{link}"' in town
+    page = client.get(link)
+    assert page.status_code == 200
+    assert "Winter Errands" in page.content.decode()

@@ -335,7 +335,11 @@ def _url(club, row):
             else None
         )
     if row.kind == Kind.DOWNTIME:
-        return reverse("downtime:play", args=[slug]) if feature_enabled(club, "downtime") else None
+        return (
+            reverse("downtime:action", args=[slug, row.downtime_action_id])
+            if feature_enabled(club, "downtime")
+            else None
+        )
     if not feature_enabled(club, "map"):
         return None
     tile = row.location.tile
