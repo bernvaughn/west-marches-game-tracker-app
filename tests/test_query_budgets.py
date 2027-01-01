@@ -21,7 +21,7 @@ BUDGETS = {
     # +2: points line; +1: night watch limit; +1: "You ran" table
     # +2: character description dismissal and club bonus settings
     # +1: session guest GM line on the upcoming sessions card
-    "player_town": 75,
+    "player_town": 76,  # +1: subclass picks for the class text
     "player_shops": 37,
     "player_shop": 41,
     "player_quests": 23,
@@ -31,7 +31,7 @@ BUDGETS = {
     "gm_shop": 35,
     "player_rewards": 31,
     "gm_grant": 36,
-    "gm_sheet": 64,  # +1: "Characters of people who left" count; +1: seeded spell grants load
+    "gm_sheet": 65,  # +1: subclass picks; +1: "Characters of people who left" count; +1: seeded spell grants load
     "player_shop_table": 44,
     "player_sheet_inventory": 61,
 }
