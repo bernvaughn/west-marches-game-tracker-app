@@ -119,7 +119,7 @@ def test_admin_approval_says_admin_and_automatic_does_not(club, club_admin, logi
     assert f"You joined {club.name}" in last.payload.text
 
 
-# --- Next session and one next step (U2453) ---
+# --- Next session and one next step (U2459) ---
 
 
 def _session(club, **kw):
@@ -140,7 +140,7 @@ def _approved_payload(club, admin, login):
     return EmailMessage.objects.get(kind="join_approved").payload, jr
 
 
-@pytest.mark.story("U2453")
+@pytest.mark.story("U2459")
 @override_settings(MAIL_ENABLED=True)
 def test_next_session_rows_and_answer_button(club, club_admin, login):
     s = _session(club, location="Town hall")
@@ -156,7 +156,7 @@ def test_next_session_rows_and_answer_button(club, club_admin, login):
     assert "Open the club:" in payload.html
 
 
-@pytest.mark.story("U2453")
+@pytest.mark.story("U2459")
 @override_settings(MAIL_ENABLED=True)
 def test_session_without_place_has_no_location_row(club, club_admin, login):
     _session(club)
@@ -166,7 +166,7 @@ def test_session_without_place_has_no_location_row(club, club_admin, login):
     assert "Date:" in payload.text
 
 
-@pytest.mark.story("U2453")
+@pytest.mark.story("U2459")
 @override_settings(MAIL_ENABLED=True)
 def test_no_session_offers_first_character(club, club_admin, login):
     payload, _ = _approved_payload(club, club_admin, login)
@@ -178,7 +178,7 @@ def test_no_session_offers_first_character(club, club_admin, login):
         assert "Say if you are coming" not in body
 
 
-@pytest.mark.story("U2453")
+@pytest.mark.story("U2459")
 @override_settings(MAIL_ENABLED=True)
 def test_sessions_off_or_unusable_sessions_are_skipped(club, club_admin, login, club_features_off):
     from datetime import timedelta
@@ -194,7 +194,7 @@ def test_sessions_off_or_unusable_sessions_are_skipped(club, club_admin, login, 
     assert "Make your first character" in payload.text
 
 
-@pytest.mark.story("U2453")
+@pytest.mark.story("U2459")
 @override_settings(MAIL_ENABLED=True)
 def test_member_with_character_and_no_session_keeps_open_club(club, club_admin, login):
     from player_characters.models import Character
