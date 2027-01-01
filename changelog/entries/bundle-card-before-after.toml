@@ -1,0 +1,3 @@
+summary = "Each card in a bundle proposal now lists the fields it changes, with the before and after values. You can see what you approve."
+audience = "admin"
+stories = ["U2449"]

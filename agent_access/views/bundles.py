@@ -52,11 +52,29 @@ def _starting_preview(child, item_ids):
     probe.edited_payload = payload
     preview = preview_for(probe)
     bag_ref = payload.get("item_ref") if child.kind == "starting_level_grant" else None
-    if bag_ref:
+    if bag_ref and preview:
         preview[1]["after_blocks"][0]["lines"].append(
             {"item": Item(name=bag_ref), "quantity": 1, "choice_group": "", "is_choice": False}
         )
     return preview
+
+
+def _diff_rows(child, children):
+    """Changed before and after rows from the kind's diff, or [] when they cannot be built."""
+    try:
+        probe = child
+        payload = child.effective_payload or {}
+        ref = payload.get("source_ref")
+        if ref:
+            sibling = next((c for c in children if c.temp_id == ref), None)
+            probe = copy(child)
+            probe.edited_payload = {
+                **deepcopy(payload),
+                "source_name": _child_name(sibling) if sibling else ref,
+            }
+        return [row for row in get_kind(child.kind).diff(probe) if row.before != row.after]
+    except Exception:
+        return []
 
 
 def _child_cards(parent, club):
@@ -170,6 +188,10 @@ def _child_cards(parent, club):
             if c["grouped"] and grouped[c["child"].pk] == card["child"].temp_id
         ]
         card["preview"] = preview_for(card["child"], feature_children=members)
+    for card in cards:
+        card["rows"] = []
+        if not card["preview"] and not card["grouped"]:
+            card["rows"] = _diff_rows(card["child"], children)
     return cards
 
 
