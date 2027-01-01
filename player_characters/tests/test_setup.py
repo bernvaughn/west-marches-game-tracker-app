@@ -72,7 +72,7 @@ def test_registry_applicability(club, in_setup, is_caster, level, has_template):
         expected += ["hit_points"]
     if is_caster:
         expected += ["spells"]
-    expected += ["describe", "about"]
+    expected += ["about"]
 
     rows = {row.key: row for row in setup.steps(character)}
     assert list(rows) == expected
@@ -120,7 +120,7 @@ def test_redirect_after_save(in_setup, rf):
     _fill_scores(in_setup)
     in_setup.description = "From the coast."
     in_setup.save(update_fields=["description"])
-    assert setup.next_step(in_setup).key == "describe"
+    assert setup.next_step(in_setup).key == "about"
     in_setup.height_in = 60
     in_setup.weight_lb = 150
     in_setup.physical_description = "Tall, with a long scar."

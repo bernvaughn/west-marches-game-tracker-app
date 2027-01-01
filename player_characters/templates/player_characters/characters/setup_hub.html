@@ -9,7 +9,7 @@
       <ol class="wm-setup-steps">
         {% for step in steps %}
           <li{% if step.key == current %} aria-current="step"{% endif %}>
-            {% if step.locked %}<span>{{ step.label }}</span>{% else %}<a href="{{ step.url }}">{{ step.label }}</a>{% endif %}
+            {% if step.locked %}<span>{{ step.label }}{% if step.detail %}. {{ step.detail }}{% endif %}</span>{% else %}<a href="{{ step.url }}">{{ step.label }}{% if step.detail %}. {{ step.detail }}{% endif %}</a>{% endif %}
             <span class="wm-setup-status">{% if step.done %}Done{% elif step.locked %}Locked: {{ step.locked_reason }}{% elif step.optional %}Optional{% else %}To do{% endif %}</span>
           </li>
         {% endfor %}
@@ -22,7 +22,7 @@
           <ul class="wm-setup-open">
             {% for step in still_open %}
               <li>
-                {% if step.locked %}<span>{{ step.label }}</span>{% else %}<a href="{{ step.url }}">{{ step.label }}</a>{% endif %}
+                {% if step.locked %}<span>{{ step.label }}{% if step.detail %}. {{ step.detail }}{% endif %}</span>{% else %}<a href="{{ step.url }}">{{ step.label }}{% if step.detail %}. {{ step.detail }}{% endif %}</a>{% endif %}
                 {% if step.locked %}<span class="wm-setup-status">Locked: {{ step.locked_reason }}</span>{% endif %}
                 {% if step.optional %}<span class="wm-setup-status">Optional</span>{% elif step.cost %}<span class="wm-setup-status">{{ step.cost }}</span>{% endif %}
               </li>

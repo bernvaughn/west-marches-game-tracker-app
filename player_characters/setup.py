@@ -35,6 +35,7 @@ class SetupStep:
     locked_reason: str = ""
     skippable: bool = True
     cost: str = ""
+    detail: str = ""
 
     @property
     def locked(self):
@@ -223,18 +224,17 @@ def steps(
                 cost="You have not chosen all your spells.",
             )
         )
-    rows.extend(
-        [
-            describe_step(character, show_bonus=show_bonus),
-            SetupStep(
-                "about",
-                "About your character",
-                _character_url("characters:setup_about", character),
-                True,
-                character.has_about_text(),
-                optional=True,
-            ),
-        ]
+    anchor = describe_bonus.first_anchor(character) or "form-appearance"
+    rows.append(
+        SetupStep(
+            "about",
+            "About your character",
+            _character_url("characters:setup_about", character) + f"#{anchor}",
+            True,
+            not describe_bonus.parts_left(character),
+            optional=True,
+            detail=describe_bonus.left_text(character, show_bonus),
+        )
     )
     return rows
 
