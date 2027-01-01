@@ -5,6 +5,7 @@
 {% url 'club_home' club.slug as club_url %}
 {% include "components/page_header.html" with title="Club settings" subtitle="Set the club time zone, weight options, and features." back_url=club_url back_label="Back to club home" %}
 <p class="wm-narrow-block"><a href="{% url 'accounts:club_plan_use' club.slug %}">Plan use: see this club's use against its plan limits</a></p>
+{% if has_cleared_points %}<p class="wm-narrow-block"><a href="{% url 'accounts:club_cleared_points' club.slug %}">Cleared held points: see the points that were not paid</a></p>{% endif %}
 
 {% if held_notice %}
 <div class="wm-narrow-block" id="held-points">

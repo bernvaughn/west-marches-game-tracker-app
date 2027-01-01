@@ -11,6 +11,7 @@ from character_build import hit_points
 from character_build.ability_methods import METHOD_LABELS
 from character_build.ability_scores import rules_for
 from downtime.held_points import CHOOSABLE, held_summary, settle_held_points, turn_downtime_on
+from downtime.models import ClearedHeldPoints
 from items.models import ClubWeightSettings
 
 from ..features import FEATURES, feature_enabled, feature_switch_on, set_feature
@@ -420,6 +421,7 @@ def _build_context(
 
     context = {
         "club": club,
+        "has_cleared_points": ClearedHeldPoints.objects.for_club(club).exists(),
         "held_notice": held_summary(club) if feature_enabled(club, "downtime") else {},
         "fold_values": _fold_values(club, saved_rules),
         "hp_form": hp_form,

@@ -2,6 +2,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from .views import (
+    cleared_points,
     club_archive,
     club_export,
     club_settings,
@@ -140,6 +141,11 @@ urlpatterns = [
     ),
     path("settings/", club_settings.club_settings, name="club_settings"),
     path("settings/plan/", plan_use.plan_use, name="club_plan_use"),
+    path(
+        "settings/cleared-points/",
+        cleared_points.cleared_points,
+        name="club_cleared_points",
+    ),
     path("starter/", starter_review.review, name="starter_review"),
     path("starter/keep-all/", starter_review.keep_all, name="starter_keep_all"),
     path("starter/<str:kind>/<int:pk>/keep/", starter_review.keep, name="starter_keep"),
