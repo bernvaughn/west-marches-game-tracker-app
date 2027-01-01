@@ -61,9 +61,10 @@ def completed_session_starts(club):
 
 def _activity(club):
     """Return ({member id: latest activity}, {member ids that have played since joining})."""
+    from accounts.models import Membership
     from downtime.models import DowntimePointEntry
     from ledger.models import LedgerEntry
-    from play_sessions.models import PlayerRSVP, SessionAttendance
+    from play_sessions.models import PlayerRSVP, SessionAttendance, SessionTable
 
     sources = [
         # Only what the player did: not a GM answering for them, or a buyer at their stall.
@@ -97,6 +98,30 @@ def _activity(club):
         latest[member_id] = max(when, latest.get(member_id, when))
         if joined is not None and when >= joined:
             played.add(member_id)
+    tables = list(
+        SessionTable.objects.filter(
+            session__club=club,
+            session__cancelled=False,
+            session__starts_at__lte=timezone.now(),
+            gm__isnull=False,
+        )
+        .values_list("gm_id", "session__starts_at")
+        .order_by()
+    )
+    if tables:
+        joined = {
+            user_id: (pk, created)
+            for user_id, pk, created in Membership.objects.for_club(club)
+            .filter(user_id__in={gm for gm, _ in tables})
+            .values_list("user_id", "pk", "created")
+        }
+        for gm_id, when in tables:
+            if gm_id not in joined:
+                continue
+            member_id, created = joined[gm_id]
+            latest[member_id] = max(when, latest.get(member_id, when))
+            if when >= created:
+                played.add(member_id)
     return latest, played
 
 
@@ -132,7 +157,10 @@ def statuses(club, memberships):
         if m.deactivated_at is not None:
             result[m.pk] = DEACTIVATED
         elif m.pk not in played and sum(1 for start in starts if start >= m.created) >= 2:
-            result[m.pk] = INACTIVE
+            seen = [t for t in (m.last_seen, latest.get(m.pk)) if t is not None]
+            staff = m.is_game_master or m.is_club_admin
+            seen_lately = cutoff is not None and seen and max(seen) >= cutoff
+            result[m.pk] = ACTIVE if staff and seen_lately else INACTIVE
         elif not hide_new and _would_be_new(m.pk, m.created, played, now):
             result[m.pk] = NEW
         elif cutoff is None or m.created > cutoff:

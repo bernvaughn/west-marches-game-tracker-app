@@ -508,3 +508,17 @@ def test_a_bad_approve_reopens_the_fold(club, game_master, login, update, chars,
     assert fold.has_attr("open")
     update.refresh_from_db()
     assert update.status == Status.PENDING
+
+
+@pytest.mark.story("U1")
+@pytest.mark.parametrize(("cp", "shown"), [(1000, "+10 gp"), (12345, "+123 gp 4 sp 5 cp")])
+def test_review_shows_coins_as_the_saved_summary_does(
+    club, game_master, login, update, chars, cp, shown
+):
+    update.payload["characters"][0]["coins_cp"] = cp
+    update.save()
+    body = login(game_master).get(url(club, update)).content.decode()
+    start = body.index("data-wrapup-extras>") + len("data-wrapup-extras>")
+    fold = body[start : body.index("</small>", start)]
+    assert fold.startswith(shown)
+    assert "pp" not in fold
