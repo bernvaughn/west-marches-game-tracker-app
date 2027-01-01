@@ -52,9 +52,32 @@
     });
   }
 
+  function groupChanged(form, el) {
+    if (el.type === "checkbox" || el.type === "radio") {
+      return Array.from(form.elements).some(function (other) {
+        return other.name === el.name && other.type === el.type && other.checked !== other.defaultChecked;
+      });
+    }
+    if (el.type === "select-multiple") {
+      return Array.from(el.options).some(function (o) {
+        return o.selected !== o.defaultSelected;
+      });
+    }
+    if (el.type === "select-one") {
+      const fallback = el.options.length ? el.options[0].value : "";
+      const original = Array.from(el.options).find(function (o) {
+        return o.defaultSelected;
+      });
+      return el.value !== (original ? original.value : fallback);
+    }
+    return el.value !== el.defaultValue;
+  }
+
   function collect(form) {
     const out = {};
+    const onlyChanged = form.hasAttribute("data-wm-draft-changed-only") && !form.querySelector(ERRORS);
     fields(form).forEach(function (el) {
+      if (onlyChanged && !groupChanged(form, el)) return;
       if (el.type === "checkbox" || el.type === "radio") {
         if (!out[el.name]) out[el.name] = [];
         if (el.checked) out[el.name].push(el.value);
@@ -71,12 +94,17 @@
 
   function save(form, submitted) {
     const key = form.getAttribute("data-wm-draft-key");
+    const fieldsNow = collect(form);
+    if (form.hasAttribute("data-wm-draft-changed-only") && !submitted && !Object.keys(fieldsNow).length) {
+      remove(key);
+      return;
+    }
     write(key, {
       v: 1,
       saved: Date.now(),
       url: here(),
       submitted: Boolean(submitted),
-      fields: collect(form),
+      fields: fieldsNow,
     });
   }
 
@@ -171,6 +199,10 @@
       write(key, entry);
       return;
     }
+    if (form && form.hasAttribute("data-wm-draft-drop-after-submit") && navigationType() === "navigate") {
+      remove(key);
+      return;
+    }
     if (!form && entry.url === here()) {
       remove(key);
     } else if (
@@ -224,6 +256,8 @@
       if (apply(form, entry.fields)) {
         fire(form);
         banner(form);
+      } else if (form.hasAttribute("data-wm-draft-changed-only")) {
+        remove(key);
       }
     });
   }

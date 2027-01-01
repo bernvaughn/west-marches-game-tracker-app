@@ -4,7 +4,7 @@
 {% block content %}
 {% if character %}{% url 'characters:detail' club.slug character.pk as back %}{% else %}{% url 'characters:mine' club.slug as back %}{% endif %}
 {% if character %}{% include "components/page_header.html" with title=title back_url=back back_label="Back to sheet" %}{% else %}{% include "components/page_header.html" with title=title back_url=back back_label="Back to my characters" %}{% endif %}
-<form method="post" class="wm-form wm-character-form">
+<form method="post" class="wm-form wm-character-form"{% if character %} data-wm-draft-key="character-edit:{{ character.pk }}:{{ request.user.pk }}" data-wm-draft-changed-only data-wm-draft-drop-after-submit{% endif %}{% if not form.is_bound %} data-wm-current-diff{% endif %}>
   {% csrf_token %}
   {% if form.new_abilities %}<button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">Save</button>{% endif %}
   <article class="wm-sheet">
@@ -131,14 +131,17 @@
         {% include "player_characters/characters/_field_current.html" with field=form.description current=current.description wide=True %}
       </section>
     </div>
+    {% include "components/save_bar_open.html" %}
     {% if character %}{% setup_actions character "origin" "Save" back %}{% else %}
     <div class="wm-form-actions">
       <button class="btn btn-primary" type="submit">Save</button>
       <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
     </div>{% endif %}
+    {% include "components/save_bar_close.html" %}
   </article>
 </form>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/character_form.js' %}" defer></script>
+{% block extra_scripts %}{% if character %}<script src="{% static 'js/form_draft.js' %}" defer></script>
+{% endif %}<script src="{% static 'js/character_form.js' %}" defer></script>
 <script src="{% static 'js/personality_prompts.js' %}" defer></script>
 <script src="{% static 'js/guided_option_summary.js' %}" defer></script>{% endblock %}

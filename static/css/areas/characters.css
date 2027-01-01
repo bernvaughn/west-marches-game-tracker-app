@@ -758,3 +758,6 @@
 @media screen {
   .wm-inv-off { display: none !important; }
 }
+
+/* Keep a focused field or an error clear of the sticky save bar and the phone bottom bar. */
+.wm-character-form :is(input, select, textarea, .invalid-feedback, .errorlist) { scroll-margin-bottom: 9rem; }
