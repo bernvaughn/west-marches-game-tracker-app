@@ -41,7 +41,7 @@ def test_demo_link_follows_setting(client):
 
 
 def test_signed_in_person_sees_clubs(login, player, club):
-    resp = login(player).get("/")
+    resp = login(player).get("/clubs/")
     assert "home.html" in _templates(resp)
     assert club.name in resp.content.decode()
 

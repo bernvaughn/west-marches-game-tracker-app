@@ -92,7 +92,7 @@ def test_get_or_create_member_existing(club, other_club, club_b_member):
 @pytest.mark.story("U21")
 def test_set_temporary_password_signs_out(player, login):
     c = login(player)
-    assert c.get("/").status_code == 200
+    assert c.get("/clubs/").status_code == 200
     temp = set_temporary_password(player)
     player.refresh_from_db()
     assert player.must_change_password and player.check_password(temp)
