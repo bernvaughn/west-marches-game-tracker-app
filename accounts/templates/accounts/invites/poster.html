@@ -1,29 +1,55 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Print poster{% endblock %}
+{% block title %}Print join sheet{% endblock %}
 {% block main_class %}wm-poster-print{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/invite-poster.css' %}">
 <div class="no-print">
   {% url 'invites:links' club.slug as back %}
-  {% include "components/page_header.html" with title="Print poster" back_url=back back_label="Back to invite links" %}
+  {% include "components/page_header.html" with title="Print join sheet" back_url=back back_label="Back to invite links" %}
   <div class="wm-toolbar no-print mb-3">
     {% include "components/print_button.html" %}
   </div>
-  {% include "components/form_layout.html" with form=form submit_label="Save numbers" %}
+  {% include "components/form_layout.html" with form=form submit_label="Save" %}
+  {% if warning %}
+  {% include "components/alert.html" with level="warning" text="This link stops working on "|add:warning.link_ends|date:"N j, Y"|add:". The next game is on "|add:warning.game|date:"N j, Y"|add:". Make a new link before you print." %}
+  {% endif %}
 </div>
 <section class="wm-poster">
-  <p class="wm-poster-title">{{ club.name }}</p>
-  <p class="wm-poster-cta">Scan to ask to join</p>
-  <img class="wm-poster-qr" src="{% url 'invites:link_qr' club.slug link.pk %}" alt="QR code for the invite link">
-  <p class="wm-poster-url">{{ join_url }}</p>
+  <h2 class="wm-poster-title{% if long_name %} wm-poster-title--long{% endif %}">{{ club.name }}</h2>
+  {% if sheet.tagline %}<p class="wm-poster-tagline">{{ sheet.tagline }}</p>{% endif %}
+  <div class="wm-poster-join">
+    <img class="wm-poster-qr" src="{% url 'invites:link_qr' club.slug link.pk %}" alt="QR code for the invite link">
+    <div class="wm-poster-steps">
+      <p class="wm-poster-cta">Scan to join us</p>
+      <ol>
+        {% for step in sheet.steps %}<li>{{ step }}</li>{% endfor %}
+      </ol>
+    </div>
+  </div>
+  <h3 class="wm-poster-between">Your adventure keeps going between games</h3>
+  <div class="wm-poster-cells">
+    {% for cell in sheet.cells %}
+    <div class="wm-poster-cell">
+      <h4>{{ cell.heading }}</h4>
+      <p>{{ cell.text }}{% if cell.example %} {{ cell.lead }} <strong>{{ cell.example }}</strong>.{% endif %}</p>
+    </div>
+    {% endfor %}
+  </div>
   {% if numbers %}
   <dl class="wm-poster-stats">
     {% for label, count in numbers %}
     <div class="wm-poster-stat"><dt>{{ label }}</dt><dd>{{ count }}</dd></div>
     {% endfor %}
   </dl>
-  {% endif %}
   <p class="wm-poster-asof">Numbers as of {{ as_of|date }}</p>
+  {% endif %}
+  {% if sheet.next_game %}
+  <div class="wm-poster-next">
+    <p class="wm-poster-next-when">Next game: {{ sheet.next_game.when }}</p>
+    {% if sheet.next_game.place %}<p class="wm-poster-next-place">{{ sheet.next_game.place }}</p>{% endif %}
+  </div>
+  {% endif %}
+  <p class="wm-poster-url">{{ join_url }}</p>
 </section>
 {% endblock %}

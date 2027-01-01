@@ -19,7 +19,6 @@ class PosterStat:
     key: str
     label: str
     count: Callable
-    default: bool
 
 
 def _top_level(club):
@@ -28,22 +27,18 @@ def _top_level(club):
 
 
 STATS = [
-    PosterStat(
-        "players", "Players", lambda c: Membership.objects.for_club(c).current().count(), True
-    ),
+    PosterStat("players", "Players", lambda c: Membership.objects.for_club(c).current().count()),
     PosterStat(
         "characters",
         "Characters",
         lambda c: Character.objects.for_club(c).living().not_archived().count(),
-        True,
     ),
     PosterStat(
         "dead_characters",
         "Fallen characters",
         lambda c: Character.objects.for_club(c).dead().count(),
-        True,
     ),
-    PosterStat("items", "Items found", lambda c: PlayerItem.objects.for_club(c).count(), True),
+    PosterStat("items", "Items found", lambda c: PlayerItem.objects.for_club(c).count()),
     PosterStat(
         "sessions",
         "Sessions played",
@@ -52,16 +47,12 @@ STATS = [
             .filter(cancelled=False, starts_at__lt=timezone.now())
             .count()
         ),
-        False,
     ),
-    PosterStat(
-        "quests", "Quests completed", lambda c: QuestCompletion.objects.for_club(c).count(), False
-    ),
-    PosterStat("shops", "Shops in town", lambda c: Shop.objects.for_club(c).count(), False),
-    PosterStat("top_level", "Highest level", _top_level, False),
+    PosterStat("quests", "Quests completed", lambda c: QuestCompletion.objects.for_club(c).count()),
+    PosterStat("shops", "Shops in town", lambda c: Shop.objects.for_club(c).count()),
+    PosterStat("top_level", "Highest level", _top_level),
 ]
 STAT_KEYS = [s.key for s in STATS]
-DEFAULT_KEYS = [s.key for s in STATS if s.default]
 
 
 def _ordered(keys):
@@ -72,7 +63,7 @@ def _ordered(keys):
 def chosen_keys(club):
     row = ClubPosterSettings.objects.for_club(club).first()
     if row is None:
-        return list(DEFAULT_KEYS)
+        return []
     return _ordered(row.stats)
 
 
