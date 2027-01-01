@@ -1,4 +1,4 @@
-"""The class pill on a printed slip stays inside its part of the slip (Letter, print media)."""
+"""The class pill on a printed slip shows the same subclass at every screen width."""
 
 import pytest
 from django.urls import reverse
@@ -26,7 +26,7 @@ MEASURE = """() => [...document.querySelectorAll('.wm-slip')].map(s => {
 })"""
 
 
-def _make(club, player, name, cls_name, added=None):
+def _make(club, player, name, cls_name, added=False):
     owner = Membership.objects.get(user=player, club=club)
     klass, _ = CharacterClass.objects.get_or_create(club=club, name=cls_name)
     c = Character.objects.create(
@@ -40,7 +40,35 @@ def _make(club, player, name, cls_name, added=None):
     return c, klass
 
 
-def test_slip_class_pill_fits(live_server, login, club, player):
+@pytest.fixture
+def tilda(club, player):
+    """Cleric 3 with the Life Domain subclass, AC 16 and Max HP 10."""
+    owner = Membership.objects.get(user=player, club=club)
+    klass, _ = CharacterClass.objects.get_or_create(club=club, name="Cleric")
+    c = Character.objects.create(
+        club=club,
+        owner=owner,
+        name="Tilda Brightwater",
+        class_option=klass,
+        char_class="Cleric",
+        level=3,
+        species="Human",
+        pronouns="she/her",
+        strength=10,
+        dexterity=12,
+        constitution=14,
+        intelligence=11,
+        wisdom=16,
+        charisma=13,
+        armor_class=16,
+        max_hp=10,
+    )
+    pick(c, klass, "Life Domain")
+    return c
+
+
+@pytest.mark.parametrize("width", [816, 375])
+def test_slip_class_pill_fits(live_server, login, club, player, width):
     from playwright.sync_api import sync_playwright
 
     plain, _ = _make(club, player, "Fig", "Fighter")
@@ -62,7 +90,7 @@ def test_slip_class_pill_fits(live_server, login, club, player):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            page = browser.new_page(viewport={"width": 816, "height": 1056})
+            page = browser.new_page(viewport={"width": width, "height": 1056})
             page.context.add_cookies([{"name": "sessionid", "value": session_id, "url": url}])
             page.route("**/todo-badges/**", lambda route: route.abort())
             assert page.goto(url).status == 200
@@ -88,3 +116,99 @@ def test_slip_class_pill_fits(live_server, login, club, player):
         "Barbarian (Path of the World Tree)",
     )
     assert by_name["Rin"]["cls"] == "Rogue 6 / Fighter 4"
+
+
+@pytest.mark.parametrize("width", [375, 600, 1280])
+def test_slip_class_lone_fits(live_server, login, club, player, tilda, width):
+    """A lone slip shows the full subclass at phone, small and desktop widths."""
+    from playwright.sync_api import sync_playwright
+
+    url = (
+        live_server.url
+        + reverse("characters:slips_print", args=[club.slug])
+        + f"?characters={tilda.pk}"
+    )
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 1056})
+            page.context.add_cookies([{"name": "sessionid", "value": session_id, "url": url}])
+            page.route("**/todo-badges/**", lambda route: route.abort())
+            assert page.goto(url).status == 200
+            page.wait_for_load_state("networkidle")
+            page.evaluate("document.fonts.ready")
+            page.wait_for_timeout(300)
+            slips = page.evaluate(MEASURE)
+            assert len(slips) == 1
+            assert slips[0]["cls"] == "Cleric (Life Domain)"
+            page.emulate_media(media="print")
+            page.evaluate("document.fonts.ready")
+            page.wait_for_timeout(300)
+            slips = page.evaluate(MEASURE)
+        finally:
+            browser.close()
+    assert abs((slips[0]["slip"]["bottom"] - slips[0]["slip"]["top"]) - 168) < 1.5
+
+
+def test_slip_class_sheet_of_14_fits(live_server, login, club, player):
+    """A sheet of 14 slips shows the full subclass on a phone-width screen."""
+    from playwright.sync_api import sync_playwright
+
+    from character_build.models import CharacterChoice
+    from character_options.models import CharacterClass, OptionFeature, Subclass
+
+    owner = Membership.objects.get(user=player, club=club)
+    klass, _ = CharacterClass.objects.get_or_create(club=club, name="Cleric")
+    sub = Subclass.objects.create(club=club, character_class=klass, name="Life Domain")
+    feature = OptionFeature.objects.create(
+        club=club,
+        character_class=klass,
+        name="Life Domain feature",
+        level=3,
+        choice_kind="subclass",
+        choice_count=1,
+    )
+    ids = []
+    for i in range(14):
+        c = Character.objects.create(
+            club=club,
+            owner=owner,
+            name=f"Tilda Brightwater {i + 1}",
+            class_option=klass,
+            char_class="Cleric",
+            level=3,
+            species="Human",
+            pronouns="she/her",
+            strength=10,
+            dexterity=12,
+            constitution=14,
+            intelligence=11,
+            wisdom=16,
+            charisma=13,
+            armor_class=16,
+            max_hp=10,
+        )
+        CharacterChoice.objects.create(character=c, feature=feature, slot=0, subclass=sub)
+        ids.append(c.pk)
+    url = (
+        live_server.url
+        + reverse("characters:slips_print", args=[club.slug])
+        + "?"
+        + "&".join(f"characters={i}" for i in ids)
+    )
+    session_id = login(player).cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page(viewport={"width": 375, "height": 1056})
+            page.context.add_cookies([{"name": "sessionid", "value": session_id, "url": url}])
+            page.route("**/todo-badges/**", lambda route: route.abort())
+            assert page.goto(url).status == 200
+            page.wait_for_load_state("networkidle")
+            slips = page.evaluate(MEASURE)
+        finally:
+            browser.close()
+    assert len(slips) == 14
+    for s in slips:
+        assert s["cls"] == "Cleric (Life Domain)"
