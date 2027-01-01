@@ -24,7 +24,7 @@ def _submit(ctx, mcp_ctx, kind, raw, note, idempotency_key):
     )
 
 
-@agent_tool(feature="map", strict_args=True)
+@agent_tool(feature="map")
 def propose_location(
     ctx,
     mcp_ctx: Context,
@@ -55,7 +55,7 @@ def propose_location(
     return _submit(ctx, mcp_ctx, "location_create", raw, note, idempotency_key)
 
 
-@agent_tool(feature="map", strict_args=True)
+@agent_tool(feature="map")
 def propose_location_update(
     ctx,
     mcp_ctx: Context,
@@ -82,7 +82,7 @@ def propose_location_update(
     return _submit(ctx, mcp_ctx, "location_update", raw, note, idempotency_key)
 
 
-@agent_tool(feature="map", strict_args=True)
+@agent_tool(feature="map")
 def propose_encounter(
     ctx,
     mcp_ctx: Context,
@@ -101,7 +101,7 @@ def propose_encounter(
     return _submit(ctx, mcp_ctx, "encounter_create", raw, note, idempotency_key)
 
 
-@agent_tool(feature="map", strict_args=True)
+@agent_tool(feature="map")
 def propose_visits(
     ctx,
     mcp_ctx: Context,

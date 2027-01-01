@@ -2210,7 +2210,6 @@ def test_item_update_weight_units_on_unstack(call, call_view, gm_connection, clu
     err, res = call(
         secret,
         "propose_item_update",
-        item_id=item.pk,
         name="Stacked Item",
         is_stacked=False,
         unit_name="",
@@ -2240,7 +2239,6 @@ def test_item_update_weight_units_kept_on_stacked(call, call_view, gm_connection
     err, res = call(
         secret,
         "propose_item_update",
-        item_id=item.pk,
         name="Stacked Item",
         is_stacked=True,
         unit_name="arrow",
@@ -2271,7 +2269,6 @@ def test_item_update_refuses_weight_units_zero(call, call_view, gm_connection, c
     err, res = call(
         secret,
         "propose_item_update",
-        item_id=item.pk,
         name="Stacked Item",
         weight_units=0,
     )
@@ -2292,7 +2289,6 @@ def test_item_update_refuses_non_stacked_wu_20(call, call_view, gm_connection, c
     err, res = call(
         secret,
         "propose_item_update",
-        item_id=item.pk,
         name="Normal Item",
         is_stacked=False,
         unit_name="",
