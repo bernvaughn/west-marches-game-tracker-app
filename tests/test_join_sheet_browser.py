@@ -22,7 +22,7 @@ from tests.browser import open_page, session_cookie
 
 pytestmark = [
     pytest.mark.browser,
-    pytest.mark.story("STORY_ID"),
+    pytest.mark.story("U2474"),
     pytest.mark.django_db(transaction=True),
 ]
 
