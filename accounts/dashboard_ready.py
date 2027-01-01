@@ -339,11 +339,12 @@ def _levelup_rows(character, build):
 
 def _setup_row(club, character, build):
     """One row that takes a player back into guided setup."""
-    left = setup.progress(character, build=build).left
+    progress = setup.progress(character, build=build)
+    detail = progress.left_text.rstrip(".") if progress.left else "Ready to play"
     return {
         "key": "setup",
         "label": f"Finish setting up {character.name}",
-        "detail": f"{left} step{'s' if left != 1 else ''} left" if left else "Ready to play",
+        "detail": detail,
         "url": reverse(
             "characters:setup_next", kwargs={"club_slug": club.slug, "pk": character.pk}
         ),

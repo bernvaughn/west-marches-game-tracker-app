@@ -43,7 +43,7 @@ def test_one_setup_row_replaces_the_step_rows(club, player, in_setup):
     assert "info_pronouns" not in {r["key"] for r in optional}
     row = next(r for r in rows if r["key"] == "setup")
     assert row["label"] == "Finish setting up Aria"
-    assert row["detail"].endswith("left")
+    assert "step" in row["detail"] and "left" in row["detail"]
     expected = reverse("characters:setup_next", kwargs={"club_slug": club.slug, "pk": in_setup.pk})
     assert row["url"] == expected
     assert row["done"] is False
@@ -160,3 +160,12 @@ def test_complete_identity_has_no_row(club, player, character):
     )
     assert "info_pronouns" not in by_key
     assert "info_description" not in by_key
+
+
+@pytest.mark.story("U2478")
+def test_setup_row_uses_the_same_count_text_as_the_gear_page(club, player, in_setup):
+    from player_characters import setup
+
+    progress = setup.progress(in_setup)
+    row = next(r for r in _rows(club, player, in_setup) if r["key"] == "setup")
+    assert row["detail"] == progress.left_text.rstrip(".")

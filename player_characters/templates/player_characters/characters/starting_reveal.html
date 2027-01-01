@@ -41,8 +41,8 @@
           <a class="btn btn-primary" href="{{ next_url }}">{{ next_label }}</a>
           {% endif %}
         </div>
-        {% if show_town and steps_left %}
-        <p class="mb-0 mt-2" data-wm-steps-left>{{ steps_left|apnumber|capfirst }} step{{ steps_left|pluralize }} left. The Town will still be here.</p>
+        {% if show_town and steps_left_text %}
+        <p class="mb-0 mt-2" data-wm-steps-left>{{ steps_left_text }} The Town will still be here.</p>
         {% endif %}
       </div>
       <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
