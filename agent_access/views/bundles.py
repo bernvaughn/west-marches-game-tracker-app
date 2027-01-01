@@ -4,6 +4,7 @@ Everything is club-admin only. Children are decided on the bundle page, never
 on the generic change page.
 """
 
+from contextlib import suppress
 from copy import copy, deepcopy
 
 from django.contrib import messages
@@ -16,7 +17,13 @@ from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
 
-from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable, ChangeStale
+from ..change_kinds import (
+    ChangeInvalid,
+    ChangeNotApplicable,
+    ChangeNotUndoable,
+    ChangeStale,
+    lookups,
+)
 from ..change_kinds import get as get_kind
 from ..change_kinds.bundle import (
     STARTING_TABLES,
@@ -77,10 +84,101 @@ def _diff_rows(child, children):
         return []
 
 
+def _walk(value):
+    """Yield every dict inside a payload or a ``before`` snapshot."""
+    if isinstance(value, dict):
+        yield value
+        for inner in value.values():
+            yield from _walk(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from _walk(inner)
+
+
+def _want(wanted, model, pk, club=None):
+    wanted.setdefault((model, club), set()).add(pk)
+
+
+def _preload(parent, children):
+    """Load the rows the cards read, one ``in_bulk`` query for each model.
+
+    Returns ``{child.pk: row or None}`` for each update target that was looked up, so the page
+    can tell that a target was deleted.
+    """
+    from character_options import models as opt
+    from character_options.kinds import KINDS
+    from goals.models import ClubGoal
+    from shops.models import Shop
+    from spells.models import Spell
+
+    from ..change_kinds.goal import _model as reward_model
+    from ..change_kinds.goal import reward_key
+    from ..change_kinds.option_feature import SOURCE_TYPES
+    from ..change_kinds.option_feature import _model as source_model
+
+    club = parent.club
+    wanted = {}
+    targets = []
+    for child in children:
+        payload = child.effective_payload or {}
+        for data in (*_walk(payload), *_walk(child.before)):
+            for key in ("class_id", "spell_list_class_id"):
+                _want(wanted, opt.CharacterClass, data.get(key), club)
+            for pk in data.get("classes") or ():
+                _want(wanted, opt.CharacterClass, pk)
+            if data.get("source_type") in SOURCE_TYPES:
+                _want(wanted, source_model(data["source_type"]), data.get("source_id"))
+            _want(wanted, Spell, data.get("spell_id"), club)
+            _want(wanted, Item, data.get("item_id"))
+            _want(wanted, Shop, data.get("shop_id"))
+            for key in data.get("planned") or ():
+                if isinstance(key, str) and ":" in key:
+                    kind, _, pk = key.partition(":")
+                    with suppress(KeyError, ValueError):
+                        _want(wanted, reward_model(kind), int(pk))
+            for entry in data.get("planned_rewards") or ():
+                with suppress(KeyError, TypeError, ValueError):
+                    kind, _, pk = reward_key(entry).partition(":")
+                    _want(wanted, reward_model(kind), int(pk))
+        target = None
+        if child.kind == "character_option_update" and payload.get("option_type") in KINDS:
+            target = (KINDS[payload["option_type"]].model, payload.get("option_id"))
+        elif child.kind == "subclass_update":
+            target = (opt.Subclass, payload.get("subclass_id"))
+        elif child.kind == "feat_update":
+            target = (opt.Feat, payload.get("feat_id"))
+        elif child.kind == "option_feature_update":
+            target = (opt.OptionFeature, payload.get("feature_id"))
+        elif child.kind == "spell_update":
+            target = (Spell, payload.get("spell_id"))
+        elif child.kind == "goal_update":
+            target = (ClubGoal, payload.get("goal_id"))
+        if target is not None:
+            targets.append((child.pk, *target))
+            _want(wanted, target[0], target[1], club if target[0] is not ClubGoal else None)
+    for (model, scope), pks in wanted.items():
+        lookups.load(model, pks, scope)
+    found = {}
+    for child_pk, model, pk in targets:
+        row = lookups.find(model, pk, None if model is ClubGoal else club)
+        if row is not lookups.NOT_LOADED:
+            found[child_pk] = row
+    return found
+
+
 def _child_cards(parent, club):
     """Build the card context for each child of the bundle."""
+    with lookups.page_build():
+        return _build_cards(parent, club)
+
+
+def _build_cards(parent, club):
     club_slug = parent.club.slug
     children = ordered_children(parent)
+    for child in children:
+        child.parent = parent
+        child.club = parent.club
+    targets = _preload(parent, children)
     approved_temp_ids = {
         child.temp_id for child in children if child.status == ProposedChange.Status.APPROVED
     }
@@ -111,7 +209,7 @@ def _child_cards(parent, club):
             preview = preview_for(child)
         waiting = None
         if child.status == ProposedChange.Status.PENDING:
-            waiting = waiting_names(child, parent, approved_temp_ids)
+            waiting = waiting_names(child, parent, approved_temp_ids, children)
 
         # Similar item names warning for pending item_create children
         similar = []
@@ -177,6 +275,8 @@ def _child_cards(parent, club):
                 "feature_off_label": off_label,
                 "warnings": kind_warnings(kind, child),
                 "grouped": child.pk in grouped,
+                "target_row": targets.get(child.pk),
+                "target_loaded": child.pk in targets,
             }
         )
     for card in cards:

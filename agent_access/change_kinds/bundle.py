@@ -56,7 +56,7 @@ from ..services.audit import write_audit
 from ..services.pending import PendingCapExceeded, check_pending_cap, find_by_idempotency_key
 from ..services.plan_room import refused_from, require_agent_room
 from ..summary import change_summary, update_display_name
-from . import feature_off_message, kind_feature_off, register, tag
+from . import feature_off_message, kind_feature_off, lookups, register, tag
 from . import get as get_kind
 from .base import (
     ChangeInvalid,
@@ -718,30 +718,36 @@ def _payload_name(payload, fallback) -> str:
     return payload.get("name") or payload.get("name_pattern") or fallback
 
 
-def waiting_names(child, parent, approved_temp_ids):
+def waiting_names(child, parent, approved_temp_ids, children=None):
     """Names of siblings this pending child waits for (not yet approved).
 
     Ref dependencies name the sibling's payload name. Name dependencies
     (item_update/item_retire children) name the sibling with its kind label and
     temp id, for example ``"Retire item: Rope ($retire_rope)"``.
+
+    Pass ``children`` (the parent's loaded children) to run no query.
     """
+    if children is None:
+        children = list(parent.children.all())
+    by_temp = {}
+    for c in children:
+        by_temp.setdefault(c.temp_id, c)
     names = []
     for temp_id, _family in _collect_refs(child.payload or {}, child.kind):
         if temp_id in approved_temp_ids:
             continue
-        sibling = parent.children.filter(temp_id=temp_id).first()
+        sibling = by_temp.get(temp_id)
         if sibling is not None:
             names.append(_payload_name(sibling.payload, temp_id))
         else:
             names.append(temp_id)
     siblings = [
-        {"temp_id": c.temp_id, "kind": c.kind, "payload": c.payload or {}}
-        for c in parent.children.all()
+        {"temp_id": c.temp_id, "kind": c.kind, "payload": c.payload or {}} for c in children
     ]
     for temp_id in sorted(_name_predecessors(siblings).get(child.temp_id, set())):
         if temp_id in approved_temp_ids:
             continue
-        sibling = parent.children.filter(temp_id=temp_id).first()
+        sibling = by_temp.get(temp_id)
         if sibling is None:
             names.append(temp_id)
             continue
@@ -1387,7 +1393,7 @@ def _child_name(child) -> str:
         if shop_id:
             from shops.models import Shop
 
-            shop = Shop.objects.filter(pk=shop_id).first()
+            shop = lookups.get(Shop, shop_id)
             if shop:
                 return f"Stock for {shop.name}"
             return f"Stock for shop {shop_id}"
@@ -1398,7 +1404,7 @@ def _child_name(child) -> str:
     if child.kind == "goal_update" and named == child.temp_id:
         from goals.models import ClubGoal
 
-        goal = ClubGoal.objects.filter(pk=payload.get("goal_id")).first()
+        goal = lookups.get(ClubGoal, payload.get("goal_id"))
         if goal:
             named = goal.name
     if named:
