@@ -15,6 +15,7 @@ from character_options import rules as option_rules
 from player_characters import life, setup
 from player_characters.access import owns_character, require_inventory_access
 from player_characters.models import Character
+from player_characters.sheet import ability_modifier, format_modifier
 
 from . import ability_methods, ability_scores, choices, numbers, panel_numbers
 from .ability_hints import class_hint
@@ -68,7 +69,7 @@ def _stored(character):
 
 
 def _preview_block(character, state, method, scores):
-    """Return the before and after workings of each ability and the other numbers that move."""
+    """Return one short row and the full working of each ability, and the other numbers."""
     before = numbers.sheet_numbers(character, build=state)
     changed = copy.copy(character)
     for key, value in scores.items():
@@ -76,8 +77,9 @@ def _preview_block(character, state, method, scores):
     changed.ability_method = method
     after = numbers.sheet_numbers(changed, build=dataclasses.replace(state, character=changed))
     labels = {label for _key, _short, label in option_rules.ABILITIES}
+    stored = _stored(character)
     rows = [
-        {"label": label, "before": _worked_one(before, key), "after": _worked_one(after, key)}
+        _short_row(label, before[("ability", key)], after[("ability", key)], stored[key])
         for key, _short, label in option_rules.ABILITIES
     ]
     others = [
@@ -89,8 +91,17 @@ def _preview_block(character, state, method, scores):
     return {"rows": rows, "others": others, "hand_warning": HAND_WARNING if hand else ""}
 
 
-def _worked_one(all_numbers, key):
-    return panel_numbers.working(all_numbers[("ability", key)])
+def _short_row(label, before, after, stored):
+    """Build the one-line text of an ability and keep its full working for the details."""
+    total = after.total
+    text = "—" if total is None else f"{total} ({format_modifier(ability_modifier(total))})"
+    old = before.total if stored is not None and before.total is not None else None
+    return {
+        "label": label,
+        "new_text": text,
+        "old_text": "" if old is None else str(old),
+        "after": panel_numbers.working(after),
+    }
 
 
 def _render(request, character, method, allowed, form=None, preview=None, status=200):

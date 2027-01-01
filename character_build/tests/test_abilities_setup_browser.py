@@ -74,7 +74,7 @@ def test_preview_focuses_heading_and_error_wins(
         try:
             assert page.evaluate("window.scrollY") == 0
             _fill(page, ARRAY)
-            page.get_by_role("button", name="Preview").click()
+            page.get_by_role("button", name="Check scores").click()
             page.wait_for_selector("#abilities-preview-heading")
             assert page.evaluate("document.activeElement.id") == "abilities-preview-heading"
             page.wait_for_timeout(1000)
@@ -88,7 +88,7 @@ def test_preview_focuses_heading_and_error_wins(
                 }"""
             )
             _fill(page, dict(ARRAY, strength=""))
-            page.get_by_role("button", name="Preview").click()
+            page.get_by_role("button", name="Check scores").click()
             page.wait_for_selector("[data-error-summary]")
             assert page.evaluate("!!document.activeElement.closest('[data-error-summary]')")
             assert page.locator("[data-focus-on-load]").count() == 0
@@ -121,7 +121,7 @@ def test_score_counts_and_save_button_in_reach(
             assert page.locator("#id_strength option[value='14']").is_disabled() is False
             assert page.locator("#id_constitution option[value='14']").is_disabled()
             _fill(page, dict(zip(KEYS, (14, 14, 15, 12, 10, 8), strict=True)))
-            page.get_by_role("button", name="Preview").click()
+            page.get_by_role("button", name="Check scores").click()
             page.wait_for_selector("#abilities-preview-heading")
             page.wait_for_timeout(1000)
             box = page.locator(".wm-save-bar button.btn-primary").bounding_box()
