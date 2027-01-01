@@ -72,7 +72,7 @@ def test_registry_applicability(club, in_setup, is_caster, level, has_template):
         expected += ["hit_points"]
     if is_caster:
         expected += ["spells"]
-    expected += ["describe", "about"]
+    expected += ["about"]
 
     rows = {row.key: row for row in setup.steps(character)}
     assert list(rows) == expected
@@ -120,7 +120,7 @@ def test_redirect_after_save(in_setup, rf):
     _fill_scores(in_setup)
     in_setup.description = "From the coast."
     in_setup.save(update_fields=["description"])
-    assert setup.next_step(in_setup).key == "describe"
+    assert setup.next_step(in_setup).key == "about"
     in_setup.height_in = 60
     in_setup.weight_lb = 150
     in_setup.physical_description = "Tall, with a long scar."
@@ -214,9 +214,9 @@ def test_progress_tag(rf, player, other_player, in_setup):
     request.user = player
     tag = '{% setup_progress character "abilities" %}'
     html = _render_tag(tag, request, in_setup)
-    assert "Step 3 of 5: Ability scores" in html
+    assert "Step 3 of 4: Ability scores" in html
     assert 'aria-label="Setup progress"' in html
-    assert '<progress max="5" value="3"' in html
+    assert '<progress max="4" value="3"' in html
     assert setup.hub_url(in_setup) in html
     assert _render_tag('{% setup_progress character "unknown" %}', request, in_setup) == ""
 
@@ -366,3 +366,30 @@ def test_finishing_with_open_steps_keeps_them_on_the_dashboard(login, player, in
     in_setup.refresh_from_db()
     assert not in_setup.setup_open
     assert setup.progress(in_setup).left > 0
+
+
+@pytest.mark.story("U2492")
+def test_hub_lists_about_once(login, player, in_setup):
+    html = login(player).get(setup.hub_url(in_setup)).content.decode()
+    about = reverse("characters:setup_about", args=[in_setup.club.slug, in_setup.pk])
+    steps_html = html.split('class="wm-setup-steps"')[1].split("</ol>")[0]
+    assert steps_html.count(f'href="{about}') == 1
+    about_li = steps_html.split("<li")[-1]
+    assert about_li.count("Optional") == 1
+    assert "About your character. Still to do" in about_li
+
+
+@pytest.mark.story("U2492")
+def test_about_strip_has_no_gap(login, player, in_setup):
+    response = login(player).get(
+        reverse("characters:setup_about", args=[in_setup.club.slug, in_setup.pk])
+    )
+    total = len(setup.steps(in_setup))
+    assert f"Step {total} of {total}" in response.content.decode()
+
+
+@pytest.mark.story("U2492")
+def test_dashboard_row_keeps_describe_label(in_setup):
+    assert setup.describe_step(in_setup, show_bonus=False).label.startswith(
+        "Describe your character"
+    )
