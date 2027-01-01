@@ -298,6 +298,10 @@ def wrapup(request, club_slug, pk):
     if active and request.method == "GET":
         context["summary"] = wrapup_summary(active)
         context["level_ups"] = level_ups(context["table_characters"])
+        context["next_table"] = table_access.next_table(user, session, table)
+        context["all_done"] = (
+            tables.all_wrapped_up(session) and len(tables.counted_tables(session)) > 1
+        )
         return render(request, "play_sessions/wrapup.html", context)
     if mode == "read_only":
         return render(request, "play_sessions/wrapup.html", context)
