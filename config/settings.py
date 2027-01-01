@@ -32,8 +32,9 @@ APP_NAME = "Downtime Market"
 APP_VERSION = load_app_version()
 APP_TAGLINE = "Spend your loot between sessions."
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") not in ("0", "false", "False", "")
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 
 # Public demo instance. Off on the live site. See the sandbox app.
 DEMO_MODE = os.environ.get("DJANGO_DEMO_MODE", "0") not in ("0", "false", "False", "")
@@ -403,10 +404,10 @@ CSRF_COOKIE_SAMESITE = "Lax"
 # A shorter window reduces the time an attacker can use a stolen cookie,
 # while still allowing weekly sessions for user convenience.
 # Override with DJANGO_SESSION_COOKIE_AGE (seconds) and
-# DJANGO_SESSION_EXPIRE_AT_BROWSER_CLOSE ("1", "true", "True", "yes" -> True).
+# DJANGO_SESSION_EXPIRE_AT_BROWSER_CLOE ("1", "true", "True", "yes" -> True).
 SESSION_COOKIE_AGE = int(os.environ.get("DJANGO_SESSION_COOKIE_AGE", "604800"))
-SESSION_EXPIRE_AT_BROWSER_CLOSE = os.environ.get(
-    "DJANGO_SESSION_EXPIRE_AT_BROWSER_CLOSE", "0"
+SESSION_EXPIRE_AT_BROWSER_CLOE = os.environ.get(
+    "DJANGO_SESSION_EXPIRE_AT_BROWSER_CLOE", "0"
 ) not in ("0", "false", "False", "")
 
 # Clickjacking
@@ -469,21 +470,3 @@ if DEMO_MODE:
     DATABASES["default"]["OPTIONS"]["init_command"] += (
         f" PRAGMA max_page_count={DEMO_MAX_DB_MB * 256};"
     )
-
-# Log each request slower than this many milliseconds. 0 turns the log off.
-SLOW_REQUEST_MS = int(os.environ.get("SLOW_REQUEST_MS", "1000"))
-
-# Warnings and errors from every module reach the console, so the server log shows them.
-# The club transfer log also keeps its INFO lines. It does not propagate, so no line prints twice.
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "root": {"handlers": ["console"], "level": "WARNING"},
-    "loggers": {
-        "mail.hooks_transfer": {"handlers": ["console"], "level": "INFO", "propagate": False}
-    },
-}
-
-# Optional mail heartbeat: the mail worker sends a plain GET to this URL. Empty means off.
-MAIL_HEARTBEAT_URL = os.environ.get("MAIL_HEARTBEAT_URL", "").strip()

@@ -182,7 +182,7 @@ def test_current_shows_only_for_a_changed_field_and_page_is_shorter(live_server,
                 browser, live_server, edit["cookie"], width=375, java_script_enabled=False
             )
             plain.goto(live_server.url + edit["path"])
-            without_js = plain.evaluate("document.documentElement.scrollHeight")
+            without_js = plain.evaluate("document.documentEl.scrollHeight")
             assert with_js < without_js
         finally:
             browser.close()
@@ -197,3 +197,50 @@ def test_nothing_scrolls_sideways(live_server, edit, width):
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
+
+
+@pytest.mark.story("U248102")
+def test_errors_are_in_view_after_failed_save(live_server, edit):
+    field_configs = [
+        ("id_height_feet", "id_height_inches", 7),
+        ("id_level", "id_level", 99),
+        ("id_strength", "id_strength", 99),
+        ("id_weight_lb", "id_weight_lb", 99999),
+    ]
+
+    for field_id, input_id, value in field_configs:
+        with sync_playwright() as pw:
+            browser, page = open_page(pw, live_server, edit["cookie"], edit["path"], width=375)
+            try:
+                # Clear the field
+                page.fill(f"#{field_id}", "")
+                # Fill the input
+                page.fill(f"#{input_id}", str(value))
+                # Click Save
+                page.locator(".wm-save-bar button.btn-primary").click()
+                page.wait_for_load_state("networkidle")
+
+                # Wait for scroll to end
+                def wait_for_scroll(page):
+                    last = page.evaluate("window.scrollY")
+                    for _ in range(10):
+                        page.wait_for_timeout(200)
+                        current = page.evaluate("window.scrollY")
+                        if last == current:
+                            return
+                        last = current
+
+                wait_for_scroll(page)
+                # Verify field and error are in view (below 0) and above the save bar top
+                field = page.locator(f"#{field_id}")
+                error = page.locator(f"#{field_id}_error")
+                save_bar_top = page.locator(".wm-save-bar").bounding_box()["y"]
+                field_box = field.bounding_box()
+                assert field_box["y"] >= 0 and field_box["y"] <= save_bar_top + 1
+                error_box = error.bounding_box()
+                assert error_box["y"] >= 0 and error_box["y"] <= save_bar_top + 1
+                # Check that the field has focus
+                active_element_id = page.evaluate("document.activeElement.id")
+                assert active_element_id == field_id
+            finally:
+                browser.close()
