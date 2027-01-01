@@ -15,8 +15,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 from play_sessions.core import to_club_local
 
 from .. import invites, join_sheet, poster
-from ..htmx import htmx_or_redirect
 from ..features import feature_enabled
+from ..htmx import htmx_or_redirect
 from ..models import ClubInviteLink, ClubPosterSettings
 from ..permissions import club_admin_required
 from ..scoping import club_get_object_or_404, club_queryset
@@ -223,10 +223,13 @@ def link_poster(request, club_slug, pk):
     chosen = poster.chosen_keys(club)
     warning = None
     if sheet.link_expires_first:
-        warning = {
-            "link_ends": to_club_local(club, link.expires_at).date(),
-            "game": to_club_local(club, sheet.next_game.starts_at).date(),
-        }
+        ends = to_club_local(club, link.expires_at)
+        game = to_club_local(club, sheet.next_game.starts_at)
+        warning = (
+            f"This link stops working on {ends:%B} {ends.day}, {ends.year}. "
+            f"The next game is on {game:%B} {game.day}, {game.year}. "
+            "Make a new link before you print."
+        )
     name = club.name
     return render(
         request,
