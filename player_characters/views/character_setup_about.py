@@ -17,6 +17,7 @@ from player_characters.character_forms import (
     AppearanceFields,
     _dropdown,
     _dropdown_with_other,
+    other_text,
 )
 from player_characters.models import (
     ALIGNMENT_CHOICES,
@@ -93,7 +94,7 @@ class AboutForm(AppearanceFields, forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("pronouns") == OTHER:
-            cleaned["pronouns"] = cleaned.get("pronouns_freetext") or ""
+            cleaned["pronouns"] = other_text(self, cleaned, "pronouns", "pronouns")
         return cleaned
 
 
@@ -109,8 +110,8 @@ def about(request, club_slug, pk):
         character = form.save(commit=False)
         with transaction.atomic():
             character.save(update_fields=[*FIELDS, "height_in"])
-            describe_bonus.reward_owner(request, character)
-        messages.success(request, f"Saved {character.name}.")
+            extra = describe_bonus.reward_owner(request.user, character)
+        messages.success(request, f"Saved {character.name}.{extra}")
         fallback = setup.hub_url(character) if character.setup_open else sheet_url
         return setup.redirect_after_save(request, character, "about", fallback)
     return render(

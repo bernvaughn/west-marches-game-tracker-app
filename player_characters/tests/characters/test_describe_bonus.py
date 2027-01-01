@@ -40,7 +40,7 @@ def test_owner_earns_once(save, character, player, missing):
 
     messages = save(**fields)
     note = "Described Aria" if appearance else "Filled in the personality of Aria"
-    assert f"+1 downtime point: {note[0].lower()}{note[1:]}." in messages
+    assert messages == [f"Saved Aria. +1 downtime point: {key}."]
     save()
     save(**fields)
     entry = entries.get()
@@ -57,9 +57,9 @@ def test_short_text_saves_and_only_owner_gets_hint(save, character, game_master,
     fields = {**APPEARANCE, **PERSONALITY}
     fields[field] = "  " + fields[field][:-1] + "  "
     hint = "A little more and you earn 1 downtime point."
-    assert hint not in save(game_master, **fields)
+    assert not any(hint in m for m in save(game_master, **fields))
     assert not character.downtime_point_entries.exists()
-    assert hint in save(**fields)
+    assert any(hint in m for m in save(**fields))
     assert getattr(character, field) == fields[field].strip()
     assert character.downtime_point_entries.count() == 1
 
@@ -92,7 +92,7 @@ def test_setting_change_and_history(save, character, club, login, player):
         club=club, appearance_bonus_points=2, personality_bonus_points=0
     )
     messages = save(**APPEARANCE, **PERSONALITY)
-    assert "+2 downtime points: described Aria." in messages
+    assert messages == ["Saved Aria. +2 downtime points: appearance."]
     assert open_points(character) == {}
     assert list(character.downtime_point_entries.values_list("delta", flat=True)) == [2]
     settings.appearance_bonus_points = 5

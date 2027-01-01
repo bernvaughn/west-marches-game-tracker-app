@@ -1,6 +1,5 @@
 """One-time downtime awards for describing a character."""
 
-from django.contrib import messages
 from django.db import transaction
 
 from accounts.features import feature_enabled
@@ -127,14 +126,20 @@ def grant(character, user, *, points=None):
     return given
 
 
-def reward_owner(request, character):
-    points = owner_points(character, request.user)
+def reward_owner(user, character):
+    """Grant the awards and return text to add to the one "Saved" message."""
+    points = owner_points(character, user)
     if not points:
-        return
-    for key, amount in grant(character, request.user, points=points):
-        unit = "point" if amount == 1 else "points"
-        note = _note(key, character.name)
-        messages.success(request, f"+{amount} downtime {unit}: {note[0].lower()}{note[1:]}.")
-    for amount in short_bonuses(character, points).values():
-        unit = "point" if amount == 1 else "points"
-        messages.info(request, f"A little more and you earn {amount} downtime {unit}.")
+        return ""
+    given = grant(character, user, points=points)
+    text = ""
+    if given:
+        total = sum(amount for _key, amount in given)
+        unit = "point" if total == 1 else "points"
+        names = " and ".join(key for key, _amount in given)
+        text += f" +{total} downtime {unit}: {names}."
+    short = sum(short_bonuses(character, points).values())
+    if short:
+        unit = "point" if short == 1 else "points"
+        text += f" A little more and you earn {short} downtime {unit}."
+    return text

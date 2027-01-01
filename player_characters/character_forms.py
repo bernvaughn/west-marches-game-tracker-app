@@ -27,7 +27,7 @@ from .models import (
     Character,
 )
 from .sheet import DASH, ability_modifier, format_modifier
-from .xp_levels import base_xp
+from .xp_levels import MAX_LEVEL, base_xp
 
 ABILITY_HELP = "Whole number from 1 to 30. Leave blank until you choose."
 ABILITY_HELP_ID = "ability-help"
@@ -231,13 +231,24 @@ class AppearanceFields(forms.Form):
         if feet is None and inches is None:
             self.instance.height_in = None
             return cleaned
-        feet, inches = feet or 0, inches or 0
+        if feet is None:
+            self.add_error("height_feet", "Enter the feet. Use 0 for a character under 1 foot.")
+            return cleaned
+        inches = inches or 0
         total = feet * 12 + inches
         if min(feet, inches) < 0 or inches > 11 or not 1 <= total <= MAX_HEIGHT_IN:
             self.add_error("height_feet", HEIGHT_ERROR)
         else:
             self.instance.height_in = total
         return cleaned
+
+
+def other_text(form, cleaned, field, label):
+    """Return the text typed for "Other", or add an error on the text box when it is empty."""
+    text = (cleaned.get(f"{field}_freetext") or "").strip()
+    if not text:
+        form.add_error(f"{field}_freetext", f"Enter the {label}, or pick the blank option.")
+    return text
 
 
 class CharacterForm(AppearanceFields, forms.ModelForm):
@@ -300,6 +311,7 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
         ]
         labels = {"description": "Additional details"}
         help_texts = {
+            "level": f"Optional. Whole number from 1 to {MAX_LEVEL}.",
             "size": "Pick one when your species allows more than one size.",
             "description": (
                 "History, goals or other notes about your character. "
@@ -387,6 +399,9 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
     ):
         super().__init__(*args, **kwargs)
         self.club = club
+        self._saved_level = self.instance.level if self.instance.pk else None
+        if "level" in self.fields and not (self._saved_level or 0) > MAX_LEVEL:
+            self.fields["level"].widget.attrs["max"] = MAX_LEVEL
         self.ability_inputs = False
         self.new_abilities = False
         self.assign_form = None
@@ -648,7 +663,8 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
             value = cleaned_data.get(field_name, "").strip()
             if value == OTHER:
                 # "Other" -> freetext, no FK.
-                cleaned_data[field_name] = cleaned_data.get(f"{field_name}_freetext") or ""
+                label = "class" if field_name == "char_class" else field_name
+                cleaned_data[field_name] = other_text(self, cleaned_data, field_name, label)
                 self._options[field_name] = None
             elif value == "":
                 # Blank -> no FK, empty text.
@@ -678,7 +694,7 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
 
         # Pronouns: handle "Other" -> freetext (no FK for pronouns).
         if cleaned_data.get("pronouns") == OTHER:
-            cleaned_data["pronouns"] = cleaned_data.get("pronouns_freetext") or ""
+            cleaned_data["pronouns"] = other_text(self, cleaned_data, "pronouns", "pronouns")
 
         if self.new_abilities:
             self._clean_new_abilities()
@@ -710,6 +726,8 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
             self.data = self.data.copy()
             self.data[self.add_prefix("level")] = required
             raise forms.ValidationError(f"This club requires level {required} for new characters.")
+        if level is not None and level > MAX_LEVEL and level != self._saved_level:
+            raise forms.ValidationError(f"Enter a level from 1 to {MAX_LEVEL}.")
         return level
 
     def _check_class_levels(self, cleaned_data):

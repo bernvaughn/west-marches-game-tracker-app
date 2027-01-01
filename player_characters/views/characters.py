@@ -485,9 +485,9 @@ class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         form = self._form(request, character, request.POST)
         if form.is_valid():
             form.save()
-            describe_bonus.reward_owner(request, character)
+            extra = describe_bonus.reward_owner(request.user, character)
             record_edit(character, before, by=self.membership)
-            messages.success(request, f"Saved {character.name}.")
+            messages.success(request, f"Saved {character.name}.{extra}")
             return setup.redirect_after_save(
                 request,
                 character,
