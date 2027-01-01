@@ -130,7 +130,6 @@ def agent_tool(
     read_only: bool = False,
     feature: str | None = None,
     structured: bool = True,
-    strict_args: bool = False,
 ):
     """Register `fn(ctx, **args)` as an MCP tool. Returns `fn` so tests can call it directly.
 
@@ -153,8 +152,8 @@ def agent_tool(
     `structured`: when False, the tool sends its result once, as one compact JSON text
     block, with no `outputSchema` and no `structuredContent`.
 
-    `strict_args`: when True, an unknown top-level argument is refused with a message that
-    lists the allowed arguments. By default the SDK drops unknown arguments without a word.
+    Every tool refuses an unknown top-level argument with a message that lists the allowed
+    arguments, after the feature and guest refusal. The SDK would drop it without a word.
     """
 
     def decorator(fn):
@@ -202,8 +201,7 @@ def agent_tool(
             annotations=annotations,
             structured_output=structured,
         )
-        if strict_args:
-            _make_strict(server._tool_manager.get_tool(fn.__name__))
+        _make_strict(server._tool_manager.get_tool(fn.__name__))
         return fn
 
     if fn is None:
