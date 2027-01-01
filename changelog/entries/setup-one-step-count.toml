@@ -1,0 +1,3 @@
+summary = "The starting gear page and the dashboard now count the open setup steps the same way as the step header, and say which ones are optional."
+audience = "everyone"
+stories = ["U2478"]
