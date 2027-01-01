@@ -27,6 +27,13 @@ HAND_MAX = 8
 PARTS_HINT = "Choose every part, then confirm."
 
 
+def _parts_hint(blocks):
+    for b in blocks:
+        if b["parts_form"] and b["parts_form"].spread_message():
+            return b["parts_form"].spread_message()
+    return PARTS_HINT
+
+
 def _url(request, name, character, *args):
     return reverse(f"character_build:{name}", args=[request.club.slug, character.pk, *args])
 
@@ -537,7 +544,7 @@ def _save_hand(request, character, feature_pk, change=False):
                     b["parts_form"] and b["key"] not in kept and not b["parts_form"].complete()
                     for b in blocks
                 ):
-                    raise _HandError([PARTS_HINT])
+                    raise _HandError([_parts_hint(blocks)])
                 picks = [
                     (b["value"], b["key"], None if b["key"] in kept else b["parts_form"].parts())
                     for b in blocks
@@ -553,7 +560,7 @@ def _save_hand(request, character, feature_pk, change=False):
                 saved = [f"{feature.name}: {choices.pick_text(feature, p)}" for p in done_picks]
                 blocks = []
             elif any(b["parts_form"] and not b["parts_form"].complete() for b in blocks):
-                raise _HandError([PARTS_HINT])
+                raise _HandError([_parts_hint(blocks)])
             for block in blocks:
                 try:
                     pick = choices.record_pick(
