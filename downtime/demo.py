@@ -30,6 +30,7 @@ def seed(club):
             award(character, points, "Starting downtime points", by=gm, club=club)
     seed_actions(club)
     seed_weekly_action(club)
+    seed_upcoming_action(club)
     seed_adventure(club)
     seed_saving_goal(club)
     seed_point_request(club)
@@ -107,6 +108,21 @@ def seed_weekly_action(club):
     )
     if not action.plain_entries().exists():
         DowntimeEntry.objects.create(action=action, label="A night's pay", weight=1, coins=30)
+
+
+def seed_upcoming_action(club):
+    """One action that starts in the future, so its page shows the start day."""
+    action, _ = DowntimeAction.objects.get_or_create(
+        club=club,
+        name="Help with the harvest",
+        defaults={
+            "description": "Bring in the last of the wheat before the first frost.",
+            "cost": 1,
+            "start_date": timezone.localdate() + timedelta(days=10),
+        },
+    )
+    if not action.plain_entries().exists():
+        DowntimeEntry.objects.create(action=action, label="A farmer's thanks", weight=1, coins=20)
 
 
 def seed_saving_goal(club):

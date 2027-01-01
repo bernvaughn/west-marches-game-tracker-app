@@ -39,6 +39,7 @@ Open http://127.0.0.1:8000/ and sign in with a demo login. `seed_demo` prints on
 | `gm@example.com` | Club admin and game master |
 | `alice@example.com` | Player (Aria Windrunner) |
 | `bob@example.com` | Player (Borin Stonefist) |
+| `cara@example.com` | Player (no character yet) |
 
 The data lives in `db.sqlite3` in the project folder. Delete it and run `migrate` and `seed_demo` again for a fresh start. Set `DATABASE_PATH` to keep it somewhere else.
 
@@ -102,7 +103,10 @@ Additional demo data:
 - **Enchanted item**: Borin Stonefist holds a "Longsword +1", so the remove-enchantment list at a shop has a row.
 - **Deactivated member**: Dana (`dana@example.com`) left the club, so the People list shows a "Deactivated" state. The demo site does not seed her.
 - **Retired item**: the "Faded guild token" is retired and no shop, quest or kit uses it. Wren holds one.
-- **Pending proposals**: the demo agent has a pending `quest_create` ("Wolves on the Ridge"), a pending `rotation_create` ("Summer season" for The Rusty Lantern), and eight pending starting equipment proposals — one per starting equipment kind.
+- **Pending proposals**: the demo agent has a pending `quest_create` ("Wolves on the Ridge"), a pending `rotation_create` ("Summer season" for The Rusty Lantern), and eight pending starting equipment proposals — one per starting equipment kind. It also has a pending loot parcel ("Shrine offering"), a pending location ("Fisher's Hut") and a pending tile visit for Aria and Borin.
+- **Member with no character**: Cara (`cara@example.com`) has no character, so her home page shows the welcome card with the next session and the Yes, Maybe and No buttons.
+- **Upcoming action**: the downtime action "Help with the harvest" starts in ten days, so its page shows the start day.
+- **Sent-back update**: Bob also guest-GMs a "West ridge" table at Ruins of Karth. The GM sent its update back with a note.
 
 ### Trying the MCP endpoint
 

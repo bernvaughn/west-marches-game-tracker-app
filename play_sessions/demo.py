@@ -182,6 +182,45 @@ def seed_guest_table(club):
     TableUpdate.objects.create(
         table=table, source=TableUpdate.Source.GUEST, proposed_by=bob.user, payload=payload
     )
+    seed_sent_back_table(club)
+
+
+def seed_sent_back_table(club):
+    """Bob also guest-GMs a West ridge table at Ruins of Karth. Its update was sent back."""
+    from player_characters.models import Character
+
+    from . import table_updates
+    from .models import SessionAttendance, SessionTable, TableUpdate
+
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    bob = Membership.objects.filter(club=club, user__email="bob@example.com").first()
+    session = PlaySession.objects.filter(club=club, title="Ruins of Karth").first()
+    aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
+    if not (gm and bob and session and aria):
+        return
+    table, _ = SessionTable.objects.get_or_create(
+        session=session,
+        gm=bob.user,
+        defaults={"name": "West ridge", "gm_is_guest": True, "created_by": gm.user},
+    )
+    SessionAttendance.objects.filter(session=session, character=aria).update(table=table)
+    if table.updates.exists():
+        return
+    payload = table_updates.validate_payload(
+        {
+            "played": [aria.pk],
+            "characters": [{"character_id": aria.pk, "xp": 100}],
+            "recap": "Aria held the west ridge against a goblin raid.",
+        },
+        table,
+        bob.user,
+    )
+    update = TableUpdate.objects.create(
+        table=table, source=TableUpdate.Source.GUEST, proposed_by=bob.user, payload=payload
+    )
+    table_updates.send_back_update(
+        update, gm.user, "Aria fought at the ridge for two hours. Please add her loot."
+    )
 
 
 def seed_rumours(club):

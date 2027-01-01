@@ -1123,3 +1123,60 @@ def test_demo_borin_picks_subclass_and_parcel_and_wrapup_have_places():
     assert TileVisit.objects.filter(map__club=club, q=0, r=1).exists()
     assert LocationCredit.objects.filter(location__tile__map__club=club).exists()
     assert SessionWrapup.objects.filter(session__club=club).exists()
+
+
+def test_demo_has_map_and_loot_proposals():
+    call_command("seed_demo")
+    pending = ProposedChange.objects.filter(status="pending")
+    parcel = pending.get(kind="parcel_create")
+    assert parcel.payload["name"] == "Shrine offering"
+    assert pending.get(kind="location_create").payload["name"] == "Fisher's Hut"
+    assert len(pending.get(kind="tile_visits").payload["character_ids"]) == 2
+
+
+def test_demo_member_without_a_character_sees_the_welcome_card(client, capsys):
+    call_command("seed_demo")
+    cara = Membership.objects.get(club__slug="demo", user__email="cara@example.com")
+    assert not Character.objects.filter(owner=cara).exists()
+    assert client.login(username="cara@example.com", password=_printed_password(capsys))
+    assert b"The Sunless Cellar" in client.get("/c/demo/", follow=True).content
+
+
+def test_demo_has_an_upcoming_downtime_action():
+    from downtime.models import DowntimeAction
+
+    call_command("seed_demo")
+    action = DowntimeAction.objects.get(club__slug="demo", name="Help with the harvest")
+    assert action.start_date > timezone.localdate()
+
+
+def test_demo_has_a_sent_back_table_update():
+    from play_sessions.models import TableUpdate
+
+    call_command("seed_demo")
+    update = TableUpdate.objects.get(table__name="West ridge")
+    assert update.status == TableUpdate.Status.RETURNED
+    assert update.proposed_by.email == "bob@example.com"
+    assert update.note
+    # Bob's East ford update stays pending.
+    assert TableUpdate.objects.get(table__name="East ford").status == TableUpdate.Status.PENDING
+
+
+def test_demo_new_rows_are_not_added_twice():
+    from downtime.models import DowntimeAction
+    from play_sessions.models import TableUpdate
+
+    def counts():
+        return (
+            ProposedChange.objects.filter(
+                kind__in=["parcel_create", "location_create", "tile_visits"]
+            ).count(),
+            Membership.objects.filter(user__email="cara@example.com").count(),
+            DowntimeAction.objects.filter(name="Help with the harvest").count(),
+            TableUpdate.objects.filter(table__name="West ridge").count(),
+        )
+
+    call_command("seed_demo")
+    assert counts() == (3, 1, 1, 1)
+    call_command("seed_demo")
+    assert counts() == (3, 1, 1, 1)

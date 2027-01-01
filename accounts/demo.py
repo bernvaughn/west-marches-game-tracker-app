@@ -10,6 +10,7 @@ DEMO_LOGINS = [
     ("gm@example.com", "Club admin and game master"),
     ("alice@example.com", "Player"),
     ("bob@example.com", "Player"),
+    ("cara@example.com", "Player, no character yet"),
 ]
 
 GM_PINS = [
@@ -48,6 +49,8 @@ def seed(*, usable_passwords=True, site_admin=True):
     seed_default_options(club)
     for email, name in (("alice@example.com", "Alice"), ("bob@example.com", "Bob")):
         Membership.objects.get_or_create(user=_user(email, name, password), club=club)
+    # Cara has no character, so her home page shows the welcome card.
+    Membership.objects.get_or_create(user=_user("cara@example.com", "Cara", password), club=club)
     alice = Membership.objects.get(user__email="alice@example.com", club=club)
     from player_characters.models import Character
 
