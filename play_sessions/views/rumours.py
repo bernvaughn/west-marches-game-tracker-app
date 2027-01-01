@@ -42,8 +42,8 @@ def _row(rumour, request, today, found, manage, my_id):
         "place_hidden": False,
         "quest_name": None,
         "quest_url": None,
-        "count": None,
-        "names": None,
+        "count": len(interests),
+        "names": sorted(str(i.membership.user) for i in interests),
     }
     loc = rumour.location
     if loc is not None:
@@ -64,9 +64,6 @@ def _row(rumour, request, today, found, manage, my_id):
             row["quest_name"] = quest.name + ("" if live else " (not live)")
             if feature_enabled(club, "quests"):
                 row["quest_url"] = reverse("quests:detail", args=[club.slug, quest.pk])
-    if manage:
-        row["count"] = len(interests)
-        row["names"] = sorted(str(i.membership.user) for i in interests)
     return row
 
 
