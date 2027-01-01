@@ -64,7 +64,6 @@
     }
 
     function onInteraction() {
-      cleanup();
       setTimeout(cleanup, 1500);
     }
 

@@ -199,7 +199,7 @@ def test_nothing_scrolls_sideways(live_server, edit, width):
             browser.close()
 
 
-@pytest.mark.story("U248104")
+@pytest.mark.story("U248102")
 @pytest.mark.parametrize(
     "field_id,value",
     [
