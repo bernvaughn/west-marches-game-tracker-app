@@ -510,7 +510,7 @@ def test_a_bad_approve_reopens_the_fold(club, game_master, login, update, chars,
     assert update.status == Status.PENDING
 
 
-@pytest.mark.story("U1")
+@pytest.mark.story("U247001")
 @pytest.mark.parametrize(("cp", "shown"), [(1000, "+10 gp"), (12345, "+123 gp 4 sp 5 cp")])
 def test_review_shows_coins_as_the_saved_summary_does(
     club, game_master, login, update, chars, cp, shown
