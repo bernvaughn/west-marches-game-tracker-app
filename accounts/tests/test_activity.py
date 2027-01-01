@@ -335,3 +335,52 @@ def test_a_subset_call_uses_the_club_wide_share(club):
     fresh = member(club, "fresh", joined=5)
     _crowd(club, new=2, old=1)
     assert activity.statuses(club, [fresh])[fresh.pk] != activity.NEW
+
+
+def _table(club, m, s, **kwargs):
+    from play_sessions.models import SessionTable
+
+    return SessionTable.objects.create(session=s, gm=m.user, **kwargs)
+
+
+def _three_sessions(club):
+    return [session(club, 30), session(club, 20), session(club, 10)]
+
+
+@pytest.mark.story("U396")
+def test_gm_who_ran_a_table_is_active(club):
+    _, _, newest = _three_sessions(club)
+    gm = member(club, "gm", is_game_master=True)
+    _table(club, gm, newest, name="Cellar")
+    assert status(club, gm) == activity.ACTIVE
+
+
+@pytest.mark.story("U396")
+def test_gm_and_admin_seen_recently_are_not_inactive(club):
+    _three_sessions(club)
+    gm = member(club, "gm", is_game_master=True, last_seen=ago(1))
+    admin = member(club, "admin", is_club_admin=True, last_seen=ago(1))
+    player = member(club, "player", last_seen=ago(1))
+    assert status(club, gm) == activity.ACTIVE
+    assert status(club, admin) == activity.ACTIVE
+    assert status(club, player) == activity.INACTIVE
+
+
+@pytest.mark.story("U396")
+def test_gm_not_seen_and_running_nothing_is_inactive(club):
+    _three_sessions(club)
+    gm = member(club, "gm", is_game_master=True, last_seen=ago(60))
+    assert status(club, gm) == activity.INACTIVE
+
+
+@pytest.mark.story("U396")
+def test_tables_in_canceled_or_future_sessions_do_not_count(club):
+    _three_sessions(club)
+    canceled = PlaySession.objects.create(club=club, title="c", starts_at=ago(5), cancelled=True)
+    future = PlaySession.objects.create(
+        club=club, title="f", starts_at=timezone.now() + datetime.timedelta(days=5)
+    )
+    gm = member(club, "gm", is_game_master=True)
+    _table(club, gm, canceled, name="A")
+    _table(club, gm, future, name="B")
+    assert status(club, gm) == activity.INACTIVE

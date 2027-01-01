@@ -273,7 +273,7 @@ class WrapupRow:
             cp = _coins_cp(raw)
             if not cp:
                 return ""
-            raw = [cp // 1000, cp % 1000 // 100, cp % 100 // 10, cp % 10]
+            return format_coins(cp)
         parts = []
         for part, unit in zip(raw, ("pp", "gp", "sp", "cp"), strict=False):
             n = _positive_int(part)
