@@ -1,7 +1,6 @@
 """The starting gear reveal as part of guided setup."""
 
 import pytest
-from django.contrib.humanize.templatetags.humanize import apnumber
 from django.urls import reverse
 
 from accounts.features import TOWN_FEATURES
@@ -68,7 +67,7 @@ def test_town_on_in_setup_offers_the_town(login, player, club, character, item):
     assert 'class="btn btn-outline-secondary" data-wm-town' in html
     left = setup.progress(character).left
     assert left > 0
-    assert f"{apnumber(left).capitalize()} step{'s' if left != 1 else ''} left." in html
+    assert f"{setup.progress(character).left_text} The Town" in html
     character.refresh_from_db()
     assert character.setup_open
 
@@ -127,7 +126,7 @@ def test_town_is_main_button_when_no_steps_are_left(login, player, club, charact
     assert 'class="btn btn-primary" data-wm-town' in html
     assert 'class="btn btn-outline-secondary" data-wm-skip' in html
     assert html.index("Go to the Town") < html.index("Keep building")
-    assert "data-wm-steps-left" not in html
+    assert "Two optional steps left. The Town will still be here." in html
 
 
 @pytest.mark.story("U2333")
@@ -142,4 +141,31 @@ def test_steps_left_line_is_singular_for_one_step(login, player, club, character
     _open(character)
     assert setup.progress(character).left == 1
     html = login(player).get(reveal_url(club, character)).content.decode()
-    assert "One step left. The Town will still be here." in html
+    assert f"{setup.progress(character).left_text} The Town will still be here." in html
+
+
+@pytest.mark.parametrize(
+    ("left", "open_", "optional", "text"),
+    [
+        (2, 4, 2, "Four steps left. Two of them are optional."),
+        (2, 2, 0, "Two steps left."),
+        (1, 1, 0, "One step left."),
+        (1, 2, 1, "Two steps left. One of them is optional."),
+        (0, 2, 2, "Two optional steps left."),
+        (0, 1, 1, "One optional step left."),
+        (0, 0, 0, ""),
+    ],
+)
+def test_left_text_names_every_open_step(left, open_, optional, text):
+    progress = setup.Progress(None, 7, 7 - open_, left, None, open_, optional)
+    assert progress.left_text == text
+
+
+def test_gear_page_counts_open_steps_as_the_header_does(login, player, club, character, item):
+    grant_starting_equipment(character, player, [(item, 1)])
+    _open(character)
+    progress = setup.progress(character, "gear")
+    assert progress.open == progress.total - progress.done
+    assert progress.left_text
+    html = login(player).get(reveal_url(club, character)).content.decode()
+    assert f"{progress.left_text} The Town will still be here." in html

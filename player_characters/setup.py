@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from django.contrib.humanize.templatetags.humanize import apnumber
 from django.http import HttpRequest, HttpResponseRedirect
 from django.urls import reverse
 
@@ -47,6 +48,30 @@ class Progress:
     done: int
     left: int
     step: SetupStep | None
+    open: int = 0
+    optional_open: int = 0
+
+    @property
+    def left_text(self) -> str:
+        """Say how many steps are open, and how many of them are optional."""
+        if not self.open:
+            return ""
+        if not self.left:
+            return f"{_count(self.optional_open)} optional step{_s(self.optional_open)} left."
+        text = f"{_count(self.open)} step{_s(self.open)} left."
+        if self.optional_open:
+            verb = "is" if self.optional_open == 1 else "are"
+            text += f" {_count(self.optional_open)} of them {verb} optional."
+        return text
+
+
+def _count(n: int) -> str:
+    """Write a number below ten as a word, capitalized."""
+    return str(apnumber(n)).capitalize()
+
+
+def _s(n: int) -> str:
+    return "" if n == 1 else "s"
 
 
 def needs_class_for_gear(character: Character) -> bool:
@@ -239,6 +264,8 @@ def progress_from_steps(rows: list[SetupStep], key: str | None = None) -> Progre
         done=sum(row.done for row in rows),
         left=sum(not row.optional and not row.done for row in rows),
         step=step,
+        open=sum(not row.done for row in rows),
+        optional_open=sum(row.optional and not row.done for row in rows),
     )
 
 
