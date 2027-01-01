@@ -111,17 +111,57 @@ def test_no_shows_helper(setup):
     assert no_shows(session) == [member]
 
 
-def test_session_page_shows_no_show_to_player_and_gm(setup, client):
+def _page(client, club, session, user):
+    url = reverse("play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk})
+    client.force_login(user)
+    return client.get(url)
+
+
+@pytest.fixture
+def attended(setup):
     club, member, char, gm, session = setup
     seated, seated_char = _other_member(club, "Cy")
     SessionAttendance.objects.create(session=session, character=seated_char, played=True)
     PlayerRSVP.objects.create(session=session, member=member, answer="yes")
     PlayerRSVP.objects.create(session=session, member=seated, answer="yes")
-    gm.is_game_master = True
-    gm.save()
+    return club, member, seated, gm, session
+
+
+def _assert_hidden(response):
+    body = response.content.decode()
+    assert "did not come" not in body
+    assert "Played:" in body
+    assert not any("no_shows" in ctx for ctx in response.context)
+
+
+def test_player_does_not_see_no_show(attended, client):
+    club, _member, seated, _gm, session = attended
+    _assert_hidden(_page(client, club, session, seated.user))
+
+
+def test_no_show_themself_does_not_see_line(attended, client):
+    club, member, _seated, _gm, session = attended
+    _assert_hidden(_page(client, club, session, member.user))
+
+
+def test_guest_gm_does_not_see_no_show(attended, client):
+    club, _member, _seated, gm, session = attended
     Membership.objects.create(user=gm, club=club)
-    url = reverse("play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk})
-    for user in (seated.user, gm):
-        client.force_login(user)
-        body = client.get(url).content.decode()
-        assert "Said yes, did not come: Pia" in body
+    SessionTable.objects.create(session=session, gm=gm, name="Guest", gm_is_guest=True)
+    response = _page(client, club, session, gm)
+    _assert_hidden(response)
+    assert "Ran a table:" in response.content.decode()
+
+
+def test_gm_sees_no_show(attended, client):
+    club, _member, _seated, gm, session = attended
+    Membership.objects.create(user=gm, club=club, is_game_master=True)
+    body = _page(client, club, session, gm).content.decode()
+    assert "Said yes, did not come: Pia" in body
+
+
+def test_club_admin_sees_no_show(attended, client):
+    club, _member, _seated, gm, session = attended
+    Membership.objects.create(user=gm, club=club, is_club_admin=True)
+    body = _page(client, club, session, gm).content.decode()
+    assert "Said yes, did not come: Pia" in body

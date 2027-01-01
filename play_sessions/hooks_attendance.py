@@ -106,7 +106,6 @@ def _who_is_coming_context(request, session):
             .order_by("character__name")
         ],
         "ran_tables": ran_tables(session),
-        "no_shows": no_shows(session),
     }
 
 
