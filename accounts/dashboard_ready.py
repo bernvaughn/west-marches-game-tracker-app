@@ -245,30 +245,13 @@ def _character_info_rows(character):
             }
         )
 
-    # 4. Write a short description, or ask for the rest of the identity
-    described = bool(
-        (character.description or "").strip() or (character.physical_description or "").strip()
-    )
+    rows = rows[:2]
+
+    # 4. Ask for the rest of the identity. This row is optional and never counted.
     no_pronouns = not (character.pronouns or "").strip()
     no_alignment = not (character.alignment or "").strip()
-    edit_url = reverse("characters:edit", args=[character.club.slug, character.pk])
-    if not described:
-        also_missing = []
-        if no_pronouns:
-            also_missing.append("pronouns")
-        if no_alignment:
-            also_missing.append("alignment")
-        detail = "Also: " + ", ".join(also_missing) if also_missing else None
-        rows.append(
-            {
-                "key": "info_description",
-                "label": "Write a short description",
-                "detail": detail,
-                "url": edit_url + "#form-description",
-                "done": False,
-            }
-        )
-    elif no_pronouns or no_alignment:
+    if no_pronouns or no_alignment:
+        edit_url = reverse("characters:edit", args=[character.club.slug, character.pk])
         if no_pronouns and no_alignment:
             label = "Add pronouns and alignment"
         elif no_pronouns:
@@ -286,7 +269,7 @@ def _character_info_rows(character):
             }
         )
 
-    return rows[:2]
+    return rows
 
 
 def _level_choice_done_rows(club, character, since_date, build):
@@ -722,6 +705,30 @@ def _get_cached(request, club, character, membership, now):
     return result
 
 
+def describe_row(character, membership):
+    """The optional "Describe your character" row, or None when it does not apply."""
+    if (
+        not life.can_act(character)
+        or membership is None
+        or character.owner_id != membership.pk
+        or hints.dismissed_at(membership, "todo:describe", character)
+    ):
+        return None
+    step = setup.describe_step(character, show_bonus=True)
+    if step.done:
+        return None
+    return {
+        "key": step.key,
+        "label": "Describe your character",
+        "detail": step.label.removeprefix("Describe your character. "),
+        "url": step.url,
+        "optional": True,
+        "done": False,
+        "dismiss_key": "todo:describe",
+        "character": character,
+    }
+
+
 class ReadyDashboardProvider(BaseDashboardProvider):
     """A short to-do list for the next session, with a progress meter."""
 
@@ -738,26 +745,9 @@ class ReadyDashboardProvider(BaseDashboardProvider):
         )
         # Optional rows live outside ``rows``, so no count or badge sees them.
         optional_rows = []
-        if (
-            life.can_act(character)
-            and membership is not None
-            and character.owner_id == membership.pk
-            and not hints.dismissed_at(membership, "todo:describe", character)
-        ):
-            step = setup.describe_step(character, show_bonus=True)
-            if not step.done:
-                optional_rows.append(
-                    {
-                        "key": step.key,
-                        "label": "Describe your character",
-                        "detail": step.label.removeprefix("Describe your character. "),
-                        "url": step.url,
-                        "optional": True,
-                        "done": False,
-                        "dismiss_key": "todo:describe",
-                        "character": character,
-                    }
-                )
+        row = describe_row(character, membership)
+        if row:
+            optional_rows.append(row)
         optional_rows.extend(cached["optional_info_rows"])
         if has_potions:
             url = reverse("accounts:quick_action_buy_potions", args=[club.slug])

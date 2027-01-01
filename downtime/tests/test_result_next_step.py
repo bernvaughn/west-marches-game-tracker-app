@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts import hints
 from downtime import services
 from quests.models import Quest, QuestRequirement, QuestReward
 
@@ -39,10 +40,46 @@ def test_no_take_another_job_without_points(login, club, player, character, acti
     assert "Start another action" not in body
 
 
+def _strip(body):
+    return body.split("data-next-todo")[1].split("</div>")[0]
+
+
+def _blank_description(character):
+    character.description = ""
+    character.physical_description = ""
+    character.save(update_fields=["description", "physical_description"])
+
+
 def test_ready_for_next_session_when_nothing_left(login, club, player, character, result):
+    hints.dismiss(player, "todo:describe", character)
     body = _page(login(player), club, result)
     assert "Next on your list" in body
     assert "downtime" not in body.split("data-next-todo")[1].split("</div>")[0].lower()
+
+
+@pytest.mark.story("PRSTORY")
+def test_describe_prompt_shows_when_main_items_are_done(login, club, player, character, result):
+    _blank_description(character)
+    strip = _strip(_page(login(player), club, result))
+    assert "Describe your character" in strip
+    assert "Write a short description" not in strip
+
+
+@pytest.mark.story("PRSTORY")
+def test_describe_prompt_hidden_after_dismissal(login, club, player, character, result):
+    _blank_description(character)
+    hints.dismiss(player, "todo:describe", character)
+    assert "Describe your character" not in _strip(_page(login(player), club, result))
+
+
+@pytest.mark.story("PRSTORY")
+def test_describe_prompt_waits_for_main_items(login, club, player, character, result):
+    _blank_description(character)
+    character.level = None
+    character.save(update_fields=["level"])
+    strip = _strip(_page(login(player), club, result))
+    assert "Describe your character" not in strip
+    assert "level" in strip.lower()
 
 
 def test_next_row_is_first_undone(login, club, player, character, item, result):

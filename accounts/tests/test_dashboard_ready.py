@@ -1009,57 +1009,6 @@ def test_info_stats_row_absent_when_complete(club, player, character):
 
 @pytest.mark.django_db
 @pytest.mark.story("U173")
-def test_info_description_row_blank(club, player, character):
-    character.description = ""
-    character.pronouns = ""
-    character.alignment = ""
-    character.save(update_fields=["description", "pronouns", "alignment"])
-    result = _ready_result(club, player, character)
-    row = next((r for r in result["rows"] if r["key"] == "info_description"), None)
-    assert row is not None
-    assert row["label"] == "Write a short description"
-    assert row["detail"] == "Also: pronouns, alignment"
-    assert (
-        row["url"]
-        == reverse("characters:edit", args=[club.slug, character.pk]) + "#form-description"
-    )
-    assert row["done"] is False
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_info_description_row_only_description_blank(club, player, character):
-    character.description = ""
-    character.pronouns = "they/them"
-    character.alignment = "Neutral"
-    character.save(update_fields=["description", "pronouns", "alignment"])
-    result = _ready_result(club, player, character)
-    row = next((r for r in result["rows"] if r["key"] == "info_description"), None)
-    assert row is not None
-    assert row["detail"] is None
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_info_description_row_whitespace_blank(club, player, character):
-    character.description = "   "
-    character.pronouns = "they/them"
-    character.alignment = "Neutral"
-    character.save(update_fields=["description", "pronouns", "alignment"])
-    result = _ready_result(club, player, character)
-    row = next((r for r in result["rows"] if r["key"] == "info_description"), None)
-    assert row is not None
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_info_description_row_absent_when_description_set(club, player, character):
-    result = _ready_result(club, player, character)
-    assert all(r["key"] != "info_description" for r in result["rows"])
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
 def test_complete_character_no_info_rows(club, player, character):
     result = _ready_result(club, player, character)
     info_keys = {r["key"] for r in result["rows"] if r["key"].startswith("info_")}
@@ -1083,23 +1032,14 @@ def test_info_rows_two_row_cap_and_order(club, player, character):
     info_keys = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
     assert info_keys == ["info_identity", "info_stats"]
 
-    # Fill identity -> stats then description on next call
+    # Fill identity -> only stats is left
     character.char_class = "Fighter"
     character.species = "Human"
     character.background = "Soldier"
     character.save(update_fields=["char_class", "species", "background"])
     result = _ready_result(club, player, character)
     info_keys = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
-    assert info_keys == ["info_stats", "info_description"]
-
-    # Fill stats too -> only description remains
-    character.level = 1
-    character.max_hp = 10
-    character.armor_class = 12
-    character.save(update_fields=["level", "max_hp", "armor_class"])
-    result = _ready_result(club, player, character)
-    info_keys = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
-    assert info_keys == ["info_description"]
+    assert info_keys == ["info_stats"]
 
 
 @pytest.mark.django_db
