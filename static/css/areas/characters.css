@@ -362,9 +362,9 @@
 .wm-slip h2.wm-slip-name--xlong { font-size: 11pt; }
 .wm-slip-player { margin: 0; font-size: 8pt; }
 .wm-slip-pills { list-style: none; margin: 0.04in 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.04in; }
-.wm-slip-pills .wm-pill { display: inline-flex; gap: 0.04in; border: 1px solid currentColor; border-radius: 0.1in; padding: 0 0.07in; white-space: nowrap; background: none; }
-.wm-slip .wm-pill-label { font-size: 8pt; }
-.wm-slip .wm-pill-value { font-size: 8.5pt; font-weight: 700; }
+.wm-slip-pills .wm-pill { display: inline-flex; gap: 0.04in; border: 1px solid currentColor; border-radius: 0.1in; padding: 0 0.07in; max-width: 100%; box-sizing: border-box; background: none; }
+.wm-slip .wm-pill-label { font-size: 8pt; white-space: nowrap; }
+.wm-slip .wm-pill-value { font-size: 8.5pt; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .wm-slip-foot { margin: auto 0 0; font-size: 8pt; font-variant: small-caps; letter-spacing: 0.08em; }
 .wm-slip-abilities { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, 0.55in); grid-template-rows: repeat(3, 1fr); gap: 0.05in; padding-left: 0.1in; align-content: center; }
 .wm-slip-ability { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 0.05in; }
