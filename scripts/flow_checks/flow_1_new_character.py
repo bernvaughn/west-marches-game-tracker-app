@@ -822,11 +822,11 @@ def check_abilities(w: Walker, pk: int) -> None:
     )
     for ability, score in ARRAY_SCORES.items():
         page.select_option(f'select[name="{ability}"]', str(score))
-    page.get_by_role("button", name="Preview").click()
+    page.get_by_role("button", name="Check scores").click()
     page.wait_for_load_state("networkidle")
     preview = page.locator("main").inner_text()
-    ok = all(f"{a.title()}: {s}" in preview for a, s in ARRAY_SCORES.items())
-    w.ck("abilities: Preview shows the new scores before saving", "six scores", ok, ok)
+    ok = all(f"{a.title()} {s} (" in preview for a, s in ARRAY_SCORES.items())
+    w.ck("abilities: Check scores shows the new scores before saving", "six scores", ok, ok)
     with page.expect_navigation(wait_until="networkidle"):
         page.locator("main button[type='submit']").last.click()
     path = page.evaluate("location.pathname")

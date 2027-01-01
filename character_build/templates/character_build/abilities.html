@@ -9,7 +9,7 @@
 {% setup_progress character "abilities" %}
 {% if not preview %}{% setup_skip character "abilities" %}{% endif %}
 {% flash_messages %}
-<p>Get six numbers by one method, then give each to an ability. You see a preview before you confirm. {% explain "ability_score" %}</p>
+<p>Get six numbers by one method, then give each to an ability. You check your new scores before you confirm. {% explain "ability_score" %}</p>
 {% include "components/section_open.html" with title="Your scores now" id="abilities-current" %}
 <ul class="list-inline mb-0">
   {% for w in current %}<li class="list-inline-item me-3">{{ w.label }}: <strong>{{ w.total_text }}</strong></li>{% endfor %}
