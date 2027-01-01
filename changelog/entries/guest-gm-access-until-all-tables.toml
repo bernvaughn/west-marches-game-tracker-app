@@ -1,0 +1,3 @@
+summary = "A guest GM for a session keeps the roster until every table is wrapped up. GMs can still name and remove guests until then."
+audience = "everyone"
+stories = ["U2445"]

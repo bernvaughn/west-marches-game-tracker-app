@@ -5,15 +5,13 @@ from django import forms
 from accounts.models import Membership
 from accounts.names import person_name
 
-from . import core
-from .models import PlaySession, SessionGuestGM, SessionWrapup
+from . import core, tables
+from .models import PlaySession, SessionGuestGM
 
 
 def is_open(session):
-    """True while the session is not canceled and has no active wrap-up."""
-    if session.cancelled:
-        return False
-    return not SessionWrapup.objects.filter(session=session, undone_at__isnull=True).exists()
+    """True while the session is not canceled and some listed table has no active wrap-up."""
+    return not session.cancelled and not tables.all_wrapped_up(session)
 
 
 def _sorted(memberships):
@@ -70,8 +68,12 @@ def guest_sessions(user, club):
         guest_gms__membership__user=user,
         guest_gms__membership__club=club,
         guest_gms__membership__deactivated_at__isnull=True,
-    ).exclude(pk__in=SessionWrapup.objects.filter(undone_at__isnull=True).values("session_id"))
-    return list(sessions.distinct())
+    )
+    found = list(sessions.distinct())
+    if not found:
+        return []
+    unfinished = tables.unfinished_session_ids([s.pk for s in found])
+    return [s for s in found if s.pk in unfinished]
 
 
 class GuestPickForm(forms.Form):
