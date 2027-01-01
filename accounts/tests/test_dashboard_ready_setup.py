@@ -162,6 +162,7 @@ def test_complete_identity_has_no_row(club, player, character):
     assert "info_description" not in by_key
 
 
+@pytest.mark.story("U2478")
 def test_setup_row_uses_the_same_count_text_as_the_gear_page(club, player, in_setup):
     from player_characters import setup
 

@@ -144,6 +144,7 @@ def test_steps_left_line_is_singular_for_one_step(login, player, club, character
     assert f"{setup.progress(character).left_text} The Town will still be here." in html
 
 
+@pytest.mark.story("U2478")
 @pytest.mark.parametrize(
     ("left", "open_", "optional", "text"),
     [
@@ -161,6 +162,7 @@ def test_left_text_names_every_open_step(left, open_, optional, text):
     assert progress.left_text == text
 
 
+@pytest.mark.story("U2478")
 def test_gear_page_counts_open_steps_as_the_header_does(login, player, club, character, item):
     grant_starting_equipment(character, player, [(item, 1)])
     _open(character)
