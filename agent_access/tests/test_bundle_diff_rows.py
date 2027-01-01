@@ -1,5 +1,7 @@
 """Bundle cards with no special preview show the changed before and after rows."""
 
+from dataclasses import replace
+
 import pytest
 from django.urls import reverse
 
@@ -9,12 +11,13 @@ from agent_access.previews import PREVIEWS
 from agent_access.services.changes import approve, reject, undo
 from agent_access.tests.test_bundle_child_names import _flat, _targets, admin, conn  # noqa: F401
 from agent_access.tests.test_bundle_species_features import bundle_payload
+from agent_access.views import bundles as bundle_views
 from agent_access.views.bundles import _child_cards
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("PRSTORY")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2449")]
 
 SAMPLES = {
-    "tag_create": {"new_tags": [{"kind": "tag_create", "name": "Brand new tag"}]},
+    "tag_create": {"new_tags": [{"name": "Brand new tag"}]},
     "goal_create": {
         "goals": [{"kind": "goal_create", "name": "New hall", "coins_needed": 50}],
     },
@@ -63,6 +66,10 @@ def test_feature_source_row_shows_sibling_name(conn, se_club):  # noqa: F811
     assert sources and all("Cliff Elf" in s and "$x" not in s for s in sources)
 
 
+def _patch_diff(monkeypatch, func):
+    monkeypatch.setattr(bundle_views, "get_kind", lambda name: replace(get_kind(name), diff=func))
+
+
 def _page(client, admin, club, change):  # noqa: F811
     client.force_login(admin)
     url = reverse("agent_access:bundle_detail", args=[club.slug, change.pk])
@@ -97,8 +104,7 @@ def test_rejected_bundle_shows_values(conn, se_club, admin, client):  # noqa: F8
 def test_failing_diff_shows_plain_message(conn, se_club, admin, client, monkeypatch):  # noqa: F811
     t = _targets(se_club)
     change, _ = propose_bundle(conn, flat_to_children({"feats": _flat(t)["feats"]}))
-    kind = get_kind("feat_update")
-    monkeypatch.setattr(type(kind), "diff", lambda self, child: 1 / 0)
+    _patch_diff(monkeypatch, lambda child: 1 / 0)
     html = _page(client, admin, se_club, change)
     assert "The details of this change cannot be shown." in html
 
@@ -108,7 +114,6 @@ def test_unchanged_only_diff_shows_plain_message(conn, se_club, admin, client, m
 
     t = _targets(se_club)
     change, _ = propose_bundle(conn, flat_to_children({"feats": _flat(t)["feats"]}))
-    kind = get_kind("feat_update")
-    monkeypatch.setattr(type(kind), "diff", lambda self, child: [DiffRow("Name", "a", "a")])
+    _patch_diff(monkeypatch, lambda child: [DiffRow("Name", "a", "a")])
     html = _page(client, admin, se_club, change)
     assert "The details of this change cannot be shown." in html
