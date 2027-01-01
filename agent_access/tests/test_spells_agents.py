@@ -375,7 +375,9 @@ def test_get_character_wizard_spellcasting(
     key = f"class-{wizard.pk}"
     for spell, kind in ((bolt, "cantrip"), (ball, "spell")):
         CharacterSpell.objects.create(character=character, spell=spell, source_key=key, list=kind)
-    with django_assert_max_num_queries(29):  # 26 + the picks + the class build + the viewer check
+    with django_assert_max_num_queries(
+        30
+    ):  # 26 + the picks + the class build + the viewer check + the subclass picks
         data = sc(mcp, gm_connection[1], "get_character", character_id=character.pk)
     block = data["build"]["spellcasting"]
     (source,) = block["sources"]
