@@ -738,3 +738,8 @@
 @media (max-width: 575.98px) {
   .wm-held-line .form-check { padding-left: 0; }
 }
+
+/* Password pages: rules tick off while typing, and a Show password button. */
+.wm-password-rules li { overflow-wrap: anywhere; }
+.wm-password-rules .wm-rule-glyph { display: inline-block; min-width: 1em; font-weight: 700; }
+.wm-show-password { min-height: 44px; }

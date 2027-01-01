@@ -262,7 +262,7 @@ def test_cannot_reuse_previous_password_via_change_form(club, player, login):
     )
     assert r.status_code == 200  # Form error, not redirect
     assert b"Not one of your last 5 passwords." in r.content
-    assert b'<li class="text-danger">' in r.content
+    assert b'class="text-danger">' in r.content
     player.refresh_from_db()
     # Password should still be VALID_PASSWORD
     assert player.check_password(VALID_PASSWORD)
@@ -461,8 +461,8 @@ def test_change_page_marks_failed_rules(club, player, login):
     response = _change(client, new="qwzxkvjh")
     assert response.status_code == 200
     body = response.content.decode()
-    assert '<li class="text-danger">' in body
-    failed = body.split('<li class="text-danger">')[1]
+    assert 'class="text-danger">' in body
+    failed = body.split('class="text-danger">')[1]
     assert "At least one uppercase letter." in failed.split("</li>")[0]
     assert "Not met" in failed.split("</li>")[0]
     assert '<span class="text-body-secondary">Met</span>' in body
@@ -523,3 +523,14 @@ def test_forced_password_page_has_one_heading(club, player, login):
     _flag(player)
     body = login(player).get(reverse("password_change"), follow=True).content.decode()
     assert "Password change" not in body
+
+
+@pytest.mark.story("U2471")
+def test_checklist_partial_has_rule_codes_and_length(player, site_admin):
+    from accounts.passwords import password_rules, rules_html
+
+    member_html = rules_html(password_rules(user=player)[0])
+    assert 'data-rule="password_no_symbol"' in member_html
+    assert 'data-rule="password_too_short" data-min-length="8"' in member_html
+    admin_html = rules_html(password_rules(user=site_admin)[0])
+    assert 'data-rule="password_too_short" data-min-length="12"' in admin_html

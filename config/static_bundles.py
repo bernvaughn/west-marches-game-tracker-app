@@ -104,6 +104,7 @@ GLOBAL_JS = (
     ("js/tabs.js", ""),
     ("js/in_place.js", ""),
     ("js/phone_fold.js", ""),
+    ("js/password_rules.js", ""),
 )
 
 # Scripts that only some pages need. An area file loads after the shared file.
