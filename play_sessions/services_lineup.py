@@ -1,6 +1,6 @@
 """Build the "Likely party" preview for the session page (U524)."""
 
-from player_characters.classes import class_rows, class_summary
+from player_characters.classes import class_rows, class_summary_with_subclass
 
 from . import core
 from .models import AttendanceHint, PlayerRSVP
@@ -93,7 +93,7 @@ def party_lineup(session):
                     "characters": [
                         {
                             "character": c,
-                            "class_summary": class_summary(c),
+                            "class_summary": class_summary_with_subclass(c),
                             "role": role_for(c),
                             "level_label": level_range_label([c.level]),
                         }

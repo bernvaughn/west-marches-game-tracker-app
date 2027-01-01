@@ -326,10 +326,14 @@ class Character(models.Model):
 
     @property
     def class_summary(self):
-        """Display text for all classes, e.g. ``Fighter 3 / Wizard 2``."""
+        """Display text for all classes, e.g. ``Fighter 3 (Champion) / Wizard 2``.
+
+        Each class shows its subclass in brackets. Level history uses the plain
+        ``classes.class_summary`` instead.
+        """
         from . import classes
 
-        return classes.class_summary(self)
+        return classes.class_summary_with_subclass(self)
 
     @property
     def is_dead(self):
