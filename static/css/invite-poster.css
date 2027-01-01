@@ -138,7 +138,8 @@
     font-size: 3rem;
   }
   .wm-poster-title--long {
-    font-size: 1.75rem;
+    font-size: 0.85rem;
+    line-height: 1.05;
   }
   .wm-poster-qr {
     width: 3in;
@@ -146,9 +147,18 @@
   .wm-poster-join {
     flex-direction: row;
     border-color: #000;
+    margin: 0.5rem 0;
+    padding: 0.5rem 0;
   }
   .wm-poster-cells {
     grid-template-columns: 1fr 1fr;
+  }
+  .wm-poster-stats {
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+  }
+  .wm-poster-stat {
+    padding: 0.15rem 0.5rem;
   }
   .wm-poster-url {
     margin: 0.5rem 0 0;
