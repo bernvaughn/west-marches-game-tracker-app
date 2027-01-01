@@ -53,7 +53,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Hit die on the twelve SRD classes | 2026-12-18 (U740) | `seed_srd_features --all --apply` | `srd_hit_dice` |
 | Walking speed on SRD species | 2026-12-20 (U831) | `seed_srd_features --all --apply` | `srd_species_speeds` |
 | Size on SRD species | 2026-12-21 (U846) | `seed_srd_features --all --apply` | `srd_species_sizes` |
-| Usual height and weight on species | 2026-12-31 (U2415) | `seed_srd_features --all --apply` | `srd_species_appearance` |
+| Usual height and weight on species | 2026-12-31 ([#2415](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/2415)) | `seed_srd_features --all --apply` | `srd_species_appearance` |
 | Weapon mastery choices on SRD Weapon Mastery features | 2026-12-21 (U857) | `seed_srd_features --all --apply` | `srd_weapon_mastery` |
 | Weapon training on SRD multiclass traits (both editions) and 2014 Dwarven Combat Training and High Elf weapon training | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_multiclass_weapon_training` |
 | Weapon training on the 2014 SRD class Proficiencies features | 2026-12-24 (U837) | `seed_srd_features --all --apply` | `srd_weapon_training_2014` |
@@ -68,7 +68,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | American spelling ("armor") in the 2014 starting equipment template description | 2026-12-25 (U366) | `fix_american_spelling --all --apply` | `american_spelling_2014_kit` |
 | SRD 5.2.1 pack contents; the Bell costs 1 GP | 2026-12-18 (U112) | `fix_srd_pack_contents --all --apply` (run after `rename_seeded_items --apply`) | `srd_pack_contents` |
 | Gold instead of the starting kit on the 2024 template | 2026-12-15 (U395) | `seed_gold_options --all --apply` | `gold_options` |
-| Idea prompts for personality traits, ideals, bonds and flaws on the 16 default backgrounds | 2026-12-31 (U2423) | `seed_background_prompts --all --apply` | `background_prompts` |
+| Idea prompts for personality traits, ideals, bonds and flaws on the 16 default backgrounds | 2026-12-31 ([#2423](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/2423)) | `seed_background_prompts --all --apply` | `background_prompts` |
 | Subclass choice on custom classes such as Pugilist | 2026-12-16 (U410) | `seed_subclass_choices --all --apply` (run after `seed_srd_features --all --apply`) | `subclass_choices` |
 | General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` | `shop_departments` |
 | SRD Common magic items: Potion of Healing, Potion of Climbing, Bead of Nourishment | 2026-12-24 (U1265) | `seed_srd_common_magic --all --apply` | `srd_common_magic` |
@@ -84,11 +84,11 @@ Each club can have a record of the catch-up commands it has had. The report list
 DJANGO_DEBUG=1 uv run python manage.py catch_up_report
 ```
 
-For each club with something missing, it prints the club slug. Under it, it prints each missing item and the exact command to run. `--club <slug>` reports on one club. The report writes nothing, skips demo sandbox clubs and always exits 0. A later deploy prints the report after each successful deploy.
+For each club with something missing, it prints the club slug. Under it, it prints each missing item and the exact command to run. `--club <slug>` reports on one club. The report writes nothing, skips demo sandbox clubs and always exits 0. The deploy script prints the report after each successful deploy.
 
 A club is not reported for an entry when it was created on or after the entry's date, when the record has the key, or when the club passes its own check (for example, a club that has an owner).
 
-Each catch-up command will record its own writing run. Later releases add this, command by command. A dry run records nothing.
+Each catch-up command records its own writing run. A dry run records nothing.
 
 ### Enter the history once with `catch_up_mark`
 
@@ -142,6 +142,10 @@ The commands are not all the same, so check this column before you run one:
 | `seed_srd_features` | Dry run | `--apply` |
 | `seed_srd_spells` | Dry run | `--apply` |
 | `seed_srd_feature_spells` | Dry run | `--apply` |
+| `seed_item_armor` | Dry run | `--apply` |
+| `seed_item_weapons` | Dry run | `--apply` |
+| `seed_gold_options` | Dry run | `--apply` |
+| `seed_srd_common_magic` | Dry run | `--apply` |
 | `seed_background_prompts` | Dry run | `--apply` |
 | `seed_subclass_choices` | Dry run | `--apply` |
 | `seed_shop_departments` | Dry run | `--apply` |
@@ -187,7 +191,7 @@ Adds the General Store, run by Mabel Packwell, stocked with the basic adventurin
 
 ### `seed_item_weights (--club <slug> | --all) [--apply]`
 
-Needed for clubs created before 2026-12-10. Clubs from 2026-11-24 only have 15 weights, so they need it too.
+Needed for clubs created before 2026-12-18. Clubs from 2026-11-24 only have 15 weights, so they need it too.
 
 Fills in the SRD weight on seeded items whose weight is blank. It also corrects known stale stacked-item weights (Ball Bearings, Caltrops, Spikes Iron, Crossbow Bolts, Arrows) that were seeded with per-unit weights and weight_units=1. It also corrects Waterskin, Manacles, Pole, Pot Iron, Ram Portable and Bullseye Lantern, and clears the Emblem weight, but only while the row still holds the old seeded value. It never changes a weight that an admin set, other than the listed stale values. `--all` covers every club.
 
@@ -283,7 +287,7 @@ Converts one item to a stacked item. It is not a seed command. Use it for an ite
 
 ### `seed_srd_features (--club <slug> | --all) [--apply]`
 
-Needed for clubs created before 2026-12-14.
+Needed for clubs created before 2026-12-31.
 
 Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, species and backgrounds by name, ignoring case and including archived ones. It adds only what is missing. It never edits an existing entry, with one exception: it changes `class_role` from `any` to `first` on SRD Core Traits. It never creates a class or background. Its one species exception is Goliath: it creates a missing Goliath species (a club that already has one, in any case or archived, keeps it). To drop a species, archive it instead of deleting it, or the next `--apply` brings Goliath back. A renamed option (for example "Fighter" renamed to "Warrior") gets nothing and shows in the "No matching option" list. It also fills blank `effects` on SRD feats, features and options of the same edition, and adds the 2014 "Ability Score Improvement" feat. It never overwrites an effects list a club set. It also fills a blank hit die on classes with an SRD name, in both editions, and never changes a die a club set. It also fills a blank walking speed on species with an SRD name, by the row's edition or the club's, and never changes a speed a club set. It also fills an empty size list on species with an SRD name the same way, and never changes a list a club set. An admin who empties an SRD row's list gets the SRD list back on the next run, as with the number fields. It also fills a blank weapon mastery choice on an unedited SRD feature of the same edition and never changes a choice a club set. Dry run by default; `--apply` writes. Idempotent.
 
@@ -304,6 +308,51 @@ Needed for clubs created before 2026-12-25. Run `seed_srd_spells --all --apply` 
 Adds the SRD 5.2.1 spell grants of species and subclass features (edition 2024): the Elf, Gnome and Tiefling lineages and four subclass lists. It also adds the four land choices of Circle of the Land Spells, each with its grants. It adds grants only to a slot that has none. A slot is one feature with no option, or one option. It never changes or removes a grant a club has. A feature, option or spell the club renamed shows in the "No matching" lines and gets nothing. Dry run by default; `--apply` writes.
 
 A club that already has the `srd_feature_spells` catch-up row is skipped, because a re-run would bring back a slot the club emptied. Use `--force` to run it anyway. With `--force` it adds grants only to empty slots.
+
+
+### `seed_item_armor (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-18.
+
+Fills SRD base AC, Dexterity rule and AC bonus on blank armor and shield items. An item is filled only when its base AC, Dexterity rule and AC bonus are all blank and its name matches an SRD name exactly. Every other matching item is kept. Dry run by default; `--apply` writes.
+
+### `seed_item_weapons (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-24. It also creates the 17 SRD weapons that no starting kit holds.
+
+Fills SRD weapon stats on blank weapon items. An item is filled only when all its weapon fields are blank and its name matches an SRD name exactly. An SRD weapon that no starting kit holds is created when the club has no item of that name. Every other matching item is kept. Dry run by default; `--apply` writes.
+
+### `seed_gold_options (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-15. Run it after `seed_rules_edition_templates --all --apply`, because it skips a club with no "2014 D&D Default" template. A second run refills an amount an admin cleared.
+
+Creates gold options for starting equipment levels on clubs that don't have them. It skips clubs that already have a gold option on their starting equipment level row. Dry run by default; `--apply` writes.
+
+
+### `seed_background_prompts (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-31.
+
+Fills each blank prompt list on backgrounds that match a default name, ignoring case.
+Keeps the club's own text in each list. Safe to run twice.
+
+Dry run by default; `--apply` writes.
+
+### `seed_subclass_choices (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-16. Run it after `seed_srd_features --all --apply`.
+
+Adds the feature "<Class> Subclass" (level 3, subclass choice, one pick, the class's edition) to each class that has no subclass choice. A class with any subclass choice, even a turned-off one, is left alone. A class with an SRD name is left for `seed_srd_features`. Safe to run twice.
+
+Dry run by default; `--apply` writes.
+
+### `seed_srd_common_magic (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-24.
+
+Creates the SRD 5.2.1 Common magic items that the club lacks: Potion of Healing, Potion of Climbing and Bead of Nourishment. A name matches in any case and also matches a retired item. An existing item is never changed. The command adds nothing to a shop and changes no downtime action. Safe to run twice.
+
+Dry run by default; `--apply` writes.
 
 ### `seed_shop_departments (--club <slug> | --all) [--apply]`
 
@@ -334,8 +383,24 @@ Lists every club with no owner and, with `--apply`, makes the account with that 
 6. `seed_coin_bags --club <slug>`, then again with `--apply`
 7. `seed_item_tags --club <slug>`, then again with `--apply`
 8. `seed_enchantments --club <slug>`, then again with `--apply`
-9. `seed_srd_features --club <slug>`, then again with `--apply`
-10. `seed_shop_departments --club <slug>`, then again with `--apply`
+9. `seed_rules_edition_templates --club <slug>`, then again with `--apply`
+10. `fix_srd_prices_and_2014_kits --club <slug>`, then again with `--apply`
+11. `fix_srd_quarterstaff_and_tools --club <slug>`, then again with `--apply`
+12. `fix_srd_2014_kit_lines --club <slug>`, then again with `--apply`
+13. `fix_srd_kit_options --club <slug>`, then again with `--apply`
+14. `fix_american_spelling --club <slug>`, then again with `--apply`
+15. `fix_srd_pack_contents --club <slug>`, then again with `--apply`
+16. `seed_gold_options --club <slug>`, then again with `--apply`
+17. `seed_item_armor --club <slug>`, then again with `--apply`
+18. `seed_item_weapons --club <slug>`, then again with `--apply`
+19. `seed_srd_common_magic --club <slug>`, then again with `--apply`
+20. `seed_srd_features --club <slug>`, then again with `--apply`
+21. `seed_subclass_choices --club <slug>`, then again with `--apply`
+22. `seed_background_prompts --club <slug>`, then again with `--apply`
+23. `seed_srd_spells --club <slug>`, then again with `--apply`
+24. `seed_srd_feature_spells --club <slug>`, then again with `--apply`
+25. `seed_shop_departments --club <slug>`, then again with `--apply`
+26. `assign_club_owners --owner <email>`, then again with `--apply` (site-wide, no `--club`)
 
 Preview each dry run before you apply it.
 
@@ -343,16 +408,3 @@ Preview each dry run before you apply it.
 
 - `seed_demo` creates the local demo club with known logins and a known agent token. Never run it on a hosted site.
 - The mail and prune commands (`send_queued_email`, `run_mail_jobs`, `prune_email`, `prune_notices`) are operations, not seeding. See [DEPLOY.md](DEPLOY.md#9-sending-email).
-
-### `seed_background_prompts (--club <slug> | --all) [--apply]`
-
-Fills each blank prompt list on backgrounds that match a default name, ignoring case.
-Keeps the club's own text in each list. Safe to run twice.
-
-### `seed_subclass_choices (--club <slug> | --all) [--apply]`
-
-Adds the feature "<Class> Subclass" (level 3, subclass choice, one pick, the class's edition) to each class that has no subclass choice. A class with any subclass choice, even a turned-off one, is left alone. A class with an SRD name is left for `seed_srd_features`. Run it after `seed_srd_features --all --apply`. Safe to run twice.
-
-### `seed_srd_common_magic (--club <slug> | --all) [--apply]`
-
-Creates the SRD 5.2.1 Common magic items that the club lacks: Potion of Healing, Potion of Climbing and Bead of Nourishment. A name matches in any case and also matches a retired item. An existing item is never changed. The command adds nothing to a shop and changes no downtime action. Safe to run twice.
