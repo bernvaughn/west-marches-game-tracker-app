@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Cleared held points{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url 'accounts:club_settings' club.slug as settings_url %}
+{% include "components/page_header.html" with title="Cleared held points" subtitle="These points were cleared when a club admin chose not to pay them. They cannot be paid back here." back_url=settings_url back_label="Back to club settings" %}
+
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Cleared points" %}
+{% for record in page %}
+<div class="mb-3 text-break" data-cleared-record>
+  <strong>{% if record.points < 0 %}{{ record.character_name }}: correction of {{ record.points_abs }} point{{ record.points_abs|pluralize }}{% else %}{{ record.character_name }}: {{ record.points }} point{{ record.points|pluralize }}{% endif %}</strong>
+  <div>{{ record.reason }}</div>
+  <div class="text-muted small">Cleared by {{ record.cleared_by_label }} on {{ record.cleared_local|date:"DATETIME_FORMAT" }}</div>
+</div>
+{% empty %}
+{% include "components/empty_state.html" with text="No held points were cleared." icon="inbox" %}
+{% endfor %}
+{% if page.has_other_pages %}
+<p class="mb-0">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Newer</a>{% endif %}
+  Page {{ page.number }} of {{ page.paginator.num_pages }}
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Older</a>{% endif %}
+</p>
+{% endif %}
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}

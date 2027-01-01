@@ -1055,6 +1055,7 @@ def _build_pages() -> list[Page]:
         # accounts club settings
         P("accounts-club-settings", "gm", _c("accounts:club_settings")),
         P("accounts-plan-use", "gm", _c("accounts:club_plan_use")),
+        P("accounts-cleared-points", "gm", _c("accounts:club_cleared_points")),
         # Mail preferences (E8)
         P("mail:preferences", "alice", _c("mail:preferences"), widths=BOTH),
         # characters
