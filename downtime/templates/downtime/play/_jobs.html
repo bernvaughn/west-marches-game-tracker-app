@@ -6,13 +6,17 @@
   <ul class="wm-chalk-list">
     {% for card in cards %}
     <li class="wm-chalk-job">
-      <h3>{{ card.action.name }}</h3>
+      {% if not single %}<h3><a href="{{ card.detail_url }}">{{ card.action.name }}</a></h3>{% endif %}
       {% include "downtime/play/_card_action.html" %}
       {% if card.action.description %}<p>{{ card.action.description|linebreaksbr }}</p>{% endif %}
       <p>Cost: <strong>{{ card.action.cost }}</strong> point{{ card.action.cost|pluralize }}</p>
       {% if card.done_this_week %}<p class="text-muted" role="status">Done this week</p>{% elif card.left_this_week %}<p class="text-muted">{{ card.left_this_week }} left this week</p>{% endif %}
       {% if card.is_adventure %}
-        {% if not adventures_allowed %}
+        {% if card.starts_on %}
+          <p class="wm-sheet-note" role="status">Starts on {{ card.starts_on|date }}.</p>
+        {% elif card.staff_note %}
+          <p class="wm-sheet-note" role="status">{{ card.staff_note }}</p>
+        {% elif not adventures_allowed %}
           <p class="wm-sheet-note">{% include "components/badge.html" with status="warning" text="Needs Plus" %}</p>
         {% elif not character %}
           <p class="wm-sheet-note" role="status">You have no character.</p>
@@ -30,11 +34,19 @@
         {% if card.awards_summary %}
           {% include "downtime/play/_card_awards.html" with awards=card.awards_summary action_name=card.action.name %}
         {% endif %}
+      {% elif card.starts_on %}
+      <p class="wm-sheet-note" role="status">Starts on {{ card.starts_on|date }}.</p>
+      {% elif card.staff_note %}
+      <p class="wm-sheet-note" role="status">{{ card.staff_note }}</p>
+      {% elif not card.has_plain %}
+      {% elif not character %}
+      <p class="wm-sheet-note" role="status">You have no character.</p>
       {% elif reason %}
       <p class="wm-sheet-note" role="status">{{ reason }}</p>
       {% elif card.done_this_week %}
       {% else %}
       <form method="post" action="{% url 'downtime:spend' club.slug card.action.pk %}" hx-post="{% url 'downtime:spend' club.slug card.action.pk %}" hx-target="#app-modal .modal-content" hx-disabled-elt="find button" hx-sync="this:drop">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <button class="btn wm-chalk-button" type="submit"{% if card.reason %} disabled aria-describedby="why-{{ card.action.pk }}"{% endif %}>Start<span class="visually-hidden"> {{ card.action.name }}</span></button>
         {% if card.reason %}<span class="text-muted" id="why-{{ card.action.pk }}">{{ card.reason }}</span>{% if can_request_points and card.reason == "Not enough downtime points." %} <a href="{% url 'downtime:request_new' club.slug %}?character={{ character.pk }}">Request points</a>{% endif %}{% endif %}
       </form>

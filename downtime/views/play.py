@@ -3,7 +3,7 @@
 from django.contrib import messages
 from django.db.models import Exists, OuterRef, Q, Sum
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -20,6 +20,7 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.plan_limits import plan_allows
+from core.redirects import safe_next_url
 from core.whats_new import badge, local_day, opened_on, since_day
 from downtime import saving, services
 from downtime.adventure.awards import action_awards, load_entries, load_trees
@@ -153,7 +154,9 @@ def _result_response(request, res, spin=False):
 
 
 def _back_to_play(request):
-    url = reverse("downtime:play", args=[request.club.slug])
+    url = safe_next_url(request, request.POST.get("next")) or reverse(
+        "downtime:play", args=[request.club.slug]
+    )
     return htmx_or_redirect(request, url)
 
 
@@ -185,6 +188,114 @@ def _earn_hint(request, character):
     if session.answered:
         return None
     return {"points": points, "session": session}
+
+
+def _can_request_points(request, character):
+    return bool(
+        character is not None
+        and owns_character(request.user, character)
+        and not (
+            is_club_admin(request.user, request.club) or is_game_master(request.user, request.club)
+        )
+    )
+
+
+def _build_cards(request, character, balance, actions, today):
+    """Build the card dicts that `_jobs.html` shows for `actions`."""
+    entries_by_outcome = load_entries(actions) if actions else {}
+    tree = holdings = tag_ids = None
+    if character and any(a.is_adventure for a in actions):
+        holdings = item_quantities(character)
+        tree = load_trees(actions, entries_by_outcome)
+        tag_ids = held_tag_ids(holdings) if tree.has_tag_gate else None
+    block_reason = life.act_block_reason(character)
+    week_counts = services.starts_this_week(character, actions) if character else {}
+    continuing = set()
+    if character and week_counts:
+        continuing = set(
+            AdventureRun.objects.filter(
+                character=character,
+                result_id=None,
+                action_id__in=[a.pk for a in actions if a.pk in week_counts],
+            ).values_list("action_id", flat=True)
+        )
+
+    club = request.club
+    club_today = local_day(club, timezone.now())
+    membership = getattr(request, "membership", None)
+    since = since_day(membership, club)
+    goal = saving.current_goal(character) if character else None
+    adventures_ok = plan_allows(club, "adventures")
+    cards = []
+    for action in actions:
+        status = action.status_on(today)
+        is_live = status == "live"
+        is_adventure = action.is_adventure
+        has_plain = action.has_plain_entry
+
+        if has_plain and not is_adventure:
+            # Pure plain action - show D10 table
+            rewards = [
+                {"entry": e, "percent": p, "items": list(e.items.all())}
+                for e, p in services.chances(action.plain_rows())
+            ]
+            awards_summary = None
+        elif is_adventure:
+            # Adventure action - show awards summary, no D10 table
+            rewards = []
+            if character:
+                awards_summary = action_awards(
+                    action, character, holdings=holdings, tree=tree, held_tag_ids=tag_ids
+                )
+            else:
+                awards_summary = None
+        else:
+            # Should not happen, but fallback
+            rewards = []
+            awards_summary = None
+
+        # Determine reason for not being able to take the action
+        reason = block_reason
+        left = None
+        if action.pk in week_counts:
+            left = max(action.per_week_limit - week_counts[action.pk], 0)
+        done = left == 0
+        if not reason and done:
+            reason = "Done this week."
+        if not reason and balance is not None and balance < action.cost:
+            reason = "Not enough downtime points."
+        cards.append(
+            {
+                "action": action,
+                "rewards": rewards,
+                "reason": reason,
+                "left_this_week": left,
+                "done_this_week": done,
+                "continuing": action.pk in continuing,
+                "awards_summary": awards_summary,
+                "is_adventure": is_adventure,
+                "has_plain": has_plain,
+                "is_live": is_live,
+                "status": status,
+                "starts_on": action.start_date if status == "upcoming" else None,
+                "detail_url": reverse("downtime:action", args=[club.slug, action.pk]),
+                "saving": goal is not None and goal.action_id == action.pk,
+                "can_save": bool(
+                    character
+                    and not block_reason
+                    and is_live
+                    and (has_plain or (is_adventure and adventures_ok))
+                ),
+                "whats_new_badge": (
+                    badge(opened_on(action, club), action.end_date, since, club_today)
+                    if is_live
+                    else None
+                ),
+                "find_in_town_url": reverse("shops:index", args=[request.club.slug])
+                + f"#town-downtime-{action.pk}",
+            }
+        )
+    return cards
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -244,95 +355,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             want_adventure = types[0] == "adventure"
             actions = [a for a in actions if a.is_adventure == want_adventure]
 
-        entries_by_outcome = load_entries(actions) if actions else {}
-        tree = holdings = tag_ids = None
-        if character and any(a.is_adventure for a in actions):
-            holdings = item_quantities(character)
-            tree = load_trees(actions, entries_by_outcome)
-            tag_ids = held_tag_ids(holdings) if tree.has_tag_gate else None
-        block_reason = life.act_block_reason(character)
-        week_counts = services.starts_this_week(character, actions) if character else {}
-        continuing = set()
-        if character and week_counts:
-            continuing = set(
-                AdventureRun.objects.filter(
-                    character=character,
-                    result_id=None,
-                    action_id__in=[a.pk for a in actions if a.pk in week_counts],
-                ).values_list("action_id", flat=True)
-            )
-
-        club = request.club
-        club_today = local_day(club, timezone.now())
-        membership = getattr(request, "membership", None)
-        since = since_day(membership, club)
-        goal = saving.current_goal(character) if character else None
-        adventures_ok = plan_allows(club, "adventures")
-        cards = []
-        for action in actions:
-            is_live = action.is_live_on(today)
-            is_adventure = action.is_adventure
-            has_plain = action.has_plain_entry
-
-            if has_plain and not is_adventure:
-                # Pure plain action - show D10 table
-                rewards = [
-                    {"entry": e, "percent": p, "items": list(e.items.all())}
-                    for e, p in services.chances(action.plain_rows())
-                ]
-                awards_summary = None
-            elif is_adventure:
-                # Adventure action - show awards summary, no D10 table
-                rewards = []
-                if character:
-                    awards_summary = action_awards(
-                        action, character, holdings=holdings, tree=tree, held_tag_ids=tag_ids
-                    )
-                else:
-                    awards_summary = None
-            else:
-                # Should not happen, but fallback
-                rewards = []
-                awards_summary = None
-
-            # Determine reason for not being able to take the action
-            reason = block_reason
-            left = None
-            if action.pk in week_counts:
-                left = max(action.per_week_limit - week_counts[action.pk], 0)
-            done = left == 0
-            if not reason and done:
-                reason = "Done this week."
-            if not reason and balance is not None and balance < action.cost:
-                reason = "Not enough downtime points."
-            cards.append(
-                {
-                    "action": action,
-                    "rewards": rewards,
-                    "reason": reason,
-                    "left_this_week": left,
-                    "done_this_week": done,
-                    "continuing": action.pk in continuing,
-                    "awards_summary": awards_summary,
-                    "is_adventure": is_adventure,
-                    "has_plain": has_plain,
-                    "is_live": is_live,
-                    "saving": goal is not None and goal.action_id == action.pk,
-                    "can_save": bool(
-                        character
-                        and not block_reason
-                        and is_live
-                        and (has_plain or (is_adventure and adventures_ok))
-                    ),
-                    "whats_new_badge": (
-                        badge(opened_on(action, club), action.end_date, since, club_today)
-                        if is_live
-                        else None
-                    ),
-                    "find_in_town_url": reverse("shops:index", args=[request.club.slug])
-                    + f"#town-downtime-{action.pk}",
-                }
-            )
+        cards = _build_cards(request, character, balance, actions, today)
         ctx = {
             "cards": cards,
             "character": character,
@@ -351,14 +374,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "is_htmx": is_htmx(request),
             "adventures_allowed": plan_allows(request.club, "adventures"),
             "earn_hint": None if is_htmx(request) else _earn_hint(request, character),
-            "can_request_points": bool(
-                character is not None
-                and owns_character(request.user, character)
-                and not (
-                    is_club_admin(request.user, request.club)
-                    or is_game_master(request.user, request.club)
-                )
-            ),
+            "can_request_points": _can_request_points(request, character),
         }
         return render_modal_or_page(
             request,
@@ -366,6 +382,72 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "downtime/play/index.html",
             ctx,
         )
+
+
+@method_decorator(club_member_required, name="dispatch")
+class ActionView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
+    """One downtime action: the same card as the list, on its own page."""
+
+    def get(self, request, club_slug, pk):
+        today = timezone.localdate()
+        action = get_object_or_404(
+            self.get_club_queryset(DowntimeAction).with_play_flags(), pk=pk
+        )
+        staff = is_club_admin(request.user, request.club) or is_game_master(
+            request.user, request.club
+        )
+        character = self.get_selected_character()
+        status = action.status_on(today)
+        has_rewards = action.has_plain_entry or action.has_root_prompt
+        if not staff and not self._player_may_see(action, character, status, has_rewards):
+            raise Http404
+        char_ctx = self.get_character_context(character)
+        balance = char_ctx["downtime_balance"] if character else None
+        card = _build_cards(request, character, balance, [action], today)[0]
+        if staff and status == "ended":
+            card["staff_note"] = "Ended"
+        elif staff and status == "held":
+            card["staff_note"] = "Waits for a club goal"
+        list_url = reverse("downtime:play", args=[club_slug])
+        back_url = reverse("shops:index", args=[club_slug])
+        if status == "live":
+            back_url += f"#town-downtime-{action.pk}"
+        secondary = [{"url": list_url, "label": "All downtime actions"}]
+        if is_club_admin(request.user, request.club):
+            secondary.append(
+                {
+                    "url": reverse("downtime:action_edit", args=[club_slug, action.pk]),
+                    "label": "Edit action",
+                }
+            )
+        ctx = {
+            "action": action,
+            "cards": [card],
+            "single": True,
+            "character": character,
+            "balance": balance,
+            "back_url": back_url,
+            "secondary": secondary,
+            "is_htmx": is_htmx(request),
+            "adventures_allowed": plan_allows(request.club, "adventures"),
+            "earn_hint": None if is_htmx(request) else _earn_hint(request, character),
+            "can_request_points": _can_request_points(request, character),
+        }
+        return render_modal_or_page(
+            request,
+            "downtime/play/_jobs.html",
+            "downtime/play/action.html",
+            ctx,
+        )
+
+    @staticmethod
+    def _player_may_see(action, character, status, has_rewards):
+        """Match the list: live or upcoming with rewards, or an unfinished run here."""
+        if character is not None and AdventureRun.objects.filter(
+            action=action, character=character, result_id=None
+        ).exists():
+            return True
+        return status in ("live", "upcoming") and has_rewards
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -418,6 +500,7 @@ class ReplayView(ClubScopedMixin, PermissionMixin, View):
 
 play_urls = [
     path("", PlayView.as_view(), name="play"),
+    path("action/<int:pk>/", ActionView.as_view(), name="action"),
     path("spend/<int:pk>/", SpendView.as_view(), name="spend"),
     path("result/<int:pk>/", ResultView.as_view(), name="result"),
     path("result/<int:pk>/replay/", ReplayView.as_view(), name="replay"),

@@ -1708,6 +1708,7 @@ def _build_pages() -> list[Page]:
         P("downtime-points-award", "gm_only", _c("downtime:points_award")),
         P("downtime-result", "alice", _c("downtime:result", "result.pk")),
         P("downtime-replay", "alice", _c("downtime:replay", "result.pk")),
+        P("downtime-action", "alice", _c("downtime:action", "bakery.pk")),
         P("downtime-action-edit", "gm", _c("downtime:action_edit", "bakery.pk")),
         P("downtime-adventure-builder", "club_admin", _adventure_builder, widths=(390,)),
         P("downtime-agenda-add", "gm", _c("downtime:agenda_add")),
