@@ -567,6 +567,7 @@ class TestOptionSummary:
 
 @pytest.mark.story("U1090")
 class TestNoRulesBackgrounds:
+    @pytest.mark.story("U2464")
     @pytest.mark.parametrize(
         ("role", "label", "line"),
         [

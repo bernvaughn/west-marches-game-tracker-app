@@ -209,7 +209,7 @@ def test_background_with_no_rules_data_is_labelled_and_explained(seeded, club_ad
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U1090")
+@pytest.mark.story("U2464")
 @pytest.mark.parametrize("role", ["player", "game_master"])
 def test_plain_wording_for_player_and_game_master(seeded, role, login, request):
     club = seeded

@@ -19,7 +19,7 @@ from starting_equipment.models import (
     StartingEquipmentTemplate,
 )
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U1090")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2464")]
 
 SRD = {"Acolyte", "Criminal", "Sage", "Soldier"}
 
