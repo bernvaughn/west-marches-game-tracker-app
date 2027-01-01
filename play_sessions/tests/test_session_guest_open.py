@@ -17,7 +17,7 @@ from play_sessions.models import (
     SessionWrapup,
 )
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U_PR_")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2445")]
 
 
 def _new_session(club):
