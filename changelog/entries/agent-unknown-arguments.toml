@@ -1,0 +1,4 @@
+summary = "A connected agent that sends a wrong argument name to any tool now gets a refusal that lists the right names. Before, most tools dropped it without a word."
+audience = "gm"
+stories = ["U2483"]
+agent_tools = []

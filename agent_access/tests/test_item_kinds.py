@@ -2256,7 +2256,7 @@ def test_item_update_weight_units_kept_on_stacked(call, call_view, gm_connection
 
 def test_item_update_refuses_weight_units_zero(call, call_view, gm_connection, club, club_admin):
     """propose_item_update refuses weight_units = 0."""
-    item = Item.objects.create(
+    Item.objects.create(
         club=club,
         name="Stacked Item",
         is_stacked=True,
@@ -2278,7 +2278,7 @@ def test_item_update_refuses_weight_units_zero(call, call_view, gm_connection, c
 
 def test_item_update_refuses_non_stacked_wu_20(call, call_view, gm_connection, club, club_admin):
     """propose_item_update refuses a non-stacked item with weight_units other than 1."""
-    item = Item.objects.create(
+    Item.objects.create(
         club=club,
         name="Normal Item",
         is_stacked=False,

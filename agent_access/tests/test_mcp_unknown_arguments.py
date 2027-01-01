@@ -6,7 +6,7 @@ from accounts.features import set_feature
 from agent_access.mcp.server import server
 from agent_access.models import ProposedChange
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("UPRNUM")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2483")]
 
 
 def test_every_tool_schema_forbids_extra_arguments():
