@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load static character_build_tags %}
+{% block title %}{{ action.name }}{% endblock %}
+{% block content %}
+{% include "player_characters/characters/_fanfare_assets.html" %}
+<script src="{% static 'js/downtime_wheel.js' %}" defer></script>
+{% include "components/page_header.html" with title=action.name back_url=back_url back_label="Back to Town" secondary=secondary %}
+{% if not character %}
+{% include "components/alert.html" with text="You need a character to spend downtime points." %}
+{% endif %}
+<div class="wm-chalkboard">
+  <div class="wm-chalk-header">
+    <span class="wm-chalk-hourglass" aria-hidden="true">{% include "components/icon.html" with name="hourglass-split" %}</span>
+    <h2>Downtime action</h2>
+    {% if character %}<p id="downtime-balance" class="wm-chalk-balance wm-downtime-balance">{{ character.name }} has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>{% endif %}
+  </div>
+  {% if earn_hint %}<p id="downtime-earn" class="text-muted">{% include "downtime/play/_earn_hint.html" %}</p>{% endif %}
+  {% if character %}{% build_choices_count character %}{% endif %}
+  <div id="downtime-balance-trigger"
+       hx-get="{% url 'downtime:action' club.slug action.pk %}"
+       hx-trigger="downtimeSpent from:body"
+       hx-target="#downtime-jobs"
+       hx-swap="outerHTML"
+       hidden></div>
+{% include "downtime/play/_jobs.html" with single=True %}
+</div>
+{% endblock %}

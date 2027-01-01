@@ -1,0 +1,3 @@
+summary = "Each downtime action now has its own page. An upcoming action shows the day it starts instead of a Start button."
+audience = "everyone"
+stories = ["U2467"]

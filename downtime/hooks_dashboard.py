@@ -70,7 +70,7 @@ class SavingDashboardProvider(BaseDashboardProvider):
             "have": min(balance, action.cost),
             "cost": action.cost,
             "done_this_week": left == 0,
-            "play_url": reverse("downtime:play", args=[club.slug]),
+            "play_url": reverse("downtime:action", args=[club.slug, action.pk]),
             "start_url": start_url,
             "start_modal": start_modal,
         }
