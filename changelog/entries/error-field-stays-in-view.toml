@@ -1,0 +1,3 @@
+summary = "After a failed save on the character edit page, the first field with an error and its error message stay in view instead of scrolling out of sight."
+audience = "everyone"
+stories = ["U248104"]
