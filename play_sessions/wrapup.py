@@ -15,7 +15,11 @@ from map.models import HexMap, Location, LocationCredit
 from map.services import add_to_credit, record_visits
 from play_sessions.core import to_club_local
 from play_sessions.models import PlaySession, SessionTable, SessionWrapup, WrapupXP
-from play_sessions.services_attendance import SeatTaken, save_table_attendance
+from play_sessions.services_attendance import (
+    SeatTaken,
+    active_characters,
+    save_table_attendance,
+)
 from play_sessions.tables import default_table, table_characters, table_wrapup
 from player_characters.models import Character
 
@@ -111,6 +115,15 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
         with transaction.atomic():
             # Attendance: if data.played not empty, save attendance
             if data.played:
+                seated = table_characters(table).exclude(pk__in=[c.pk for c in data.played])
+                active_pks = {c.pk for c in active_characters(club, session)}
+                missing = [c for c in seated if c.pk in active_pks]
+                if missing:
+                    names = ", ".join(str(c) for c in missing)
+                    raise WrapupError(
+                        f"{names} is seated at this table but is not on this form. "
+                        "Reload the page and check who played."
+                    )
                 played_pks = {c.pk for c, p in data.played.items() if p}
                 try:
                     save_table_attendance(table, played_pks, by, also_ids=data.also_ids)

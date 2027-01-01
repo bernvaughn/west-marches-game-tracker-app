@@ -438,7 +438,7 @@ class WrapupForm(forms.Form):
         self.line_initial = line_initial
         self.prefill = prefill
         elsewhere = self._seated_elsewhere()
-        for group in attendance_rows(session, club):
+        for group in attendance_rows(session, club, also_member_ids=self._seated_owner_ids()):
             for entry in group["characters"]:
                 if entry["character"].pk not in elsewhere:
                     self._add_row(entry["character"], group["player_name"], entry["checked"])
@@ -556,6 +556,21 @@ class WrapupForm(forms.Form):
         row = WrapupRow(char, player_name, self)
         row.not_yes = not_yes
         self.rows.append(row)
+
+    def _seated_here(self):
+        """Played rows seated at this table. The club table also holds rows with no table."""
+        rows = SessionAttendance.objects.filter(session=self.session, played=True)
+        if self.table.is_default:
+            return rows.filter(Q(table__isnull=True) | Q(table=self.table))
+        return rows.filter(table=self.table)
+
+    def _seated_owner_ids(self):
+        """Members who own a character seated here, whatever they answered."""
+        return set(
+            self._seated_here()
+            .exclude(character__owner__isnull=True)
+            .values_list("character__owner_id", flat=True)
+        )
 
     def _seated_elsewhere(self):
         """Pks of characters who played at another table of this session."""
@@ -753,6 +768,7 @@ class WrapupForm(forms.Form):
             self.add_error(None, NOT_MARKED)
         elif not any(cleaned.get(f"c{pk}-played") for pk in self.characters):
             self.add_error(None, NO_ONE_PLAYED)
+        self._check_seated_present()
         if any(not formset.is_valid() for formset in self.formsets.values()):
             self.add_error(None, FIX_ROWS)
         if self.split_missing:
@@ -761,6 +777,17 @@ class WrapupForm(forms.Form):
             self._clean_visits(cleaned)
         self._check_splits(cleaned)
         return cleaned
+
+    def _check_seated_present(self):
+        """A seated character whose row is missing from the posted page stops the save."""
+        seated = set(self._seated_here().values_list("character_id", flat=True))
+        for pk in sorted(seated & set(self.characters)):
+            if f"items_{pk}-TOTAL_FORMS" not in self.data:
+                self.add_error(
+                    None,
+                    f"{self.characters[pk]} is seated at this table but is not on the page "
+                    "you sent. Reload the page and check who played.",
+                )
 
     def _check_splits(self, cleaned):
         """Shares of the characters who played may not add up to more than a parcel holds."""
