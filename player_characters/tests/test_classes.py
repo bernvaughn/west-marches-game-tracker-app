@@ -231,7 +231,7 @@ def test_prefetch_classes_fixed_queries(
         return [classes.class_summary(c) for c in classes.prefetch_classes(Character.objects.all())]
 
     make(1)
-    with django_assert_num_queries(2) as ctx:
+    with django_assert_num_queries(3) as ctx:
         run()
     count = len(ctx.captured_queries)
     make(2)

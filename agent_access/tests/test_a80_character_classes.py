@@ -119,3 +119,29 @@ def test_list_characters_query_count_fixed(
     add(4)
     with django_assert_max_num_queries(len(small.captured_queries)):
         sc(mcp, secret, "list_characters")
+
+
+@pytest.mark.story("U2487")
+def test_class_summary_shows_subclass(mcp, gm_connection, character, char_class):
+    from character_build.models import CharacterChoice
+    from character_options.models import OptionFeature, Subclass
+
+    character.class_option = char_class
+    character.char_class = "Fighter"
+    character.level = 3
+    character.save()
+    sub = Subclass.objects.create(club=character.club, character_class=char_class, name="Champion")
+    feature = OptionFeature.objects.create(
+        club=character.club,
+        character_class=char_class,
+        name="Archetype",
+        level=3,
+        choice_kind="subclass",
+        choice_count=1,
+    )
+    CharacterChoice.objects.create(character=character, feature=feature, slot=0, subclass=sub)
+    data = sc(mcp, gm_connection[1], "get_character", character_id=character.pk)
+    assert data["class_summary"] == "Fighter (Champion)"
+    assert data["char_class"] == "Fighter"
+    rows = sc(mcp, gm_connection[1], "list_characters")["characters"]
+    assert [r["class_summary"] for r in rows if r["id"] == character.pk] == ["Fighter (Champion)"]

@@ -11,7 +11,7 @@ from items.models import Item
 from ledger.coins import format_coins
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import coin_balance, item_quantities
-from player_characters.classes import class_rows, class_summary, prefetch_classes
+from player_characters.classes import class_rows, class_summary_with_subclass, prefetch_classes
 from player_characters.models import PERSONALITY_FIELDS, Character
 
 from .paging import paginate
@@ -56,7 +56,9 @@ def get_character(
     - `classes` = every class, first class first: `{class_id, class_name, level,
       is_first}`. `class_id` is null for a custom first class. `level` is null when
       the total level is blank. `class_summary` is the first class name for a single
-      class, "Fighter 3 / Wizard 2" for several, and "" when there is no class.
+      class, "Fighter 3 / Wizard 2" for several, and "" when there is no class. A picked
+      subclass shows in brackets after its class, for example "Barbarian (Path of the
+      World Tree)". `char_class` and `classes[].class_name` stay the plain class name.
     - `coins` (int copper), `coins_formatted` (formatted via format_coins).
     - `items` = list of `{item_id, item_name, quantity}` for items with quantity > 0,
       sorted by item name then id. Armor, shields and weapons add `trained` (true, false
@@ -186,7 +188,7 @@ def get_character(
             }
             for r in class_rows(character)
         ],
-        "class_summary": class_summary(character),
+        "class_summary": class_summary_with_subclass(character),
         "species": character.species,
         "background": character.background,
         "coins": coins,

@@ -353,7 +353,7 @@ def test_query_count_is_flat_with_worked_numbers(client, setup):
         _rich_characters(club, session, n, tag)
         counts.append(_count(client, url))
     assert counts[0] == counts[1]
-    assert counts[1] <= 30
+    assert counts[1] <= 31
 
 
 @pytest.mark.story(U717)

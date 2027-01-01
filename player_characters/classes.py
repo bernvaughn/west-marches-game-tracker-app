@@ -117,13 +117,65 @@ def class_summary(character):
     return " / ".join(f"{r.name} {r.level}" for r in class_rows(character))
 
 
+def _subclass_picks(character):
+    """Subclass picks of the character (uses the prefetch when present)."""
+    picks = getattr(character, "_subclass_picks", None)
+    if picks is not None:
+        return picks
+    if character.pk is None:
+        return ()
+    from character_build.models import CharacterChoice
+
+    def load():
+        return tuple(
+            CharacterChoice.objects.filter(character=character, subclass__isnull=False)
+            .select_related("subclass")
+            .order_by("chosen_at", "pk")
+        )
+
+    return request_memo.memo(("classes._subclass_picks", character.pk), load)
+
+
+def class_summary_with_subclass(character):
+    """Return the class text with each subclass in brackets after its class.
+
+    Same as ``class_summary`` when no subclass is picked.
+    """
+    plain = class_summary(character)
+    if not plain:
+        return plain
+    newest = {}
+    for pick in sorted(_subclass_picks(character), key=lambda p: (p.chosen_at, p.pk)):
+        newest[pick.subclass.character_class_id] = pick.subclass.name
+    if not newest:
+        return plain
+    rows = class_rows(character)
+    multi = len(rows) > 1
+
+    def text(row):
+        name = newest.get(row.character_class.pk) if row.character_class is not None else None
+        label = f"{row.name} {row.level}" if multi else row.name
+        return f"{label} ({name})" if name else label
+
+    return " / ".join(text(r) for r in rows)
+
+
 def prefetch_classes(queryset):
     """Load the data ``class_rows`` needs in a fixed number of queries."""
+    from character_build.models import CharacterChoice
+
     return queryset.select_related("class_option").prefetch_related(
         Prefetch(
             "added_classes",
             queryset=CharacterAddedClass.objects.select_related("character_class"),
-        )
+        ),
+        Prefetch(
+            "build_choices",
+            queryset=CharacterChoice.objects.filter(subclass__isnull=False).select_related(
+                "subclass"
+            ),
+            to_attr="_subclass_picks",
+        ),
     )
 
 

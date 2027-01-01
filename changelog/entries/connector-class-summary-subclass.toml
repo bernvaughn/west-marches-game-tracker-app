@@ -1,0 +1,4 @@
+summary = "An agent now sees a character's subclass in brackets after the class, for example Barbarian (Path of the World Tree)."
+audience = "everyone"
+stories = ["U2487"]
+agent_fields = ["list_characters.class_summary", "get_character.class_summary"]
