@@ -314,7 +314,9 @@ def test_get_character_query_count_bounded(
     # Note: authentication adds ~5 queries; tool itself uses ~9 queries
     # 24 = 20 + 3 for worn_state (AC method, worn marks, held items); +1 for hit point rows
     #      + 1 for the latest ability roll (build.abilities).
-    with django_assert_max_num_queries(27):  # +1 for the hit point rule, +1 for the viewer check
+    with django_assert_max_num_queries(
+        28
+    ):  # +1 for the hit point rule, +1 viewer check, +1 subclass picks
         sc(mcp, secret, "get_character", character_id=char.pk, limit=50)
 
 
