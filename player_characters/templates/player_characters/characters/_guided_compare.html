@@ -4,7 +4,7 @@
     {% for item in lst.items %}
     <li class="wm-compare-row">
       <div class="wm-compare-text">
-        <strong>{{ item.name }}</strong>{% if item.easy %} <span class="badge text-bg-success">Easy to start</span>{% endif %}
+        <strong>{{ item.name }}</strong>{% if item.easy %} {% include "components/badge.html" with status="success" text="Easy to start" %}{% endif %}
         {% if item.summary %}<div class="text-muted small">{{ item.summary }}</div>{% endif %}
       </div>
       <button type="button" class="btn btn-outline-primary btn-sm wm-compare-pick" hidden data-pick-for="{{ lst.select_id }}" data-pick-value="{{ item.value }}" aria-label="Pick {{ item.name }}">Pick</button>
