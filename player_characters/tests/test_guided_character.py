@@ -1,5 +1,7 @@
 """Guided first character: two short steps that end on the starting gear."""
 
+import re
+
 import pytest
 from django.test import override_settings
 from django.urls import reverse
@@ -565,7 +567,16 @@ class TestOptionSummary:
 
 @pytest.mark.story("U1090")
 class TestNoRulesBackgrounds:
-    def test_option_is_labelled_and_summary_map_has_the_line(self, club, login, player):
+    @pytest.mark.story("U2464")
+    @pytest.mark.parametrize(
+        ("role", "label", "line"),
+        [
+            ("player", "adds no bonuses", "adds no bonuses here"),
+            ("game_master", "adds no bonuses", "adds no bonuses here"),
+            ("club_admin", "no rules data", "has no rules data here"),
+        ],
+    )
+    def test_wording_and_order_by_role(self, club, login, request, role, label, line):
         from character_options.models import Background
         from character_options.services import seed_default_options
         from character_options.srd_seed import seed_srd_features
@@ -573,7 +584,29 @@ class TestNoRulesBackgrounds:
         seed_default_options(club)
         seed_srd_features(club, editions=("2024",))
         Background.objects.filter(club=club, name="Guard").update(summary="")
-        response = login(player).get(guided_details_url(club), {"name": "Aria"})
+        response = login(request.getfixturevalue(role)).get(
+            guided_details_url(club), {"name": "Aria"}
+        )
+        html = response.content.decode()
+        assert f">Guard ({label})<" in html
+        if role != "club_admin":
+            assert "rules data" not in html
+        assert line in response.context["option_summaries"]["id_background"]["Guard"]
+        labels = re.findall(r"<option[^>]*>([^<]*)</option>", html)
+        assert labels.index("Soldier") < labels.index(f"Artisan ({label})")
+        assert labels.index(f"Wayfarer ({label})") < labels.index("Other", labels.index("Soldier"))
+        flagged = [i for i, text in enumerate(labels) if text.endswith(f"({label})")]
+        assert flagged == list(range(flagged[0], flagged[-1] + 1))
+
+    def test_option_is_labelled_and_summary_map_has_the_line(self, club, login, club_admin):
+        from character_options.models import Background
+        from character_options.services import seed_default_options
+        from character_options.srd_seed import seed_srd_features
+
+        seed_default_options(club)
+        seed_srd_features(club, editions=("2024",))
+        Background.objects.filter(club=club, name="Guard").update(summary="")
+        response = login(club_admin).get(guided_details_url(club), {"name": "Aria"})
         html = response.content.decode()
         assert ">Guard (no rules data)<" in html
         assert ">Acolyte (no rules data)<" not in html

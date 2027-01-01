@@ -8,7 +8,7 @@ from character_build.ability_methods import BASE_LABELS, METHOD_LABELS, POINT_RA
 from character_build.ability_scores import rules_for
 from character_build.forms_abilities import AssignForm
 from character_options import movement
-from character_options.background_notes import NO_RULES_LABEL, no_rules_notes
+from character_options.background_notes import no_rules_label, no_rules_notes
 from character_options.background_prompts import GENERAL_PROMPTS, prompts_for
 from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
@@ -73,7 +73,7 @@ def _option_records(model, club, current_value, edition):
     return qs.order_by("sort_order", "name").distinct()
 
 
-def _option_choices(model, club, current_value=None, edition=None, unruled=None):
+def _option_choices(model, club, current_value=None, edition=None, unruled=None, club_admin=False):
     """Build choices for a club-scoped option field.
 
     Includes active records, plus the current record even if archived.
@@ -81,20 +81,24 @@ def _option_choices(model, club, current_value=None, edition=None, unruled=None)
     """
     qs = _option_records(model, club, current_value, edition)
     if unruled is None:
-        unruled = no_rules_notes(club, edition) if model is Background else {}
-    return _option_labels(qs, unruled)
+        unruled = no_rules_notes(club, edition, club_admin) if model is Background else {}
+    return _option_labels(qs, unruled, club_admin)
 
 
-def _option_labels(records, unruled):
+def _option_labels(records, unruled, club_admin=False):
+    """Return (name, label) choices; rows with no rules data come last, each group in order."""
     choices = []
+    last = []
     for obj in records:
         label = obj.name
+        target = choices
         if obj.name in unruled:
-            label = f"{obj.name} {NO_RULES_LABEL}"
+            label = f"{obj.name} {no_rules_label(club_admin)}"
+            target = last
         if not obj.is_active:
             label = f"{obj.name} (archived)"
-        choices.append((obj.name, label))
-    return choices
+        target.append((obj.name, label))
+    return choices + last
 
 
 class PortraitSelect(forms.RadioSelect):
@@ -378,6 +382,7 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
         staff=False,
         membership=None,
         ability_data=None,
+        club_admin=False,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -425,10 +430,10 @@ class CharacterForm(AppearanceFields, forms.ModelForm):
         self.appearance_guides = {
             obj.name: guide for obj in species if (guide := appearance_guide(obj))
         }
-        unruled = no_rules_notes(club, edition)
+        unruled = no_rules_notes(club, edition, club_admin)
         backgrounds = _option_records(Background, club, self.instance.background, edition)
         self.fields["background"].widget.choices = _dropdown_with_other(
-            _option_labels(backgrounds, unruled)
+            _option_labels(backgrounds, unruled, club_admin)
         )
         self.prompt_map = {"": GENERAL_PROMPTS, **{bg.name: prompts_for(bg) for bg in backgrounds}}
         self.background_summaries = {"id_background": unruled} if unruled else {}
