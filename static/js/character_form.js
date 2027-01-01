@@ -269,3 +269,32 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   update();
 });
+
+// Size follows the species: none hides it, one shows text, several show a dropdown.
+document.addEventListener("DOMContentLoaded", () => {
+  const data = document.getElementById("size-options");
+  const wrap = document.querySelector("[data-size-field]");
+  const species = document.getElementById("id_species");
+  const select = document.getElementById("id_size");
+  if (!data || !wrap || !species || !select) return;
+  const sizes = JSON.parse(data.textContent);
+  const choice = wrap.querySelector("[data-size-choice]");
+  const one = wrap.querySelector("[data-size-one]");
+  const label = wrap.querySelector("[data-size-label]");
+
+  function update() {
+    const options = sizes[species.value] ?? [];
+    const kept = options.some(([key]) => key === select.value) ? select.value : "";
+    select.replaceChildren(new Option("Pick a size", ""));
+    if (options.length > 1) {
+      for (const [key, text] of options) select.add(new Option(text, key));
+      select.value = kept;
+    }
+    wrap.hidden = options.length === 0;
+    one.hidden = options.length !== 1;
+    choice.hidden = options.length < 2;
+    label.textContent = options.length === 1 ? options[0][1] : "";
+  }
+
+  species.addEventListener("change", update);
+});

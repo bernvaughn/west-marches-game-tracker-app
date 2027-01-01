@@ -164,7 +164,7 @@ def _replace_pending(ctx, mcp_ctx, table, pending, key, cleaned):
     return _serialize(locked, mcp_ctx) | {"created": False, "replaced": True}
 
 
-@agent_tool(feature="sessions", strict_args=True)
+@agent_tool(feature="sessions")
 def withdraw_session_update(ctx, mcp_ctx: Context, update_id: int) -> dict[str, Any]:
     """Withdraw your own pending table update. Only the connection that sent it can.
 
@@ -192,7 +192,7 @@ def withdraw_session_update(ctx, mcp_ctx: Context, update_id: int) -> dict[str, 
     return _serialize(update, mcp_ctx)
 
 
-@agent_tool(feature="sessions", strict_args=True)
+@agent_tool(feature="sessions")
 def propose_session_update(
     ctx,
     mcp_ctx: Context,

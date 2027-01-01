@@ -61,22 +61,32 @@ def test_ticking_a_location_shows_and_hides_its_offer(
         page = context.new_page()
         try:
             page.goto(f"{live_server.url}{url}")
+            watchtower = page.get_by_role("group", name="Locations to credit").get_by_label(
+                "The Old Watchtower"
+            )
+            tile_box = page.get_by_role("group", name="Tiles visited").get_by_label(
+                "The Old Watchtower"
+            )
+            tiles_summary = page.get_by_text("Tiles visited (optional)")
+            tiles_summary.click()  # the tile list sits in a closed details
+            expect(tile_box).to_have_attribute("name", "visited_tiles")
+            tiles_summary.click()
             offer = page.locator(f'[data-offer-location="{tower.pk}"]').filter(
                 has_text="Goblin hoard"
             )
             expect(offer).to_be_hidden()
-            page.get_by_label("The Old Watchtower").check()
+            watchtower.check()
             expect(offer).to_be_visible()
             expect(offer).to_contain_text("The Old Watchtower holds: Goblin hoard")
-            page.get_by_label("The Old Watchtower").uncheck()
+            watchtower.uncheck()
             expect(offer).to_be_hidden()
-            page.get_by_label("The Old Watchtower").check()
+            watchtower.check()
             page.get_by_label("Credit as").select_option("explored")
             page.get_by_role("link", name="Use this parcel Pouch").click()
-            expect(page.get_by_label("The Old Watchtower")).to_be_checked()
+            expect(watchtower).to_be_checked()
             expect(page.get_by_label("Credit as")).to_have_value("explored")
             offer.get_by_role("button", name="Use this parcel").click()
             expect(page.locator("[data-split-block]")).to_contain_text("Goblin hoard")
-            expect(page.get_by_label("The Old Watchtower")).to_be_checked()
+            expect(watchtower).to_be_checked()
         finally:
             browser.close()
