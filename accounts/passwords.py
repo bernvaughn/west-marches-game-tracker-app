@@ -3,6 +3,7 @@ import string
 from datetime import timedelta
 
 from django.contrib.auth import password_validation
+from django.contrib.auth.password_validation import MinimumLengthValidator
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -75,6 +76,34 @@ def get_or_create_member(
             membership.save(update_fields=["is_club_admin", "is_game_master"])
         WhitelistEntry.objects.get_or_create(club=club, email=email)
     return membership, temp
+
+
+class SiteAdminMinimumLengthValidator(MinimumLengthValidator):
+    """Minimum length that is longer for site admins."""
+
+    def __init__(self, min_length=8, site_admin_min_length=12):
+        super().__init__(min_length=min_length)
+        self.site_admin_min_length = site_admin_min_length
+
+    def length_for(self, user=None):
+        if user is not None and getattr(user, "is_superuser", False):
+            return self.site_admin_min_length
+        return self.min_length
+
+    def validate(self, password, user=None):
+        n = self.length_for(user)
+        if len(password) < n:
+            raise ValidationError(
+                _("This password is too short. It must contain at least %(min_length)d characters.")
+                % {"min_length": n},
+                code="password_too_short",
+                params={"min_length": n},
+            )
+
+    def get_help_text(self):
+        return _("Your password must contain at least %(min_length)d characters.") % {
+            "min_length": self.min_length
+        }
 
 
 class ComplexityValidator:
@@ -167,18 +196,14 @@ def save_password_history(user, password):
 RULES_FAILED_MESSAGE = "Your password does not meet the rules marked Not met."
 
 
-def _rules_for_validator(validator):
+def _rules_for_validator(validator, user=None):
     """Return (code, text) pairs for one validator, in display order."""
     name = type(validator).__name__
     if name == "UserAttributeSimilarityValidator":
         return [("password_too_similar", _("Not too close to your email or name."))]
-    if name == "MinimumLengthValidator":
-        return [
-            (
-                "password_too_short",
-                _("At least %(n)d characters.") % {"n": validator.min_length},
-            )
-        ]
+    if isinstance(validator, MinimumLengthValidator):
+        n = validator.length_for(user) if hasattr(validator, "length_for") else validator.min_length
+        return [("password_too_short", _("At least %(n)d characters.") % {"n": n})]
     if name == "CommonPasswordValidator":
         return [("password_too_common", _("Not a common password."))]
     if name == "NumericPasswordValidator":
@@ -200,7 +225,7 @@ def _rules_for_validator(validator):
     return []
 
 
-def password_rules(error=None, validators=None):
+def password_rules(error=None, validators=None, user=None):
     """Return (rules, other_messages) for the password checklist.
 
     Each rule is a dict with `code`, `text` and `met`. `met` is None before a
@@ -211,7 +236,7 @@ def password_rules(error=None, validators=None):
         validators = password_validation.get_default_password_validators()
     rules = []
     for validator in validators:
-        for code, text in _rules_for_validator(validator):
+        for code, text in _rules_for_validator(validator, user):
             rules.append({"code": code, "text": text, "met": None})
     other_messages = []
     if error is not None:
@@ -235,7 +260,7 @@ def check_password_rules(password, user=None, validators=None):
         password_validation.validate_password(password, user, validators)
     except ValidationError as exc:
         error = exc
-    rules, other = password_rules(error, validators)
+    rules, other = password_rules(error, validators, user)
     return rules, other, error is not None
 
 
