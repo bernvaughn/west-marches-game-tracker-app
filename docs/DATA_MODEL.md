@@ -265,7 +265,7 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **Quest**: belongs to a club. Name, description, start date, end date, a limit on total completions in the club, and a limit on completions per character (Q1-Q3). Empty limits mean no limit.
 - **Quest requirement**: an item and a quantity a player must turn in. All requirements must be met in one turn-in, and the items are always used up.
 - **Quest reward**: an item and quantity, or an amount of coins, and downtime_points (downtime points, default 0). A quest can have several.
-- **Quest completion**: a quest, a character, and a date, plus held_downtime_points (downtime points held while downtime is off, default 0). The limits are counted from these. Completing one writes ledger entries for the turn-in and the reward.
+- **Quest completion**: a quest, a character, and a date, plus held_downtime_points (downtime points held while downtime is off, default 0; a club admin pays or clears them at switch-on). The limits are counted from these. Completing one writes ledger entries for the turn-in and the reward.
 
 ### downtime
 
@@ -321,8 +321,8 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **PlayerRSVP**: a member's RSVP to a session. It records the answer (yes, maybe or no), who answered, and when. Each session and member pair is unique. The nullable `points_paid_at` marks when the RSVP qualified for points, including awards held while downtime was off.
 - **SessionAttendance**: a character's attendance at a session. Session, character, played (bool), confirmed_by (User), confirmed_at. Unique per session and character.
 - **AttendanceChange**: append-only history of attendance corrections. Session, character, old_played (nullable), new_played, changed_by (User), changed_at (auto). Extends AppendOnlyModel; update/delete raise error.
-- **SessionAward**: downtime points awarded for attending a session. Session, character, points (positive small int), and held_points (nullable positive small int: target points held while downtime is off, paid on switch-on). Unique per session and character. Used to compute difference on corrections.
-- **SessionRsvpAward** records paid points and any held points per session and character. When downtime comes back on, the hold pays into the downtime ledger as an RSVP award.
+- **SessionAward**: downtime points awarded for attending a session. Session, character, points (positive small int), and held_points (nullable positive small int: target points held while downtime is off, paid or cleared by a club admin at switch-on). Unique per session and character. Used to compute difference on corrections.
+- **SessionRsvpAward** records paid points and any held points per session and character. When downtime comes back on, a club admin pays or clears the hold. A paid hold goes into the downtime ledger as an RSVP award. A cleared hold leaves a `ClearedHeldPoints` record.
 - **SessionSettings** stores per-club settings for play sessions. The relation to Club is one-to-one. New clubs start with 5 attendance points (`award_points`, 0–10). Existing values stay in place. Clubs without a row still default to 0. The RSVP award (`rsvp_points`, 0–10) defaults to 1. Settings also include default_location (200 chars, blank = none; read when a new session form opens or `create_sessions` gets no location), feed_token (64-char, blank until calendar feed creates it). Conditional unique constraint on feed_token where not blank.
 
 All models are club-scoped with `club_path` set and use `ClubScopedManager`. Child tables (RSVP, Attendance, AttendanceChange, Award) use `club_path = "session__club"`.

@@ -100,7 +100,8 @@ class QuestCompletion(models.Model):
     )
     date = models.DateField()
     created = models.DateTimeField(auto_now_add=True)
-    # Downtime points of the reward held while downtime is off, paid on switch-on.
+    # Downtime points of the reward held while downtime is off.
+    # A club admin pays or clears them at switch-on.
     held_downtime_points = models.PositiveIntegerField(default=0)
 
     objects = ClubScopedManager()

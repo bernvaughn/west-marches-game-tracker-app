@@ -63,7 +63,7 @@ FEATURES: tuple[Feature, ...] = (
         hides="Downtime actions, points, agenda, and requests",
         namespaces=("downtime",),
         url_names=(),
-        depends_on="Attendance records kept; points paid when back on",
+        depends_on="Attendance records kept; points held until a club admin pays or clears them",
     ),
     Feature(
         key="map",

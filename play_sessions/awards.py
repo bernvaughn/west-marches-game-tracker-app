@@ -53,9 +53,16 @@ def apply_attendance_awards(sender, session, characters, by, request=None, **kwa
             session, character, award_points, played_map, by, request, notices
         )
 
-    # Downtime is off: the held points will be paid when it comes back on.
+    # Downtime is off: the points are held. A club admin pays or clears them.
     if total_held:
-        notices.append(f"Downtime is off. {total_held} points will be paid when it is back on.")
+        if total_held == 1:
+            held, pay = "1 point is held.", "pay it"
+        else:
+            held, pay = f"{total_held} points are held.", "pay them"
+        notices.append(
+            f"Downtime is off. {held} A club admin chooses whether to {pay} "
+            "when downtime is turned on."
+        )
 
     return notices
 
@@ -63,13 +70,13 @@ def apply_attendance_awards(sender, session, characters, by, request=None, **kwa
 def _sync_character(session, character, award_points, played_map, by, request, notices):
     """Sync a single character's award based on attendance.
 
-    Returns the points held for later catch-up (0 when nothing is held).
+    Returns the points held for later (0 when nothing is held).
     """
     played = played_map.get(character.pk, False)
     wanted = award_points if played else 0
 
-    # Downtime off: record the target and pay nothing. The catch-up receiver
-    # pays the hold when downtime is switched back on.
+    # Downtime off: record the target and pay nothing. The points stay held
+    # until a club admin pays or clears them with downtime.held_points.
     if not feature_enabled(session.club, "downtime"):
         with transaction.atomic():
             award_row, _ = SessionAward.objects.select_for_update().get_or_create(

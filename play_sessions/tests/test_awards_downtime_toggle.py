@@ -83,7 +83,25 @@ class TestHoldWhileOff:
         assert award.points == 0
         assert award.held_points == 3
         # GM notice
-        assert "Downtime is off. 3 points will be paid when it is back on." in _notices(responses)
+        assert (
+            "Downtime is off. 3 points are held. A club admin chooses whether to pay them "
+            "when downtime is turned on."
+        ) in _notices(responses)
+
+    def test_attendance_held_notice_for_one_point(self):
+        club, gm_user, _, _ = _make_club_and_users()
+        SessionSettings.objects.create(club=club, award_points=1)
+        set_feature(club, "downtime", False)
+        session = _make_session(club, gm_user)
+        char1, _ = _make_characters(club, gm_user)
+
+        _attendance(session, char1, played=True, by=gm_user)
+        responses = _send_attendance_saved(session, [char1], gm_user)
+
+        assert (
+            "Downtime is off. 1 point is held. A club admin chooses whether to pay it "
+            "when downtime is turned on."
+        ) in _notices(responses)
 
     def test_no_hold_when_award_points_zero(self):
         club, gm_user, _, _ = _make_club_and_users()
