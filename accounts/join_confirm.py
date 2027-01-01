@@ -124,10 +124,50 @@ def confirm(raw, *, new_password=None):
     return tok
 
 
+def _next_step(request, jr):
+    """Return the session rows, the one button and the club link line for the email."""
+    from django.utils import timezone
+    from django.utils.formats import date_format
+
+    from accounts.features import feature_enabled
+    from play_sessions.core import to_club_local
+    from play_sessions.models import PlaySession
+    from play_sessions.timefmt import format_session_time
+
+    club = jr.club
+    club_url = request.build_absolute_uri(reverse("club_home", args=[club.slug]))
+    session = None
+    if feature_enabled(club, "sessions"):
+        session = (
+            PlaySession.objects.for_club(club)
+            .filter(cancelled=False, starts_at__gt=timezone.now())
+            .order_by("starts_at", "id")
+            .first()
+        )
+    if session is not None:
+        when = format_session_time(session.starts_at, club)
+        if session.ends_at:
+            when = f"{when} - {format_session_time(session.ends_at, club)}"
+        day = date_format(to_club_local(club, session.starts_at), "l, j M Y")
+        rows = [{"label": "Date", "value": f"{day} at {when}"}]
+        if session.location:
+            rows.append({"label": "Location", "value": session.location})
+        url = request.build_absolute_uri(
+            reverse("play_sessions:session_detail", args=[club.slug, session.pk])
+        )
+        return rows, url, "Say if you are coming", True
+    membership = Membership.objects.current().filter(club=club, user=jr.user).first()
+    if membership is None or not membership.characters.exists():
+        url = request.build_absolute_uri(reverse("characters:guided", args=[club.slug]))
+        return [], url, "Make your first character", True
+    return [], club_url, "Open the club", False
+
+
 def email_approved(request, jr):
     """Queue the approval email. Never raises: the approval is already committed."""
     club = jr.club
     try:
+        rows, button_url, button_label, show_club_line = _next_step(request, jr)
         subject, text, html = render_email(
             "join_approved",
             "join_approved",
@@ -136,6 +176,10 @@ def email_approved(request, jr):
                 "club": club,
                 "by_admin": jr.decided_by_id is not None,
                 "club_url": request.build_absolute_uri(reverse("club_home", args=[club.slug])),
+                "detail_rows": rows,
+                "button_url": button_url,
+                "button_label": button_label,
+                "show_club_line": show_club_line,
             },
             club,
         )

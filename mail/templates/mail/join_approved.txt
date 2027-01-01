@@ -1,7 +1,11 @@
 {% autoescape off %}
 {% if by_admin %}A club admin approved your request to join {{ club.name }} on Downtime Market.{% else %}You joined {{ club.name }} on Downtime Market.{% endif %}
-{{ club_url }}
-
+{% for row in detail_rows %}
+{{ row.label }}: {{ row.value }}
+{% endfor %}
+{{ button_label }}: {{ button_url }}
+{% if show_club_line %}Open the club: {{ club_url }}
+{% endif %}
 ---
 {% for line in footer_lines %}
 {{ line }}
