@@ -4,6 +4,7 @@ from django.utils import timezone
 
 from shops.buildings import Building
 
+from . import lookups
 from .base import ChangeInvalid, DiffRow, fail, fmt_value, is_whole
 
 FIELDS = (
@@ -282,7 +283,7 @@ def sync_planned(goal, wanted, current, actor) -> None:
 
 def reward_label(key) -> str:
     kind, pk = key.split(":")
-    target = _model(kind).objects.filter(pk=int(pk)).first()
+    target = lookups.get(_model(kind), int(pk))
     name = target.name if target is not None else f"#{pk}"
     return f"{_kind_label(kind).capitalize()}: {name}"
 
@@ -290,7 +291,7 @@ def reward_label(key) -> str:
 def _item_label(item_id, quantity) -> str:
     from items.models import Item
 
-    item = Item.objects.filter(pk=item_id).first()
+    item = lookups.get(Item, item_id)
     return f"{quantity} x {item.name if item else f'item #{item_id}'}"
 
 

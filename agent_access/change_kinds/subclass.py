@@ -11,7 +11,7 @@ from django.db.models import Max
 from character_options.editions import BOTH, clash_q, covers, edition_label
 from character_options.srd_edits import note_srd_edit
 
-from . import option_feature, register
+from . import lookups, option_feature, register
 from .base import (
     ChangeInvalid,
     ChangeKind,
@@ -65,7 +65,7 @@ def find_subclass(club, subclass_id, *, for_update=False):
 def _find_class(club, class_id):
     from character_options.models import CharacterClass
 
-    return CharacterClass.objects.for_club(club).filter(pk=class_id).first()
+    return lookups.get(CharacterClass, class_id, club)
 
 
 def _check_spell_list_class(club, class_id, value, errors):

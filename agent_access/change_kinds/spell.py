@@ -14,7 +14,7 @@ from django.db.models import Max
 from character_options.editions import BOTH, clash_q, edition_label
 from character_options.srd_edits import note_srd_edit
 
-from . import register
+from . import lookups, register
 from .base import (
     ChangeInvalid,
     ChangeKind,
@@ -249,8 +249,8 @@ def _class_names(ids) -> str:
 
     if not ids:
         return "None"
-    names = dict(CharacterClass.objects.filter(pk__in=ids).values_list("pk", "name"))
-    return ", ".join(names.get(pk, f"#{pk}") for pk in ids)
+    rows = {pk: lookups.get(CharacterClass, pk) for pk in ids}
+    return ", ".join(rows[pk].name if rows[pk] else f"#{pk}" for pk in ids)
 
 
 def _show(key, value) -> str:

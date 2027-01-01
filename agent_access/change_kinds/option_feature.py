@@ -13,7 +13,7 @@ from character_options.editions import BOTH, clash_q, covers, edition_label
 from character_options.srd_edits import note_srd_edit
 from items.weapons import WEAPON_CATEGORIES
 
-from . import register
+from . import lookups, register
 from .base import (
     ChangeInvalid,
     ChangeKind,
@@ -256,7 +256,7 @@ def replace_spells(feature, rows) -> None:
 def spells_text(club, rows) -> str:
     from spells.models import Spell
 
-    spells = Spell.objects.for_club(club).in_bulk(row["spell_id"] for row in rows)
+    spells = {row["spell_id"]: lookups.get(Spell, row["spell_id"], club) for row in rows}
     labels = []
     for row in rows:
         spell = spells.get(row["spell_id"])
@@ -814,7 +814,7 @@ def _source_text(state) -> str:
     label = SOURCE_TYPES[state["source_type"]][2]
     if not state.get("source_id"):
         return f"{label}: {state.get('source_name') or state.get('source_ref', '')}"
-    source = _model(state["source_type"]).objects.filter(pk=state["source_id"]).first()
+    source = lookups.get(_model(state["source_type"]), state["source_id"])
     return f"{label}: {source.name}" if source else f"{label} {state['source_id']}"
 
 
