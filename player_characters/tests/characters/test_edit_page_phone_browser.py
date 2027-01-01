@@ -197,3 +197,81 @@ def test_nothing_scrolls_sideways(live_server, edit, width):
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
+
+
+@pytest.mark.story("U248102")
+@pytest.mark.parametrize(
+    "field_id,value,setup",
+    [
+        pytest.param(
+            "id_height_feet",
+            "7",
+            lambda page: (page.fill("#id_height_feet", ""), page.fill("#id_height_inches", "7")),
+            id="feet",
+        ),
+        pytest.param(
+            "id_level",
+            "99",
+            lambda page: page.evaluate(
+                "document.querySelector('form.wm-edit-form, main form')"
+                ".setAttribute('novalidate','')"
+            ),
+            id="level",
+        ),
+        pytest.param(
+            "id_strength",
+            "99",
+            lambda page: page.evaluate(
+                "document.querySelector('form.wm-edit-form, main form')"
+                ".setAttribute('novalidate','')"
+            ),
+            id="strength",
+        ),
+        pytest.param(
+            "id_weight_lb",
+            "99999",
+            lambda page: page.evaluate(
+                "document.querySelector('form.wm-edit-form, main form')"
+                ".setAttribute('novalidate','')"
+            ),
+            id="weight",
+        ),
+    ],
+)
+def test_errors_are_in_view_after_failed_save(live_server, edit, field_id, value, setup):
+    with sync_playwright() as pw:
+        browser, page = open_page(pw, live_server, edit["cookie"], edit["path"], width=375)
+        try:
+            setup(page)
+            page.fill(f"#{field_id}", value)
+            page.locator(".wm-save-bar button.btn-primary").click()
+            page.wait_for_load_state("networkidle")
+
+            last = page.evaluate("window.scrollY")
+            for _ in range(10):
+                page.wait_for_timeout(200)
+                current = page.evaluate("window.scrollY")
+                if last == current:
+                    break
+                last = current
+
+            field = page.locator(f"#{field_id}")
+            error = page.locator(f"#{field_id}_error")
+            save_bar_top = page.locator(".wm-save-bar").bounding_box()["y"]
+            field_box = field.bounding_box()
+            assert field_box["y"] >= 0
+            assert field_box["y"] + field_box["height"] <= save_bar_top
+            error_box = error.bounding_box()
+            assert error_box["y"] >= 0
+            assert error_box["y"] + error_box["height"] <= save_bar_top
+
+            active_element_id = page.evaluate("document.activeElement.id")
+            assert active_element_id == field_id
+
+            page.evaluate("window.dispatchEvent(new Event('wheel'))")
+            page.evaluate("document.body.style.paddingTop = '300px'")
+            page.wait_for_timeout(300)
+            new_scroll_y = page.evaluate("window.scrollY")
+            assert new_scroll_y == last
+        finally:
+            browser.close()
