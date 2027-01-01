@@ -29,6 +29,9 @@
 {% for w in card.warnings %}
 {% include "components/alert.html" with level="warning" title="Edition warning" text=w %}
 {% endfor %}
+{% if card.target_missing %}
+{% include "components/alert.html" with level="danger" title="Target deleted" text="The item this change updates was deleted. This change cannot be approved. Reject the bundle and ask for a new one." %}
+{% endif %}
 {% if card.preview and card.preview.0 %}
 {% include card.preview.0 with change=card.child preview=card.preview.1 %}
 {% elif not card.preview and not card.grouped %}
@@ -36,7 +39,7 @@
 {% endif %}
 {% if card.waiting %}
 {% include "components/alert.html" with level="warning" title="Waiting for" text=card.waiting|join:", " %}
-{% elif card.status == "pending" %}
+{% elif card.status == "pending" and not card.target_missing %}
   {% if card.feature_off %}
     <p>Waiting: {{ card.feature_off_label }} is off.</p>
   {% else %}
