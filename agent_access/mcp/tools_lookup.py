@@ -21,7 +21,7 @@ from items.models import (
 )
 from items.weights import format_item_weight
 from ledger.coins import format_coins
-from player_characters.classes import class_summary, prefetch_classes
+from player_characters.classes import class_summary_with_subclass, prefetch_classes
 from player_characters.models import Character
 from quests.models import Quest
 
@@ -67,7 +67,8 @@ def list_characters(ctx, search: str = "", include_archived: bool = False) -> di
     returned. Each row has `id`, `name`, `owner_display_name`, `status`
     ("archived", "dead", or "living"), and `died_on` (ISO date or null),
     `level` (total level, may be null) and `class_summary` (for example
-    "Fighter 3 / Wizard 2"; "" with no class).
+    "Fighter 3 / Wizard 2"; "" with no class). A picked subclass shows in
+    brackets after its class, for example "Barbarian (Path of the World Tree)".
     Use the returned `id` in `propose_awards`.
 
     By default archived characters are excluded. Pass `include_archived=true`
@@ -90,7 +91,7 @@ def list_characters(ctx, search: str = "", include_archived: bool = False) -> di
                 "status": character_status(c),
                 "died_on": c.died_on.isoformat() if c.died_on else None,
                 "level": c.level,
-                "class_summary": class_summary(c),
+                "class_summary": class_summary_with_subclass(c),
             }
             for c in qs.order_by("name", "pk")
         ]
