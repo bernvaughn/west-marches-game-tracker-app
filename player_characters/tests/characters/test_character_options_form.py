@@ -185,9 +185,7 @@ class TestOtherClearsFK:
         assert character.background == "My Custom Background"
         assert character.background_option_id is None
 
-    def test_other_with_blank_freetext_clears_fk_and_text(
-        self, club_with_options, login, player, character
-    ):
+    def test_blank_option_clears_fk_and_text(self, club_with_options, login, player, character):
         class_name = (
             CharacterClass.objects.for_club(club_with_options).filter(is_active=True).first().name
         )
@@ -199,7 +197,7 @@ class TestOtherClearsFK:
 
         r = login(player).post(
             edit_url(club_with_options, character.pk),
-            {"name": "Test", "char_class": OTHER, "char_class_freetext": ""},
+            {"name": "Test", "char_class": "", "char_class_freetext": ""},
         )
         assert r.status_code == 302
         character.refresh_from_db()
