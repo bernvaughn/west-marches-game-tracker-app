@@ -28,6 +28,7 @@ from accounts.features import feature_enabled
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimePointEntry
+from play_sessions.rsvp_awards import rsvp_points_for
 from ledger.lines import merged_items
 from ledger.models import LedgerEntry, LedgerLine
 from play_sessions.core import club_zone
@@ -223,9 +224,13 @@ def _welcome_context(request):
     if sessions_on:
         rows = upcoming_sessions(club, timezone.now(), membership, 3)["sessions"]
         next_session = next((row for row in rows if not row["cancelled"]), None)
+    rsvp_points = None
+    if next_session and next_session["can_rsvp"] and feature_enabled(club, "downtime"):
+        rsvp_points = rsvp_points_for(club) or None
     return {
         "club": club,
         "membership": membership,
+        "rsvp_points": rsvp_points,
         "sessions_on": sessions_on,
         "shops_on": feature_enabled(club, "shops"),
         "next_session": next_session,
