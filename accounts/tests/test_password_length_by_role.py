@@ -6,8 +6,6 @@ from django.urls import reverse
 from accounts.models import User
 from accounts.passwords import check_password_rules, password_rules
 
-STORY = "STORYID"
-
 # (password, passes) for a member: 7, 8, and 12 with no upper-case letter.
 MEMBER_CASES = [("Zq7!mkw", False), ("Zq7!mkwp", True), ("zq7!mkwpxytv", False)]
 # For a site admin: 8 and 11 are too short, 12 passes, 12 with no upper-case fails.
@@ -19,16 +17,19 @@ ADMIN_CASES = [
 ]
 
 
+@pytest.mark.story("U2461")
 @pytest.mark.parametrize(("password", "ok"), MEMBER_CASES)
 def test_member_rules(player, password, ok):
     assert check_password_rules(password, player)[2] is (not ok)
 
 
+@pytest.mark.story("U2461")
 @pytest.mark.parametrize(("password", "ok"), ADMIN_CASES)
 def test_site_admin_rules(site_admin, password, ok):
     assert check_password_rules(password, site_admin)[2] is (not ok)
 
 
+@pytest.mark.story("U2461")
 def test_checklist_shows_length_for_the_person(player, site_admin):
     def length_rule(user):
         rules = password_rules(user=user)[0]
@@ -46,6 +47,7 @@ def _change(client, new):
     )
 
 
+@pytest.mark.story("U2461")
 def test_change_page_refuses_short_password_for_site_admin(site_admin):
     client = Client()
     assert client.login(email=site_admin.email, password="pw")
@@ -56,13 +58,15 @@ def test_change_page_refuses_short_password_for_site_admin(site_admin):
     assert _change(client, "Zq7!mkwpxytv").status_code == 302
 
 
+@pytest.mark.story("U2461")
 def test_change_page_keeps_eight_for_member(player):
     client = Client()
     assert client.login(email=player.email, password="pw")
     assert _change(client, "Zq7!mkwp").status_code == 302
 
 
-def test_site_admin_with_short_password_still_signs_in():
+@pytest.mark.story("U2461")
+def test_site_admin_with_short_password_still_signs_in(db):
     User.objects.create_superuser("root@example.com", password="Old-1!ab")
     assert authenticate(email="root@example.com", password="Old-1!ab") is not None
     client = Client()

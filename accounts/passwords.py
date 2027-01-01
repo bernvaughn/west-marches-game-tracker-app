@@ -3,8 +3,8 @@ import string
 from datetime import timedelta
 
 from django.contrib.auth import password_validation
-from django.contrib.auth.password_validation import MinimumLengthValidator
 from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.password_validation import MinimumLengthValidator
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
