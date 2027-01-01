@@ -141,3 +141,41 @@ def test_turn_on_rolls_back_switch_payout_and_clear_on_error(club, character, pl
     assert not DowntimePointEntry.objects.exists()
     assert not ClearedHeldPoints.objects.exists()
     assert list(held_points.held_summary(club)) == ["upcoming_rsvp", "past_rsvp", "quests"]
+
+
+def _past_session(club, title="Lake"):
+    return PlaySession.objects.create(
+        club=club, title=title, starts_at=datetime.now(UTC) - timedelta(days=1)
+    )
+
+
+def test_details_label_and_total_text(club, character):
+    quest_hold(club, character)
+    past = _past_session(club)
+    SessionAward.objects.create(session=past, character=character, points=4, held_points=3)
+    SessionRsvpAward.objects.create(session=past, character=character, held_points=1)
+    lines = held_points.held_summary(club)
+    assert lines["past_rsvp"].details_label == "RSVPs for past or canceled sessions"
+    assert lines["attendance"].details_label == "attendance at past sessions"
+    assert lines["attendance"].total_text == "takes back 1 point from 1 character"
+    assert lines["quests"].total_text == "5 points for 1 character"
+    assert lines["past_rsvp"].total_text == "1 point for 1 character"
+
+
+def test_short_marks_correction_without_enough_points(club, character):
+    quest_hold(club, character)
+    SessionAward.objects.create(
+        session=_past_session(club), character=character, points=4, held_points=1
+    )
+    lines = held_points.held_summary(club)
+    assert [item.short for item in lines["attendance"].items] == [True]
+    assert len(lines["attendance"].short_items) == 1
+    assert not lines["quests"].short_items
+
+
+def test_short_ignores_correction_covered_by_rsvp(club, character):
+    past = _past_session(club)
+    SessionRsvpAward.objects.create(session=past, character=character, held_points=1)
+    SessionAward.objects.create(session=past, character=character, points=1, held_points=0)
+    lines = held_points.held_summary(club)
+    assert not any(line.short_items for line in lines.values())

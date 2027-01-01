@@ -39,7 +39,7 @@ def test_admin_pays_quest_once(club_admin_client, settings_url, quest_hold):
     result = club_admin_client.post(settings_url, data, follow=True)
     assert result.redirect_chain == [(settings_url, 302)]
     assert "Paid Quest rewards" in result.text
-    assert "Pay ticked points" not in result.text
+    assert "Confirm held points" not in result.text
     quest_hold.refresh_from_db()
     assert quest_hold.held_downtime_points == 0
 
@@ -52,7 +52,7 @@ def test_admin_pays_quest_once(club_admin_client, settings_url, quest_hold):
 def test_admin_clears_unticked_quest(club_admin_client, settings_url, quest_hold, club_admin):
     result = club_admin_client.post(settings_url, {"form": "held_points"}, follow=True)
     assert "Cleared Quest rewards" in result.text
-    assert "Pay ticked points" not in result.text
+    assert "Confirm held points" not in result.text
     assert ClearedHeldPoints.objects.get().cleared_by == club_admin
     assert not DowntimePointEntry.objects.exists()
 
@@ -72,7 +72,7 @@ def test_gm_cannot_view_or_pay(login, game_master, settings_url, quest_hold):
 @pytest.mark.django_db
 def test_downtime_off(club, club_admin_client, settings_url, quest_hold):
     set_feature(club, "downtime", False)
-    assert "Pay ticked points" not in club_admin_client.get(settings_url).text
+    assert "Confirm held points" not in club_admin_client.get(settings_url).text
     assert club_admin_client.post(settings_url, {"form": "held_points"}).status_code == 403
     quest_hold.refresh_from_db()
     assert quest_hold.held_downtime_points == 5
@@ -97,8 +97,48 @@ def test_automatic_rsvp_and_unpaid_correction(club, character, club_admin_client
     )
     assert "Paid RSVPs for upcoming sessions" in result.text
     assert "still held" in result.text
-    assert "Pay ticked points" in result.text
+    assert "Confirm held points" in result.text
     assert DowntimePointEntry.objects.get().delta == 1
+
+
+def _past_correction(club, character, held):
+    past = PlaySession.objects.create(
+        club=club, title="Lake", starts_at=timezone.now() - timedelta(days=1)
+    )
+    SessionAward.objects.create(session=past, character=character, points=4, held_points=held)
+
+
+@pytest.mark.django_db
+def test_negative_line_reads_as_taking_back(club, character, club_admin_client, settings_url):
+    _past_correction(club, character, 3)
+    text = club_admin_client.get(settings_url).text
+    assert "Attendance at past sessions: takes back 1 point from 1 character" in text
+    assert "Show details for attendance at past sessions" in text
+    assert "This includes a correction" not in text
+
+
+@pytest.mark.django_db
+def test_stuck_correction_shows_reason(
+    club, character, club_admin_client, settings_url, quest_hold
+):
+    _past_correction(club, character, 1)
+    text = club_admin_client.get(settings_url).text
+    assert f"{character.name} has too few points for this correction" in text
+    assert "If you untick this line, we drop the correction." in text
+
+
+@pytest.mark.django_db
+def test_correction_covered_by_rsvp_shows_no_warning(
+    club, character, club_admin_client, settings_url
+):
+    future = PlaySession.objects.create(
+        club=club, title="Forest", starts_at=timezone.now() + timedelta(days=1)
+    )
+    SessionRsvpAward.objects.create(session=future, character=character, held_points=1)
+    _past_correction(club, character, 3)
+    text = club_admin_client.get(settings_url).text
+    assert "Show details for RSVPs for upcoming sessions" in text
+    assert "too few points" not in text
 
 
 @pytest.mark.browser
@@ -115,11 +155,14 @@ def test_notice_fits_phone(live_server, club_admin, quest_hold, settings_url):
         try:
             notice = page.locator("#held-points")
             assert notice.get_by_role("checkbox").is_checked()
+            text_x = notice.locator("p").last.bounding_box()["x"]
+            box_x = notice.get_by_role("checkbox").bounding_box()["x"]
+            assert abs(text_x - box_x) <= 1
             notice.locator("summary").click()
             assert notice.locator("li").is_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             notice.get_by_role("checkbox").uncheck()
-            notice.get_by_role("button", name="Pay ticked points").click()
+            notice.get_by_role("button", name="Confirm held points").click()
             page.get_by_text("Cleared Quest rewards", exact=False).wait_for()
             assert notice.count() == 0
         finally:

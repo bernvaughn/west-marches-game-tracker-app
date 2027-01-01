@@ -2,21 +2,24 @@
 <p>Downtime is on, but some points are still on hold. Choose which rewards to pay.</p>
 {% endif %}
 {% for key, line in held.items %}
-  <div class="text-break mb-3">
+  <div class="text-break mb-3 wm-held-line">
     {% if key == "upcoming_rsvp" %}
-      <strong>{{ line.label }}: {{ line.total }} point{{ line.total|pluralize }} for {{ line.character_count }} character{{ line.character_count|pluralize }}</strong>
+      <strong>{{ line.label }}: {{ line.total_text }}</strong>
       <p>We pay these points automatically when you confirm.</p>
     {% else %}
       <div class="form-check">
         <input class="form-check-input" id="pay-{{ key }}" type="checkbox" name="pay" value="{{ key }}" checked{% if form_attr %} form="{{ form_attr }}"{% endif %}>
-        <label class="form-check-label" for="pay-{{ key }}">{{ line.label }}: {{ line.total }} point{{ line.total|cut:"-"|pluralize }} for {{ line.character_count }} character{{ line.character_count|pluralize }}</label>
+        <label class="form-check-label" for="pay-{{ key }}">{{ line.label }}: {{ line.total_text }}</label>
       </div>
     {% endif %}
-    {% if line.taken_back %}
+    {% if line.taken_back and line.taken_back != line.total %}
       <p>This includes a correction that takes back {{ line.taken_back|cut:"-" }} point{{ line.taken_back|cut:"-"|pluralize }}.</p>
     {% endif %}
+    {% for item in line.short_items %}
+      <p>{{ item.character.name }} has too few points for this correction, so it stays on hold.{% if key != "upcoming_rsvp" %} If you untick this line, we drop the correction.{% endif %}</p>
+    {% endfor %}
     <details>
-      <summary>Show details for {{ line.label|lower }}</summary>
+      <summary>Show details for {{ line.details_label }}</summary>
       <ul>
         {% for item in line.items %}
           <li>{{ item.character.name }}{% if item.points < 0 %} loses {{ item.points|cut:"-" }} point{{ item.points|cut:"-"|pluralize }}{% else %} gets {{ item.points }} point{{ item.points|pluralize }}{% endif %}. {{ item.reason }}</li>

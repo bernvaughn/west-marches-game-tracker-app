@@ -734,3 +734,7 @@
   .wm-player-review-table.wm-stack-table td.actions { text-align: left; padding-top: var(--wm-space-1); }
   .wm-player-review-table.wm-stack-table td.actions .btn { min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); display: inline-flex; align-items: center; justify-content: center; }
 }
+
+@media (max-width: 575.98px) {
+  .wm-held-line .form-check { padding-left: 0; }
+}
