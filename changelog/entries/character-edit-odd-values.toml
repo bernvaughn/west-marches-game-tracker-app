@@ -1,0 +1,3 @@
+summary = "The character edit page asks for missing text after Other, missing feet, and a level above 20. One message now names the downtime points you earn."
+audience = "everyone"
+stories = ["U248001", "U248002", "U248003", "U248004"]
