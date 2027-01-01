@@ -163,3 +163,13 @@ def test_since_day_falls_back_to_join_day(club, player):
     membership.refresh_from_db()
     assert since_day(membership, club) == d(2)
     assert since_day(None, club) is None
+
+
+@pytest.mark.story("U247203")
+def test_live_downtime_entry_opens_the_action_page(club):
+    action = DowntimeAction.objects.create(
+        club=club, name="Live job", start_date=d(1), end_date=d(11)
+    )
+    result = collect(club, None, TODAY)
+    entry = next(e for e in result["ending"] if e.name == "Live job")
+    assert entry.url == f"/c/{club.slug}/downtime/action/{action.pk}/"

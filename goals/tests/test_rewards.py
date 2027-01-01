@@ -229,8 +229,10 @@ def test_everyone_sees_what_opened(club, finished, world, game_master, player):
     assert "Pick what opens" not in html
 
 
-@pytest.mark.story("U245502")
+@pytest.mark.story("U247202")
 def test_opened_action_reward_links_to_its_page(club, finished, world, game_master):
-    open_rewards(finished, [f"downtime:{world['action'].pk}"], game_master, today=timezone.localdate())
+    open_rewards(
+        finished, [f"downtime:{world['action'].pk}"], game_master, today=timezone.localdate()
+    )
     [row] = opened_rewards(finished)
     assert row["url"] == reverse("downtime:action", args=[club.slug, world["action"].pk])
