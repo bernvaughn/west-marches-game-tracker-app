@@ -155,15 +155,15 @@ def _others_fold(html):
     fold = html[fold_start : html.index("</details>", summary.end())]
     assert fold.startswith('<details class="mb-3">'), "the fold is closed"
     assert int(summary.group(1)) == fold.count("<li>")
-    assert html.index("Check scores</button>") > html.index("</details>", summary.end())
+    assert html.index('name="confirm"') > html.index("</details>", summary.end())
 
 
-@pytest.mark.story("UPRN01")
+@pytest.mark.story("U247501")
 def test_other_numbers_sit_in_a_closed_fold_for_a_first_save(club, in_setup, player, login):
     _others_fold(body(post(login(player), club, in_setup, "array", ARRAY)))
 
 
-@pytest.mark.story("UPRN01")
+@pytest.mark.story("U247501")
 def test_other_numbers_sit_in_a_closed_fold_for_a_later_change(club, in_setup, player, login):
     for key, value in zip(KEYS, (12, 14, 13, 15, 10, 8), strict=True):
         setattr(in_setup, key, value)
