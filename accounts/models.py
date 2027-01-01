@@ -259,6 +259,10 @@ class ClubPosterSettings(models.Model):
     club = models.OneToOneField("Club", on_delete=models.CASCADE, related_name="poster_settings")
     # Stat keys the invite poster shows. No row means the default stats.
     stats = models.JSONField(default=list, blank=True)
+    # The club's one line on the join sheet.
+    tagline = models.CharField(max_length=120, blank=True, default="", db_default="")
+    # Keys downtime, quests, shops. A value is "auto", "hide" or a row id.
+    examples = models.JSONField(default=dict, blank=True, db_default={})
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = ClubScopedManager()
