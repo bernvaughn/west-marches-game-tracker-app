@@ -100,6 +100,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
           data-app-modal
           {% endif %}
         >{{ row.label }}</a>
+        {% if row.detail %}<small class="text-body-secondary">{{ row.detail }}</small>{% endif %}
         {% if row.dismiss_key %}
         {% include "components/dismiss_hint.html" with key=row.dismiss_key character=row.character next=dashboard_url %}
         {% endif %}

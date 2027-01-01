@@ -11,7 +11,7 @@ from character_build.models import CharacterChoice
 from character_options.effects import normalize
 from character_options.models import CharacterClass, OptionFeature
 from player_characters import setup
-from player_characters.models import ABILITIES
+from player_characters.models import ABILITIES, PERSONALITY_FIELDS
 from spells.tests.factories import caster, wizard_class
 from starting_equipment.models import (
     MagicEntitlement,
@@ -121,8 +121,12 @@ def test_redirect_after_save(in_setup, rf):
     in_setup.description = "From the coast."
     in_setup.save(update_fields=["description"])
     assert setup.next_step(in_setup).key == "describe"
-    in_setup.physical_description = "Tall"
-    in_setup.save(update_fields=["physical_description"])
+    in_setup.height_in = 60
+    in_setup.weight_lb = 150
+    in_setup.physical_description = "Tall, with a long scar."
+    for field in PERSONALITY_FIELDS:
+        setattr(in_setup, field, "Stubborn and kind.")
+    in_setup.save()
     assert setup.next_step(in_setup) is None
     assert setup.redirect_after_save(request, in_setup, "abilities", fallback).url == setup.hub_url(
         in_setup

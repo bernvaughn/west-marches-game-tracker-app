@@ -745,17 +745,19 @@ class ReadyDashboardProvider(BaseDashboardProvider):
             and not hints.dismissed_at(membership, "todo:describe", character)
         ):
             step = setup.describe_step(character, show_bonus=True)
-            optional_rows.append(
-                {
-                    "key": step.key,
-                    "label": step.label,
-                    "url": step.url,
-                    "optional": True,
-                    "done": step.done,
-                    "dismiss_key": "todo:describe",
-                    "character": character,
-                }
-            )
+            if not step.done:
+                optional_rows.append(
+                    {
+                        "key": step.key,
+                        "label": "Describe your character",
+                        "detail": step.label.removeprefix("Describe your character. "),
+                        "url": step.url,
+                        "optional": True,
+                        "done": False,
+                        "dismiss_key": "todo:describe",
+                        "character": character,
+                    }
+                )
         optional_rows.extend(cached["optional_info_rows"])
         if has_potions:
             url = reverse("accounts:quick_action_buy_potions", args=[club.slug])

@@ -48,24 +48,6 @@ def owner_points(character, user):
     return open_points(character) if character.owner.user_id == user.pk else {}
 
 
-def described(character):
-    return bool(
-        character.height_in
-        or character.weight_lb
-        or character.physical_description.strip()
-        or character.personality_entries()
-    )
-
-
-def todo_label(character):
-    label = "Describe your character"
-    total = sum(open_points(character).values())
-    if total:
-        unit = "point" if total == 1 else "points"
-        return f"{label}: earn up to {total} downtime {unit}"
-    return label
-
-
 def _lengths(character, key):
     """Return the shortest required text length and its floor. Missing fields count as zero."""
     if key == "appearance":
@@ -75,6 +57,38 @@ def _lengths(character, key):
     return min(
         len(getattr(character, field).strip()) for field in PERSONALITY_FIELDS
     ), PERSONALITY_FLOOR
+
+
+PARTS = ("appearance", "personality")
+
+
+def filled(character, key):
+    """Return whether a part reaches the same minimum length that earns its points."""
+    length, floor = _lengths(character, key)
+    return length >= floor
+
+
+def parts_left(character):
+    return [key for key in PARTS if not filled(character, key)]
+
+
+def first_anchor(character):
+    left = parts_left(character)
+    return f"form-{left[0]}" if left else ""
+
+
+def left_text(character, show_points):
+    left = parts_left(character)
+    if not left:
+        return ""
+    text = f"Still to do: {' and '.join(left)}."
+    if show_points:
+        total = sum(amount for key, amount in open_points(character).items() if key in left)
+        if total:
+            unit = "point" if total == 1 else "points"
+            upto = "up to " if len(left) == 2 else ""
+            text += f" Earn {upto}{total} downtime {unit}."
+    return text
 
 
 def short_bonuses(character, points=None):
