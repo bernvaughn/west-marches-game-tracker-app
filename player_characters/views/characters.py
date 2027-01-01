@@ -488,10 +488,14 @@ class EditView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             extra = describe_bonus.reward_owner(request.user, character)
             record_edit(character, before, by=self.membership)
             messages.success(request, f"Saved {character.name}.{extra}")
+            key = _edit_setup_key(character, origin_was_done)
+            if key == "about" and character.setup_open:
+                # The About step is last and stays open until every part is written.
+                return redirect(setup.hub_url(character))
             return setup.redirect_after_save(
                 request,
                 character,
-                _edit_setup_key(character, origin_was_done),
+                key,
                 reverse(
                     "characters:detail", kwargs={"club_slug": self.club.slug, "pk": character.pk}
                 ),
