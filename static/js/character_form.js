@@ -1,3 +1,36 @@
+// A restored or discarded draft fires input and change on the form itself.
+function onFormRestore(form, fn) {
+  for (const type of ["input", "change"]) {
+    form.addEventListener(type, (event) => {
+      if (event.target === form) fn();
+    });
+  }
+}
+
+// Show "Current" only for a field that differs from its saved value.
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.querySelector("form[data-wm-current-diff]");
+  if (!form) return;
+  const differs = (el) => {
+    if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
+    if (el.tagName === "SELECT") {
+      return Array.from(el.options).some((o) => o.selected !== o.defaultSelected);
+    }
+    return el.value !== el.defaultValue;
+  };
+  const update = () => {
+    for (const pair of form.querySelectorAll(".wm-field-pair")) {
+      const note = pair.querySelector(".wm-field-current");
+      if (!note) continue;
+      const controls = pair.querySelectorAll("input[name], select[name], textarea[name]");
+      note.hidden = !Array.from(controls).some(differs);
+    }
+  };
+  form.addEventListener("input", update);
+  form.addEventListener("change", update);
+  update();
+});
+
 document.addEventListener("DOMContentLoaded", () => {
   for (const field of document.querySelectorAll("textarea[data-wm-count-from]")) {
     const count = document.createElement("p");
@@ -43,6 +76,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
     select.addEventListener("change", update);
+    if (select.form) onFormRestore(select.form, update);
     update();
   }
 });
@@ -120,6 +154,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   species.addEventListener("change", syncSpecies);
   speciesFreetext.addEventListener("input", syncSpecies);
+  if (species.form) onFormRestore(species.form, syncSpecies);
   picker.addEventListener("change", (event) => {
     if (event.target.name === "portrait") {
       syncPortrait();
@@ -228,6 +263,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   species?.addEventListener("change", update);
+  if (species?.form) onFormRestore(species.form, update);
   for (const field of [feet, inches, weight]) {
     field.addEventListener("input", update);
   }
