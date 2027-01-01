@@ -1,0 +1,3 @@
+summary = "Each card in a bundle proposal now shows the real name of what it changes, and a rename shows both names."
+audience = "admin"
+stories = ["U2447"]

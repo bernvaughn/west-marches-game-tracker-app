@@ -94,6 +94,44 @@ def _call_summary(kind: str, change) -> str | None:
     return None
 
 
+UPDATE_NAME_KINDS = {
+    "character_option_update",
+    "subclass_update",
+    "feat_update",
+    "option_feature_update",
+    "spell_update",
+    "enchantment_update",
+    "enchantment_retire",
+    "goal_update",
+}
+
+
+def _stored_name(kind, before):
+    """The target's saved name from the ``before`` snapshot, or ``""``."""
+    before = before or {}
+    if kind in ("enchantment_update", "enchantment_retire"):
+        return (before.get("state") or {}).get("name_pattern") or ""
+    if kind == "goal_update":
+        return (before.get("fields") or {}).get("name") or ""
+    return before.get("name") or ""
+
+
+def update_display_name(kind, payload, before, temp_id="") -> str | None:
+    """Display name of an update child, or None when *kind* is not one of them.
+
+    Reads the saved name from ``before``. A rename shows ``Old -> New``. Falls back
+    to the temp id when no name is known.
+    """
+    if kind not in UPDATE_NAME_KINDS:
+        return None
+    payload = payload or {}
+    old = _stored_name(kind, before)
+    new = payload.get("name_pattern" if kind.startswith("enchantment_") else "name")
+    if old and new and new != old:
+        return f"{old} -> {new}"
+    return old or new or temp_id or None
+
+
 def _enchantment_summary(change, payload) -> str:
     """Summary for the enchantment kinds. Reads the saved state from ``change.before``."""
     from agent_access.change_kinds.enchantment import ENCHANTMENT_FIELDS, FIELD_LABELS
@@ -211,6 +249,10 @@ def change_summary(change) -> str:
         result = _call_summary(kind, change)
         if result is not None:
             return result
+
+    named = update_display_name(kind, payload, before)
+    if named:
+        return named
 
     # Other kinds keep today's summary.
     if kind == "item_create" and payload.get("name"):
