@@ -152,3 +152,20 @@ def test_gm_who_is_not_admin_gets_403(club, character, login, game_master, url):
     assert client.post(url, data).status_code == 403
     assert not on(club)
     assert not DowntimePointEntry.objects.exists()
+
+
+@pytest.mark.django_db
+def test_step_reads_negative_line_as_taking_back(club, character, club_admin_client, url):
+    past = PlaySession.objects.create(
+        club=club, title="Lake", starts_at=timezone.now() - timedelta(days=2)
+    )
+    SessionAward.objects.create(session=past, character=character, points=4, held_points=3)
+    today = timezone.localdate()
+    quest = Quest.objects.create(club=club, name="The tower", start_date=today)
+    QuestCompletion.objects.create(
+        quest=quest, character=character, date=today, held_downtime_points=4
+    )
+    page = club_admin_client.post(url, features_post(club))
+    assert "Attendance at past sessions: takes back 1 point from 1 character" in page.text
+    assert "Show details for attendance at past sessions" in page.text
+    assert "This includes a correction" not in page.text

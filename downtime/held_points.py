@@ -15,7 +15,7 @@ from quests.models import QuestCompletion
 from quests.services import pay_quest_points
 
 from .models import ClearedHeldPoints
-from .services import InsufficientPoints
+from .services import InsufficientPoints, balance
 
 Line = ClearedHeldPoints.Line
 CHOOSABLE = ("past_rsvp", "attendance", "quests")
@@ -29,6 +29,7 @@ class HeldItem:
     reason: str
     source: str
     row: SessionRsvpAward | SessionAward | QuestCompletion
+    short: bool = False
 
 
 @dataclass
@@ -48,6 +49,26 @@ class HeldLine:
     @property
     def character_count(self):
         return len({item.character.pk for item in self.items})
+
+    @property
+    def details_label(self):
+        if self.label.startswith("RSVP"):
+            return self.label
+        return self.label[:1].lower() + self.label[1:]
+
+    @property
+    def total_text(self):
+        count = self.character_count
+        people = f"{count} character{'' if count == 1 else 's'}"
+        total = self.total
+        if total < 0:
+            points = -total
+            return f"takes back {points} point{'' if points == 1 else 's'} from {people}"
+        return f"{total} point{'' if total == 1 else 's'} for {people}"
+
+    @property
+    def short_items(self):
+        return [item for item in self.items if item.short]
 
 
 @dataclass
@@ -121,7 +142,15 @@ def _add(lines, item):
 def held_summary(club, now=None) -> dict[str, HeldLine]:
     """Preview holds even while downtime is off."""
     lines = {}
+    running = {}
     for item in _held_items(club, now or timezone.now(), lock=False):
+        pk = item.character.pk
+        if pk not in running:
+            running[pk] = balance(item.character)
+        if item.points < 0 and running[pk] + item.points < 0:
+            item.short = True
+        else:
+            running[pk] += item.points
         _add(lines, item)
     return {key: lines[key] for key in Line.values if key in lines}
 
