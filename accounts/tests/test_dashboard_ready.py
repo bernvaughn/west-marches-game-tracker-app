@@ -1672,42 +1672,60 @@ def test_dismiss_hint_htmx_triggers_todo_reload(club, player, login):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U2424")
+@pytest.mark.story("U2484")
 def test_describe_is_optional_and_dismissible(club, player, character, login):
-    label = "Describe your character: earn up to 2 downtime points"
-    ready = _ready_result(club, player, character)
-    row = next(row for row in ready["optional_rows"] if row["key"] == "describe")
-    assert row["label"] == label
-    assert row["optional"] and not row["done"]
-    assert (
-        row["url"]
-        == reverse("characters:setup_about", args=[club.slug, character.pk]) + "#form-appearance"
-    )
-    assert ready["total"] == len(ready["rows"])
-    assert all(item["key"] != "describe" for item in ready["rows"])
-    html = _dashboard_get(login, player, club).content.decode()
-    assert label in html
-    assert 'data-hint="todo:describe"' in html
-
+    text = "Still to do: appearance and personality. Earn up to 2 downtime points."
+    base = reverse("characters:setup_about", args=[club.slug, character.pk])
     character.height_in = 60
-    character.appearance_bonus_given = True
     character.save()
     ready = _ready_result(club, player, character)
     row = next(row for row in ready["optional_rows"] if row["key"] == "describe")
-    assert row["done"]
-    assert row["label"] == "Describe your character: earn up to 1 downtime point"
+    assert row["label"] == "Describe your character"
+    assert row["detail"] == text
+    assert row["optional"] and not row["done"]
+    assert row["url"] == base + "#form-appearance"
+    assert ready["total"] == len(ready["rows"])
+    assert all(item["key"] != "describe" for item in ready["rows"])
     html = _dashboard_get(login, player, club).content.decode()
-    assert re.search(
-        r'data-hint="todo:describe".*?<span>Done</span>.*?name="character" value="'
-        + str(character.pk)
-        + '"',
-        html,
-        re.S,
-    )
+    assert text in html
+    assert "<span>Done</span>" not in html.split('data-hint="todo:describe"')[1]
+
+    character.physical_description = "x" * 20
+    character.weight_lb = 150
+    character.save()
+    ready = _ready_result(club, player, character)
+    row = next(row for row in ready["optional_rows"] if row["key"] == "describe")
+    assert row["detail"] == "Still to do: personality. Earn 1 downtime point."
+    assert row["url"] == base + "#form-personality"
+    row_key = row["dismiss_key"]
     response = login(player).post(
         reverse("accounts:dismiss_hint", args=[club.slug]),
-        {"key": row["dismiss_key"], "character": character.pk},
+        {"key": row_key, "character": character.pk},
     )
     assert response.status_code == 302
     assert "Describe your character" not in _dashboard_get(login, player, club).content.decode()
     assert not hints.dismissed_at(_membership(player, club), "todo:describe")
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2484")
+def test_describe_row_hidden_when_both_parts_filled(club, player, character):
+    for field in ("bonds", "ideals", "flaws", "personality_traits"):
+        setattr(character, field, "y" * 10)
+    character.height_in = 60
+    character.weight_lb = 150
+    character.physical_description = "x" * 20
+    character.save()
+    ready = _ready_result(club, player, character)
+    assert all(row["key"] != "describe" for row in ready["optional_rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2484")
+def test_describe_row_without_points_when_bonus_off(club, player, character):
+    from play_sessions.models import SessionSettings
+
+    SessionSettings.objects.create(club=club, appearance_bonus_points=0, personality_bonus_points=0)
+    ready = _ready_result(club, player, character)
+    row = next(row for row in ready["optional_rows"] if row["key"] == "describe")
+    assert row["detail"] == "Still to do: appearance and personality."

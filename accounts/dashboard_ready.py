@@ -28,7 +28,7 @@ from ledger.templatetags.coins import coins
 from play_sessions.last_session import latest_ended_session
 from play_sessions.models import Rumour
 from play_sessions.upcoming import upcoming_sessions
-from player_characters import describe_bonus, levelup, life, setup
+from player_characters import levelup, life, setup
 from player_characters.classes import class_rows
 from player_characters.junk import get_junk_summary
 from player_characters.models import ABILITIES
@@ -750,7 +750,7 @@ class ReadyDashboardProvider(BaseDashboardProvider):
                     {
                         "key": step.key,
                         "label": "Describe your character",
-                        "detail": describe_bonus.left_text(character, True),
+                        "detail": step.label.removeprefix("Describe your character. "),
                         "url": step.url,
                         "optional": True,
                         "done": False,

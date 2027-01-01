@@ -34,33 +34,74 @@ def test_bonus_hints(login, player, game_master, character, club, page):
     assert "for filling this in" not in client.get(url).content.decode()
 
 
-def test_optional_description_on_hub(login, player, game_master, character):
+ABOUT = "characters:setup_about"
+FULL_APPEARANCE = {"height_in": 60, "weight_lb": 150, "physical_description": "x" * 20}
+FULL_PERSONALITY = {field: "y" * 10 for field in PERSONALITY_FIELDS}
+
+
+def _fill(character, values):
+    for name, value in values.items():
+        setattr(character, name, value)
+    character.save()
+
+
+def _step(login, player, character):
     character.setup_open = True
     character.save()
-    url = setup.hub_url(character)
-    response = login(player).get(url)
-    step = next(row for row in response.context["steps"] if row.key == "describe")
-    assert step.optional and not step.done
-    assert step.label == "Describe your character: earn up to 2 downtime points"
-    assert (
-        step.url
-        == reverse("characters:setup_about", args=[character.club.slug, character.pk])
-        + "#form-appearance"
-    )
-    assert step.url in response.content.decode()
-    assert "earn up to" not in login(game_master).get(url).content.decode()
-    character.bonds = "My family"
-    character.save()
-    after = login(player).get(url)
-    assert next(row for row in after.context["steps"] if row.key == "describe").done
-    assert after.context["progress"].left == response.context["progress"].left
+    response = login(player).get(setup.hub_url(character))
+    return next(row for row in response.context["steps"] if row.key == "describe"), response
 
 
+@pytest.mark.story("U2484")
 @pytest.mark.parametrize(
-    "field", ["height_in", "weight_lb", "physical_description", *PERSONALITY_FIELDS]
+    ("values", "text", "anchor", "label"),
+    [
+        (
+            {},
+            "Still to do: appearance and personality. Earn up to 2 downtime points.",
+            "appearance",
+            True,
+        ),
+        (
+            {"description": "Story"},
+            "Still to do: appearance and personality. Earn up to 2 downtime points.",
+            "appearance",
+            True,
+        ),
+        (
+            {"height_in": 60},
+            "Still to do: appearance and personality. Earn up to 2 downtime points.",
+            "appearance",
+            True,
+        ),
+        (FULL_APPEARANCE, "Still to do: personality. Earn 1 downtime point.", "personality", True),
+        (FULL_PERSONALITY, "Still to do: appearance. Earn 1 downtime point.", "appearance", True),
+        ({**FULL_APPEARANCE, **FULL_PERSONALITY}, "", "appearance", False),
+    ],
 )
-def test_one_field_completes_step(character, field):
-    character.description = "A short story"
-    assert not setup.describe_step(character, show_bonus=False).done
-    setattr(character, field, 60 if field in ("height_in", "weight_lb") else "x")
-    assert setup.describe_step(character, show_bonus=False).done
+def test_describe_step_parts(login, player, game_master, character, values, text, anchor, label):
+    _fill(character, values)
+    step, response = _step(login, player, character)
+    base = reverse(ABOUT, args=[character.club.slug, character.pk])
+    assert step.optional
+    assert step.done is (not text)
+    assert step.url == f"{base}#form-{anchor}"
+    assert step.label == ("Describe your character. " + text if text else "Describe your character")
+    gm_step, _ = _step(login, game_master, character)
+    assert "Earn" not in gm_step.label
+
+
+@pytest.mark.story("U2484")
+def test_describe_hub_keeps_progress(login, player, character):
+    _, before = _step(login, player, character)
+    _fill(character, {**FULL_APPEARANCE, **FULL_PERSONALITY})
+    step, after = _step(login, player, character)
+    assert step.done
+    assert after.context["progress"].left == before.context["progress"].left
+
+
+@pytest.mark.story("U2484")
+def test_describe_bonus_off(login, player, character, club):
+    SessionSettings.objects.create(club=club, appearance_bonus_points=0, personality_bonus_points=0)
+    step, _ = _step(login, player, character)
+    assert step.label == "Describe your character. Still to do: appearance and personality."
