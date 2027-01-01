@@ -1,0 +1,3 @@
+summary = "A bundle card now says when the item it would update was deleted, so you do not approve a change that cannot apply."
+audience = "admin"
+stories = ["U2452"]

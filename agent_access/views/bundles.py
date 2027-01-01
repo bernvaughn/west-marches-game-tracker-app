@@ -40,6 +40,14 @@ from ..services.plan_room import PlanLimitRefused, flash_limit
 from ..similar_names import find_similar_item_names
 from .revision import posted_revision
 
+UPDATE_KINDS = {
+    "character_option_update",
+    "subclass_update",
+    "feat_update",
+    "option_feature_update",
+    "spell_update",
+    "goal_update",
+}
 STALE_MESSAGE = (
     "This bundle changed after you opened it. Check the new content, then approve again."
 )
@@ -277,6 +285,12 @@ def _build_cards(parent, club):
                 "grouped": child.pk in grouped,
                 "target_row": targets.get(child.pk),
                 "target_loaded": child.pk in targets,
+                "target_missing": (
+                    child.status == ProposedChange.Status.PENDING
+                    and child.kind in UPDATE_KINDS
+                    and child.pk in targets
+                    and targets[child.pk] is None
+                ),
             }
         )
     for card in cards:
