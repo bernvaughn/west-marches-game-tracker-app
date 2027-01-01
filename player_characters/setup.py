@@ -140,12 +140,15 @@ def _starting_steps(character: Character) -> list[SetupStep]:
 
 
 def describe_step(character, *, show_bonus):
+    left = describe_bonus.left_text(character, show_bonus)
+    label = "Describe your character"
+    anchor = describe_bonus.first_anchor(character) or "form-appearance"
     return SetupStep(
         "describe",
-        describe_bonus.todo_label(character) if show_bonus else "Describe your character",
-        _character_url("characters:setup_about", character) + "#form-appearance",
+        f"{label}. {left}" if left else label,
+        _character_url("characters:setup_about", character) + f"#{anchor}",
         True,
-        describe_bonus.described(character),
+        not describe_bonus.parts_left(character),
         optional=True,
     )
 

@@ -28,7 +28,7 @@ from ledger.templatetags.coins import coins
 from play_sessions.last_session import latest_ended_session
 from play_sessions.models import Rumour
 from play_sessions.upcoming import upcoming_sessions
-from player_characters import levelup, life, setup
+from player_characters import describe_bonus, levelup, life, setup
 from player_characters.classes import class_rows
 from player_characters.junk import get_junk_summary
 from player_characters.models import ABILITIES
@@ -745,17 +745,19 @@ class ReadyDashboardProvider(BaseDashboardProvider):
             and not hints.dismissed_at(membership, "todo:describe", character)
         ):
             step = setup.describe_step(character, show_bonus=True)
-            optional_rows.append(
-                {
-                    "key": step.key,
-                    "label": step.label,
-                    "url": step.url,
-                    "optional": True,
-                    "done": step.done,
-                    "dismiss_key": "todo:describe",
-                    "character": character,
-                }
-            )
+            if not step.done:
+                optional_rows.append(
+                    {
+                        "key": step.key,
+                        "label": "Describe your character",
+                        "detail": describe_bonus.left_text(character, True),
+                        "url": step.url,
+                        "optional": True,
+                        "done": False,
+                        "dismiss_key": "todo:describe",
+                        "character": character,
+                    }
+                )
         optional_rows.extend(cached["optional_info_rows"])
         if has_potions:
             url = reverse("accounts:quick_action_buy_potions", args=[club.slug])
