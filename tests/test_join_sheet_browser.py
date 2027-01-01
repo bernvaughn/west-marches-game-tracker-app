@@ -155,7 +155,7 @@ _BLACK = """() => [...document.querySelectorAll('.wm-poster, .wm-poster *')].fla
 }).filter(v => v !== 'rgb(0, 0, 0)')"""
 
 
-@pytest.mark.story("U2475")
+@pytest.mark.story("U2477")
 def test_typical_sheet_fills_the_page_in_order_and_black(typical_sheet, live_server):
     with sync_playwright() as pw:
         browser, page = open_page(
@@ -196,7 +196,7 @@ def test_typical_sheet_fills_the_page_in_order_and_black(typical_sheet, live_ser
         browser.close()
 
 
-@pytest.mark.story("U2475")
+@pytest.mark.story("U2477")
 def test_every_number_and_long_name_together_print_on_one_page(sheet, club, live_server):
     club.name = "W" * 200
     club.save()
