@@ -1189,11 +1189,12 @@ def check_deck(w: Walker, pk: int) -> None:
     if page.locator("[data-wm-deck-open]").first.is_visible():
         page.locator("[data-wm-deck-open]").first.click()
         page.wait_for_load_state("networkidle")
-    parts = page.locator('select[name^="pick-"][name*="-part-"]')
-    w.ck("deck: Ability Scores card has three parts", 3, parts.count(), parts.count() == 3)
+    spread = page.get_by_label("+2 to one and +1 to another")
+    w.ck("deck: Ability Scores card has two plain choices", 1, spread.count(), spread.count() == 1)
     # Each change sends a live preview and the next one replaces it; htmx logs the abort.
-    for index, ability in enumerate(("Intelligence", "Wisdom", "Charisma")):
-        parts.nth(index).select_option(label=ability)
+    page.get_by_label("+2 to one and +1 to another").check()
+    page.get_by_label("+2 to", exact=True).select_option(label="Wisdom")
+    page.get_by_label("+1 to", exact=True).select_option(label="Charisma")
     page.wait_for_timeout(1000)
     page.get_by_role("button", name="Confirm", exact=True).click()
     page.wait_for_load_state("networkidle")

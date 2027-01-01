@@ -91,7 +91,13 @@ class PartsForm:
             count = choose["count"]
             fixed = target.key == "ability" and effect.get("amount") == "fixed"
             value = effect.get("value", 0)
-            if fixed and count == 3 and choose.get("same_max") == 2 and value == 1 and len(keys) == 3:
+            if (
+                fixed
+                and count == 3
+                and choose.get("same_max") == 2
+                and value == 1
+                and len(keys) == 3
+            ):
                 self.spreads.append(self._spread(effect, keys, options, data or {}))
                 continue
             hint = ""
@@ -191,9 +197,7 @@ class PartsForm:
     def complete(self):
         if not self.rows and not self.spreads:
             return False
-        return all(row["selected"] for row in self.rows) and all(
-            s["parts"] for s in self.spreads
-        )
+        return all(row["selected"] for row in self.rows) and all(s["parts"] for s in self.spreads)
 
     def __bool__(self):
         return bool(self.rows or self.spreads)
