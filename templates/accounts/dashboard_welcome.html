@@ -17,7 +17,7 @@
       <div class="text-muted{% if not next_session.location %} mb-2{% endif %}">{{ next_session.when_text }}</div>
       {% if next_session.location %}<div class="text-muted mb-2">{{ next_session.location }}</div>{% endif %}
       {% if next_session.can_rsvp %}
-      {% include "play_sessions/_coming_up_rsvp.html" with session=next_session club=club rsvp_next=rsvp_next %}
+      {% include "play_sessions/_coming_up_rsvp.html" with session=next_session club=club rsvp_next=rsvp_next confirm=True %}
       {% if rsvp_points %}
       <p class="small text-muted mt-2 mb-0" id="welcome-rsvp-points">Answer to earn {{ rsvp_points }} downtime point{{ rsvp_points|pluralize }}. Your character gets {{ rsvp_points|pluralize:"it,them" }} when you make it before the session starts.</p>
       {% endif %}

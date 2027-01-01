@@ -28,11 +28,11 @@ from accounts.features import feature_enabled
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimePointEntry
-from play_sessions.rsvp_awards import rsvp_points_for
 from ledger.lines import merged_items
 from ledger.models import LedgerEntry, LedgerLine
 from play_sessions.core import club_zone
 from play_sessions.models import SessionWrapup, WrapupXP
+from play_sessions.rsvp_awards import rsvp_points_for
 from play_sessions.upcoming import upcoming_sessions
 from player_characters.classes import prefetch_classes
 from player_characters.models import Character, CharacterAddedClass
