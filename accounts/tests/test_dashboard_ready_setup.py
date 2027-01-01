@@ -130,14 +130,14 @@ def test_described_character_gets_one_optional_row(club, player, character, fiel
     assert "info_pronouns" not in {r["key"] for r in result["rows"]}
 
 
-@pytest.mark.story("PRSTORY")
+@pytest.mark.story("U2488")
 def test_no_description_gets_the_pronouns_row_only(club, player, character):
     _result, by_key = _info(club, player, character, description="", physical_description="")
     assert by_key["info_pronouns"]["optional"] is True
     assert "info_description" not in by_key
 
 
-@pytest.mark.story("PRSTORY")
+@pytest.mark.story("U2488")
 def test_two_counted_info_rows_do_not_hide_pronouns_row(club, player, character):
     result, by_key = _info(
         club, player, character, char_class="", species="", level=None, description=""

@@ -7,6 +7,7 @@ from django.utils import timezone
 from accounts import hints
 from downtime import services
 from quests.models import Quest, QuestRequirement, QuestReward
+from rewards.models import OutsideRewardsDismissal
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U583")]
 
@@ -44,37 +45,56 @@ def _strip(body):
     return body.split("data-next-todo")[1].split("</div>")[0]
 
 
-def _blank_description(character):
-    character.description = ""
-    character.physical_description = ""
-    character.save(update_fields=["description", "physical_description"])
+def _only_describe_left(character):
+    """Clear the reward prompt and the description so the describe prompt is the last one."""
+    OutsideRewardsDismissal.objects.get_or_create(character=character)
+    fields = {
+        "char_class": "Fighter",
+        "species": "Human",
+        "background": "Soldier",
+        "level": 1,
+        "max_hp": 10,
+        "armor_class": 12,
+        "strength": 10,
+        "dexterity": 14,
+        "constitution": 12,
+        "intelligence": 13,
+        "wisdom": 15,
+        "charisma": 11,
+        "description": "",
+        "physical_description": "",
+    }
+    for name, value in fields.items():
+        setattr(character, name, value)
+    character.save(update_fields=list(fields))
 
 
 def test_ready_for_next_session_when_nothing_left(login, club, player, character, result):
-    hints.dismiss(player, "todo:describe", character)
+    hints.dismiss(character.owner, "todo:describe", character)
+    OutsideRewardsDismissal.objects.get_or_create(character=character)
     body = _page(login(player), club, result)
     assert "Next on your list" in body
     assert "downtime" not in body.split("data-next-todo")[1].split("</div>")[0].lower()
 
 
-@pytest.mark.story("PRSTORY")
+@pytest.mark.story("U2488")
 def test_describe_prompt_shows_when_main_items_are_done(login, club, player, character, result):
-    _blank_description(character)
+    _only_describe_left(character)
     strip = _strip(_page(login(player), club, result))
     assert "Describe your character" in strip
     assert "Write a short description" not in strip
 
 
-@pytest.mark.story("PRSTORY")
+@pytest.mark.story("U2488")
 def test_describe_prompt_hidden_after_dismissal(login, club, player, character, result):
-    _blank_description(character)
-    hints.dismiss(player, "todo:describe", character)
+    _only_describe_left(character)
+    hints.dismiss(character.owner, "todo:describe", character)
     assert "Describe your character" not in _strip(_page(login(player), club, result))
 
 
-@pytest.mark.story("PRSTORY")
+@pytest.mark.story("U2488")
 def test_describe_prompt_waits_for_main_items(login, club, player, character, result):
-    _blank_description(character)
+    _only_describe_left(character)
     character.level = None
     character.save(update_fields=["level"])
     strip = _strip(_page(login(player), club, result))
