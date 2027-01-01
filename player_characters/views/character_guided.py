@@ -9,6 +9,7 @@ from accounts.mixins import ClubContextMixin, ClubScopedMixin, PermissionMixin
 from accounts.permissions import club_member_required
 from accounts.plan_limits import LimitReached, require_room
 from character_options.background_notes import no_rules_notes
+from character_options.defaults import EASY_FIRST_CLASSES
 from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
 from sandbox.conf import demo_mode
@@ -41,25 +42,64 @@ def _with_no_rules_lines(club, edition, summaries, club_admin=False):
     return merged
 
 
-def _option_summaries(club, club_admin=False):
-    """Plain lines per select id and option name: three queries, whatever the option count."""
+def _option_rows(club):
+    """Lines and SRD flags per select id and option name: three queries, whatever the count."""
     edition = club_edition(club)
-    summaries = {}
+    rows_by_field = {}
     for field_name, model in SUMMARY_FIELDS:
         rows = (
             model.objects.for_club(club)
             .filter(is_active=True)
             .filter(edition_q(edition))
             .exclude(summary="")
-            .values_list("name", "summary")
+            .values_list("name", "summary", "is_srd")
         )
-        summaries[f"id_{field_name}"] = {
-            name: f"{name}: {summary}" for name, summary in rows if name != OTHER
+        rows_by_field[f"id_{field_name}"] = {
+            name: (summary, is_srd) for name, summary, is_srd in rows if name != OTHER
         }
+    return edition, rows_by_field
+
+
+def _option_summaries(club, club_admin=False, rows=None):
+    """Plain lines per select id and option name."""
+    edition, rows_by_field = rows or _option_rows(club)
+    summaries = {
+        field_id: {name: f"{name}: {summary}" for name, (summary, _srd) in rows_.items()}
+        for field_id, rows_ in rows_by_field.items()
+    }
     summaries["id_background"] = _with_no_rules_lines(
         club, edition, summaries["id_background"], club_admin
     )
     return summaries
+
+
+COMPARE_FIELDS = (
+    ("char_class", "Compare the classes", True),
+    ("species", "Compare the species", False),
+)
+
+
+def _compare_lists(form, rows):
+    """One list per class and species select: a row for each option, in select order."""
+    _edition, rows_by_field = rows
+    lists = []
+    for field_name, title, badges in COMPARE_FIELDS:
+        known = rows_by_field[f"id_{field_name}"]
+        items = []
+        for value, label in form.fields[field_name].widget.choices:
+            if value in ("", OTHER):
+                continue
+            summary, is_srd = known.get(value, ("", False))
+            items.append(
+                {
+                    "value": value,
+                    "name": label,
+                    "summary": summary,
+                    "easy": badges and is_srd and value in EASY_FIRST_CLASSES,
+                }
+            )
+        lists.append({"select_id": f"id_{field_name}", "title": title, "items": items})
+    return lists
 
 
 class GuidedCharacterForm(CharacterForm):
@@ -101,6 +141,7 @@ def _step1_context(form):
 
 
 def _step2_context(club, form, name, pronouns, plan_notice=None, club_admin=False):
+    rows = _option_rows(club)
     return {
         "has_starting_gear": StartingEquipmentTemplate.objects.filter(
             club=club, is_active=True
@@ -109,7 +150,8 @@ def _step2_context(club, form, name, pronouns, plan_notice=None, club_admin=Fals
         "name": name,
         "pronouns": pronouns,
         "plan_notice": plan_notice,
-        "option_summaries": _option_summaries(club, club_admin),
+        "option_summaries": _option_summaries(club, club_admin, rows),
+        "compare_lists": _compare_lists(form, rows),
     }
 
 

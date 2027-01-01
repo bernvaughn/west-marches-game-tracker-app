@@ -16,3 +16,16 @@ document.addEventListener("DOMContentLoaded", function () {
     update();
   });
 });
+
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("[data-pick-for]").forEach(function (button) {
+    var select = document.getElementById(button.getAttribute("data-pick-for"));
+    if (!select) return;
+    button.hidden = false;
+    button.addEventListener("click", function () {
+      select.value = button.getAttribute("data-pick-value");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      select.focus();
+    });
+  });
+});
