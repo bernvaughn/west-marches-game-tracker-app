@@ -33,15 +33,15 @@ SUMMARY_FIELDS = (
 )
 
 
-def _with_no_rules_lines(club, edition, summaries):
+def _with_no_rules_lines(club, edition, summaries, club_admin=False):
     """Add the no-rules-data line to each background that has none, with or without a summary."""
     merged = dict(summaries)
-    for name, line in no_rules_notes(club, edition).items():
+    for name, line in no_rules_notes(club, edition, club_admin).items():
         merged[name] = f"{merged[name]} {line}" if name in merged else f"{name}: {line}"
     return merged
 
 
-def _option_summaries(club):
+def _option_summaries(club, club_admin=False):
     """Plain lines per select id and option name: three queries, whatever the option count."""
     edition = club_edition(club)
     summaries = {}
@@ -56,7 +56,9 @@ def _option_summaries(club):
         summaries[f"id_{field_name}"] = {
             name: f"{name}: {summary}" for name, summary in rows if name != OTHER
         }
-    summaries["id_background"] = _with_no_rules_lines(club, edition, summaries["id_background"])
+    summaries["id_background"] = _with_no_rules_lines(
+        club, edition, summaries["id_background"], club_admin
+    )
     return summaries
 
 
@@ -98,7 +100,7 @@ def _step1_context(form):
     return {"form": form}
 
 
-def _step2_context(club, form, name, pronouns, plan_notice=None):
+def _step2_context(club, form, name, pronouns, plan_notice=None, club_admin=False):
     return {
         "has_starting_gear": StartingEquipmentTemplate.objects.filter(
             club=club, is_active=True
@@ -107,7 +109,7 @@ def _step2_context(club, form, name, pronouns, plan_notice=None):
         "name": name,
         "pronouns": pronouns,
         "plan_notice": plan_notice,
-        "option_summaries": _option_summaries(club),
+        "option_summaries": _option_summaries(club, club_admin),
     }
 
 
@@ -127,6 +129,7 @@ class GuidedStep1View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
                 "name": request.GET.get("name", ""),
                 "pronouns": request.GET.get("pronouns", ""),
             },
+            club_admin=self.is_club_admin(request.user, self.club),
         )
         return render(
             request,
@@ -145,7 +148,9 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         if (repeat := _demo_repeat(self.club, self.membership)) is not None:
             messages.info(request, "The demo allows one character. Here is yours.")
             return redirect("characters:detail", club_slug=self.club.slug, pk=repeat.pk)
-        form = GuidedCharacterForm(request.GET, club=self.club)
+        form = GuidedCharacterForm(
+            request.GET, club=self.club, club_admin=self.is_club_admin(request.user, self.club)
+        )
         if form.errors.get("name"):
             # The name came back blank or too long: show step 1 with the error.
             return render(
@@ -158,7 +163,13 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         return render(
             request,
             "player_characters/characters/guided_step2.html",
-            _step2_context(self.club, form, name, pronouns),
+            _step2_context(
+                self.club,
+                form,
+                name,
+                pronouns,
+                club_admin=self.is_club_admin(request.user, self.club),
+            ),
         )
 
     def post(self, request, club_slug):
@@ -167,7 +178,9 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         if (repeat := _demo_repeat(self.club, self.membership)) is not None:
             messages.info(request, "The demo allows one character. Here is yours.")
             return redirect("characters:detail", club_slug=self.club.slug, pk=repeat.pk)
-        form = GuidedCharacterForm(request.POST, club=self.club)
+        form = GuidedCharacterForm(
+            request.POST, club=self.club, club_admin=self.is_club_admin(request.user, self.club)
+        )
         if form.is_valid():
             try:
                 require_room(self.club, "characters")
@@ -181,6 +194,7 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
                         form.data.get("name", ""),
                         form.data.get("pronouns", ""),
                         plan_notice=exc.message,
+                        club_admin=self.is_club_admin(request.user, self.club),
                     ),
                 )
             character = form.save(commit=False)
@@ -201,6 +215,10 @@ class GuidedStep2View(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             request,
             "player_characters/characters/guided_step2.html",
             _step2_context(
-                self.club, form, form.data.get("name", ""), form.data.get("pronouns", "")
+                self.club,
+                form,
+                form.data.get("name", ""),
+                form.data.get("pronouns", ""),
+                club_admin=self.is_club_admin(request.user, self.club),
             ),
         )

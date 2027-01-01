@@ -8,7 +8,7 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from accounts.permissions import can_see_gm_details, can_view_inventory
+from accounts.permissions import can_see_gm_details, can_view_inventory, is_club_admin
 from player_characters.classes import multiclassing_enabled
 from player_characters.models import Character
 
@@ -143,7 +143,9 @@ def preview_page(request, club_slug):
     if scope is preview.Scope.PLAYER and not request.GET.get("class"):
         form_inp = _fit_player_inp(club, inp)
     context = {
-        "form": forms_preview.PreviewForm(club, form_inp, scope=scope),
+        "form": forms_preview.PreviewForm(
+            club, form_inp, scope=scope, club_admin=is_club_admin(request.user, club)
+        ),
         "class_rows": forms_preview.class_rows(
             club, inp, extra="add_class" in request.GET and can_add_class, scope=scope
         ),
