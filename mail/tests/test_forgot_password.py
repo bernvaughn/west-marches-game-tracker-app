@@ -265,8 +265,8 @@ class TestResetPasswordView:
             follow=True,
         )
 
-        # Should redirect to login
-        assert response.redirect_chain[-1][0].endswith(reverse("login"))
+        # Signed in, so it does not land on the sign-in page
+        assert not response.redirect_chain[-1][0].endswith(reverse("login"))
 
         # Token should be consumed
         assert peek(raw, "password_reset") is None
@@ -448,8 +448,8 @@ class TestResetPasswordView:
             follow=True,
         )
 
-        # Should redirect to login
-        assert response.redirect_chain[-1][0].endswith(reverse("login"))
+        # Signed in, so it does not land on the sign-in page
+        assert not response.redirect_chain[-1][0].endswith(reverse("login"))
 
         # Token should be consumed
         assert peek(raw, "password_reset") is None
@@ -499,7 +499,7 @@ class TestResetPasswordView:
             },
             follow=True,
         )
-        assert response.redirect_chain[-1][0].endswith(reverse("login"))
+        assert not response.redirect_chain[-1][0].endswith(reverse("login"))
         assert peek(raw, "password_reset") is None
 
     def test_post_token_used_once(self, client, test_user, settings_email_on):
@@ -542,7 +542,7 @@ class TestResetPasswordView:
             follow=True,
         )
 
-        assert response.redirect_chain[-1][0].endswith(reverse("login"))
+        assert not response.redirect_chain[-1][0].endswith(reverse("login"))
 
         # Old session should be deleted
         assert not Session.objects.filter(session_key=session_key).exists()
