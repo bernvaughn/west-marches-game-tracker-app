@@ -160,3 +160,17 @@ def seed_invites(club):
         )
     if not JoinRequest.objects.filter(club=club, user=rowan).exists():
         request_to_join(live, rowan)
+
+
+def seed_join_sheet(club):
+    """Give the club a join sheet line. A saved line and its examples stay as they are."""
+    from . import join_sheet
+    from .models import ClubPosterSettings
+
+    row = ClubPosterSettings.objects.filter(club=club).first()
+    if row and row.tagline:
+        return
+    examples = row.examples if row and isinstance(row.examples, dict) else {}
+    join_sheet.save_choices(
+        club, tagline="Explore the wild marches, one session at a time.", examples=examples
+    )

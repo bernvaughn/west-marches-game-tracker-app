@@ -35,6 +35,10 @@ def seed(club):
                 "Holds the shield wall.",
                 borin.owner,
             )
+        slot = _pending(borin, "Fighter Subclass")
+        values = allowed_values(borin, slot.feature, slot=slot.slot) if slot else []
+        if values:
+            record_pick(borin, slot.feature, slot.slot, values[0].value, "", borin.owner)
     if aria:
         slot = _pending(aria, "Ranger Subclass")
         if slot:

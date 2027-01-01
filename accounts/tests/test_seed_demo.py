@@ -1063,3 +1063,63 @@ def test_demo_tilda_has_open_cantrip_swap_offer():
     call_command("seed_demo")
     offer = SpellSwapOffer.objects.get(character__name="Tilda Brightwater")
     assert (offer.state, offer.pool) == ("open", "cantrip")
+
+
+def _seed_demo_club():
+    call_command("seed_demo")
+    return Club.objects.get(slug="demo")
+
+
+@pytest.mark.story("U2415")
+def test_demo_borin_is_described_and_paid_once():
+    club = _seed_demo_club()
+    borin = Character.objects.get(club=club, name="Borin Stonefist")
+    aria = Character.objects.get(club=club, name="Aria Windrunner")
+    assert borin.physical_description and borin.height_in and borin.ideals
+    assert borin.appearance_bonus_given and borin.personality_bonus_given
+    assert aria.physical_description and not aria.height_in
+    assert not aria.appearance_bonus_given
+
+
+@pytest.mark.story("U2437")
+def test_demo_guest_gm_cleared_points_and_join_sheet_seed_once():
+    from accounts.models import ClubPosterSettings
+    from downtime.models import ClearedHeldPoints
+    from play_sessions.models import SessionGuestGM
+
+    club = _seed_demo_club()
+    guest = SessionGuestGM.objects.get(session__club=club)
+    assert guest.session.title == "The Sunless Cellar"
+    assert guest.membership.user.email == "bob@example.com"
+    cleared = ClearedHeldPoints.objects.get(club=club)
+    assert cleared.character.name == "Borin Stonefist" and cleared.points == 1
+    assert ClubPosterSettings.objects.get(club=club).tagline
+    before = [
+        m.objects.count()
+        for m in (SessionGuestGM, ClearedHeldPoints, ClubPosterSettings, LedgerEntry)
+    ]
+    from downtime.models import DowntimePointEntry as PointEntry
+
+    points = PointEntry.objects.count()
+    call_command("seed_demo")
+    after = [
+        m.objects.count()
+        for m in (SessionGuestGM, ClearedHeldPoints, ClubPosterSettings, LedgerEntry)
+    ]
+    assert after == before
+    assert PointEntry.objects.count() == points
+
+
+@pytest.mark.story("U708")
+def test_demo_borin_picks_subclass_and_parcel_and_wrapup_have_places():
+    from character_build.models import CharacterChoice
+    from ledger.models import LootParcel
+    from map.models import LocationCredit
+    from play_sessions.models import SessionWrapup
+
+    club = _seed_demo_club()
+    assert CharacterChoice.objects.filter(character__name="Borin Stonefist").count() == 2
+    assert LootParcel.objects.get(club=club, name="Wolf den spoils").location.name == "Wolf Den"
+    assert TileVisit.objects.filter(map__club=club, q=0, r=1).exists()
+    assert LocationCredit.objects.filter(location__tile__map__club=club).exists()
+    assert SessionWrapup.objects.filter(session__club=club).exists()

@@ -9,7 +9,13 @@ from accounts.club_seeding import seed_new_club
 from accounts.models import Club, Membership, SiteFeedback, User
 from agent_access.models import AgentConnection, ProposedChange
 from character_options.defaults import DEFAULT_CLASSES
-from character_options.models import Background, CharacterClass, OptionFeature, Species
+from character_options.models import (
+    Background,
+    CharacterClass,
+    FeatureOption,
+    OptionFeature,
+    Species,
+)
 from downtime.models import DowntimeAction, DowntimePointRequest
 from items.models import Item, ItemTag
 from items.srd_armor import SRD_ARMOR
@@ -956,3 +962,41 @@ def test_circle_of_the_land_polar_grants_for_druid_level_5(club, player):
     CharacterChoice.objects.create(character=hero, feature=feature, slot=0, option=polar)
     found = {g.spell.name for g in grants.for_character(hero)}
     assert found == {"Fog Cloud", "Hold Person", "Ray of Frost", "Sleet Storm"}
+
+
+@pytest.mark.story("U2415")
+def test_new_club_has_species_ranges_and_background_prompts(club):
+    seed_new_club(club)
+    species = Species.objects.filter(club=club)
+    assert species.count() == 12
+    assert not species.filter(usual_height_min_in__isnull=True).exists()
+    assert not species.filter(usual_weight_max_lb__isnull=True).exists()
+    backgrounds = Background.objects.filter(club=club)
+    assert backgrounds.count() == 16
+    assert not backgrounds.filter(ideals_prompts="").exists()
+    assert not backgrounds.filter(flaws_prompts="").exists()
+
+
+@pytest.mark.story("U2423")
+def test_second_seed_keeps_edited_range_and_prompt(club):
+    seed_new_club(club)
+    dwarf = Species.objects.get(club=club, name="Dwarf")
+    dwarf.usual_height_max_in = 99
+    dwarf.save()
+    soldier = Background.objects.get(club=club, name="Soldier")
+    soldier.ideals_prompts = "My own prompt"
+    soldier.save()
+    seed_new_club(club)
+    assert Species.objects.get(pk=dwarf.pk).usual_height_max_in == 99
+    assert Background.objects.get(pk=soldier.pk).ideals_prompts == "My own prompt"
+    assert Species.objects.filter(club=club).count() == 12
+
+
+def test_new_club_has_srd_marks_and_describe_bonus_points(club):
+    from play_sessions.models import SessionSettings
+
+    seed_new_club(club)
+    assert FeatureOption.objects.filter(feature__club=club, is_srd=True).exists()
+    settings_row = SessionSettings.objects.get(club=club)
+    assert settings_row.appearance_bonus_points == 1
+    assert settings_row.personality_bonus_points == 1

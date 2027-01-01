@@ -82,10 +82,10 @@ The site admin "new club" form creates a club and seeds it in one transaction.
 | Area | Details |
 | --- | --- |
 | XP table | Default bands from `map/xp.py` (`copy_default_xp_table`). |
-| Character options | Default species (12, with Goliath), classes (12), backgrounds (16) from `character_options/defaults.py`, seeded by `seed_default_options` in `character_options/services.py`. |
+| Character options | Default species (12, with Goliath), classes (12), backgrounds (16) from `character_options/defaults.py`, seeded by `seed_default_options` in `character_options/services.py`. Species carry usual height and weight ranges and backgrounds carry idea prompts. `seed_background_prompts --all --apply` brings existing clubs up to date. |
 | Club admin | First admin from the form. The app sets a temporary password and `must_change_password`. The temporary password expires after 7 days (`temporary_password_expires_at`). |
 | Items | Default item catalogue (190 items) from the starting-equipment data and the General Store gear list. Includes 8 stacked gear items (ammunition and small consumables sold in unit bundles). Item weights from the SRD and gear lists are set on catalogue and General Store items. |
-| SRD features | 24 subclasses, 19 feats, and class, species and background features with their effects and numbers, from `seed_srd_features`. |
+| SRD features | 24 subclasses, 19 feats, and class, species and background features with their effects and numbers, from `seed_srd_features`, with SRD marks on feature options. `seed_srd_features --all --apply` brings existing clubs up to date. |
 | SRD spells | The 339 spells of the SRD 5.2.1 (edition 2024, marked SRD) with full text, scaling text and classes, from `seed_srd_spells` in `spells/srd_seed.py` (data in `spells/srd/srd_5_2_1.json`). The SRD Spellcasting and Pact Magic features carry the `spellcasting` effect. Existing clubs get the spells from `seed_srd_spells --club <slug> --apply` and the effect from `seed_srd_features`. |
 | SRD spell grants | The SRD 5.2.1 spell grants of species and subclass features (Elf, Gnome and Tiefling lineages, four subclasses, and the four land choices of Circle of the Land Spells) as `FeatureSpell` rows, from `seed_srd_feature_spells` in `spells/srd_seed.py`. A slot with any grant is left as the club has it. Existing clubs get them from `seed_srd_feature_spells --club <slug> --apply`. |
 | Starting equipment | Active template named "2024 D&D Default" (and an inactive "2014 D&D Default"). Holds class entries, background entries, and level rows (levels 2-20) that grant a coin bag, 0 flat coins. Each "X or Y" option of the 2024 PHB is a choice group (see below). |
@@ -95,7 +95,7 @@ The site admin "new club" form creates a club and seeds it in one transaction.
 | SRD armor | Base AC, Dexterity rule and AC bonus on SRD armor and shields (for example Chain Mail 16, Shield +2), from `seed_srd_armor`. SRD items carry the SRD mark. |
 | SRD weapons | Damage dice, damage type and mastery on SRD weapons (for example Longsword 1d8), from `seed_srd_weapons`. |
 | Common magic items | The SRD Common magic items in the catalogue (for example Potion of Healing), from `seed_srd_common_magic`. Catalogue only. |
-| Session settings | 5 attendance points per session (`NEW_CLUB_AWARD_POINTS`). |
+| Session settings | 5 attendance points per session (`NEW_CLUB_AWARD_POINTS`), and 1 point each for the appearance and personality describe bonuses. |
 | Starter content | Not part of `seed_new_club`. `seed_starter_content` (`accounts/starter_content.py`) adds example downtime actions, a quest, a map, a rumor and a goal after it, by plan, with a review page. |
 | Shop departments | The General Store departments, from `seed_general_store_departments`. |
 | Enchantments | 13 example enchantments and their required tags, seeded via `seed_club_enchantments` in `club_seeding.py`. Idempotent; a second run creates nothing new. |

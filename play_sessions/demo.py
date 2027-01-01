@@ -218,6 +218,7 @@ def seed_wrapup(club):
     """Save a wrap-up for Ruins of Karth: attendance, XP and loot."""
     from items.models import Item
     from ledger.services import Line
+    from map.models import HexMap, Location
     from player_characters.models import Character
 
     from .wrapup import WrapupData, save_wrapup
@@ -227,7 +228,9 @@ def seed_wrapup(club):
     aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
     borin = Character.objects.filter(club=club, name="Borin Stonefist").first()
     pelt = Item.objects.filter(club=club, name="Wolf pelt").first()
-    if not (gm and session and aria and borin and pelt):
+    hex_map = HexMap.objects.filter(club=club, name="The Marches").first()
+    shrine = Location.objects.filter(tile__map__club=club, name="Sunken Shrine").first()
+    if not (gm and session and aria and borin and pelt and hex_map and shrine):
         return
     if session.wrapups.filter(undone_at__isnull=True).exists():
         return
@@ -242,5 +245,20 @@ def seed_wrapup(club):
                 aria: [Line(coins=1500), Line(pelt, 2)],
                 borin: [Line(coins=1500)],
             },
+            visits=[(hex_map, 0, 0), (hex_map, 0, 1)],
+            map_credits=[(shrine, "explored")],
         ),
     )
+
+
+def seed_session_guest(club):
+    """Bob is the named guest GM for The Sunless Cellar."""
+    from .models import SessionGuestGM
+
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    bob = Membership.objects.filter(club=club, user__email="bob@example.com").first()
+    session = PlaySession.objects.filter(club=club, title="The Sunless Cellar").first()
+    if gm and bob and session:
+        SessionGuestGM.objects.get_or_create(
+            session=session, membership=bob, defaults={"added_by": gm.user}
+        )

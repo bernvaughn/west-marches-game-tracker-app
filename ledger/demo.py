@@ -21,19 +21,32 @@ PARCELS = {
     "Wolf den spoils": ("each", False, 200, [("Wolf pelt", 2)]),
 }
 
+PARCEL_PLACES = {"Wolf den spoils": "Wolf Den"}
+
 
 def seed_parcels(club):
     from items.models import Item
+    from map.models import Location
 
     from .models import LootParcel, LootParcelLine
 
     gm = User.objects.get(email="gm@example.com")
     for name, (kind, one_time, coins, lines) in PARCELS.items():
+        place = Location.objects.filter(tile__map__club=club, name=PARCEL_PLACES.get(name)).first()
         parcel, created = LootParcel.objects.get_or_create(
             club=club,
             name=name,
-            defaults={"kind": kind, "one_time": one_time, "coins": coins, "created_by": gm},
+            defaults={
+                "kind": kind,
+                "one_time": one_time,
+                "coins": coins,
+                "created_by": gm,
+                "location": place,
+            },
         )
+        if place and parcel.location_id is None:
+            parcel.location = place
+            parcel.save(update_fields=["location"])
         if not created:
             continue
         for item_name, quantity in lines:

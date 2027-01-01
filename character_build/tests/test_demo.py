@@ -10,8 +10,8 @@ pytestmark = [pytest.mark.story("U708"), pytest.mark.django_db]
 
 def test_picks_are_seeded_once():
     call_command("seed_demo")
-    assert CharacterChoice.objects.get().character.name == "Borin Stonefist"
+    assert CharacterChoice.objects.filter(character__name="Borin Stonefist").count() == 2
     assert DeferredChoice.objects.get().character.name == "Aria Windrunner"
     demo.seed(Club.objects.get(slug="demo"))
-    assert CharacterChoice.objects.count() == 1
+    assert CharacterChoice.objects.count() == 2
     assert DeferredChoice.objects.count() == 1
