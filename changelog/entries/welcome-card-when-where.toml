@@ -1,0 +1,3 @@
+summary = "The welcome card for new players now shows the date, time and place of the next session, says when your answer is saved, and tells you that an answer earns downtime points."
+audience = "everyone"
+stories = ["U2458"]

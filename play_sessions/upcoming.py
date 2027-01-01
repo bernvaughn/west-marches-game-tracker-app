@@ -123,6 +123,7 @@ def _upcoming_sessions(club, now, membership, limit):
             {
                 "id": session.pk,
                 "title": session.title,
+                "location": session.location,
                 "local_start": local_start,
                 "zone_label": zone.key,
                 "yes_count": session.yes_count,

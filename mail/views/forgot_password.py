@@ -82,7 +82,7 @@ def reset_password(request, token):
     if request.method == "GET":
         ctx = {
             "valid": True,
-            "rules": password_rules()[0],
+            "rules": password_rules(user=peeked.user)[0],
             "token": token,
         }
         response = render(request, "mail/reset_password.html", ctx)

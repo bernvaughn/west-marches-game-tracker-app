@@ -3,5 +3,7 @@
 
 {% block content %}
 <p style="margin:0 0 16px 0;">{% if by_admin %}A club admin approved your request to join <strong>{{ club.name }}</strong> on Downtime Market.{% else %}You joined <strong>{{ club.name }}</strong> on Downtime Market.{% endif %}</p>
-{% include "mail/email/_button.html" with href=club_url label="Open the club" %}
+{% if detail_rows %}{% include "mail/email/_details.html" with rows=detail_rows %}{% endif %}
+{% include "mail/email/_button.html" with href=button_url label=button_label %}
+{% if show_club_line %}<p style="margin:16px 0 0 0;">Open the club: <a href="{{ club_url }}">{{ club_url }}</a></p>{% endif %}
 {% endblock %}

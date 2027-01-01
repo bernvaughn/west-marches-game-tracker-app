@@ -35,6 +35,7 @@
         <li class="list-unstyled">{% include "components/empty_state.html" with compact=True icon="people" text="No one seated yet." %}</li>
         {% endfor %}
       </ul>
+      {% if row.locations %}<p data-summary-locations>Locations credited: {% for label, names in row.locations %}{{ names|join:", " }} ({{ label }}){% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
       <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-secondary" href="{{ row.url }}">Open table</a>
         {% if row.review_url %}<a class="btn btn-outline-primary" href="{{ row.review_url }}">Review update</a>{% endif %}

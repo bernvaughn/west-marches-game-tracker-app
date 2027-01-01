@@ -35,5 +35,10 @@ def test_welcome_card_at_375(live_server, club, player):
             )
             card.get_by_role("button", name="Yes").click()
             expect(card).to_contain_text("You: Yes")
+            expect(card.get_by_role("status")).to_contain_text("Saved. You answered Yes.")
+            assert page.url.endswith("/accounts/dashboard/")
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+            )
         finally:
             browser.close()

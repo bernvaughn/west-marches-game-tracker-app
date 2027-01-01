@@ -1,6 +1,6 @@
 {% comment %}_coming_up_rsvp: one session's yes count, RSVP form and answer (U966).
    The form swaps this whole element in place; the view renders it alone.
-   Context: session (one dict from upcoming_sessions), club, rsvp_next.
+   Context: session (one dict from upcoming_sessions), club, rsvp_next; optional confirm (send confirm=1), saved_answer (set by the view).
 {% endcomment %}
 <div id="coming-up-rsvp-{{ session.id }}" class="d-flex flex-wrap align-items-center gap-2">
   <span class="coming-up-yes">{{ session.yes_count }} yes</span>
@@ -14,6 +14,7 @@
   >
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ rsvp_next }}">
+    {% if confirm %}<input type="hidden" name="confirm" value="1">{% endif %}
     <button
       type="submit"
       name="answer"
@@ -49,5 +50,8 @@
   <span class="coming-up-answer" data-wm-flash>Not answered</span>
   {% elif session.my_answer %}
   <span class="coming-up-answer" data-wm-flash>You: {{ session.my_answer|title }}</span>
+  {% endif %}
+  {% if confirm and saved_answer %}
+  <div class="w-100 small text-success" role="status">Saved. You answered {{ saved_answer }}. You can change your answer until the session starts.</div>
   {% endif %}
 </div>
