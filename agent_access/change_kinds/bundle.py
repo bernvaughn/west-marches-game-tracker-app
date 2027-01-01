@@ -55,7 +55,7 @@ from ..services import changes as changes_service
 from ..services.audit import write_audit
 from ..services.pending import PendingCapExceeded, check_pending_cap, find_by_idempotency_key
 from ..services.plan_room import refused_from, require_agent_room
-from ..summary import change_summary
+from ..summary import change_summary, update_display_name
 from . import feature_off_message, kind_feature_off, register, tag
 from . import get as get_kind
 from .base import (
@@ -1051,6 +1051,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 or child["kind"] in ENCHANTMENT_CHANGE_KINDS
                 or child["kind"] in OPTION_KINDS
                 or child["kind"] in CHARACTER_UPDATE_KINDS
+                or child["kind"] == "goal_update"
                 or child["kind"] in STARTING_TABLES
             ):
                 probe.before = kind.snapshot(club, cleaned)
@@ -1361,8 +1362,7 @@ def undo(change, actor):
         try:
             undo_child(child, actor)
         except ChangeNotUndoable as exc:
-            child_payload = child.payload or {}
-            name = child_payload.get("name") or child_payload.get("name_pattern") or child.temp_id
+            name = _child_name(child)
             raise ChangeNotUndoable(f"{name}: {exc}") from exc
     change.status = ProposedChange.Status.REVERSED
     change.reversed_by = actor
@@ -1394,6 +1394,15 @@ def _child_name(child) -> str:
         return f"Stock for {child.temp_id}"
     if child.kind in STARTING_TABLES:
         return change_summary(child)
+    named = update_display_name(child.kind, payload, child.before, child.temp_id)
+    if child.kind == "goal_update" and named == child.temp_id:
+        from goals.models import ClubGoal
+
+        goal = ClubGoal.objects.filter(pk=payload.get("goal_id")).first()
+        if goal:
+            named = goal.name
+    if named:
+        return named
     return payload.get("name") or payload.get("name_pattern") or child.temp_id
 
 
@@ -1457,6 +1466,11 @@ def diff(change) -> list[DiffRow]:
             )
             if child.get("kind") == "item_update" and (child.get("payload") or {}).get("new_name"):
                 name = f"{name} -> {child['payload']['new_name']}"
+            named = update_display_name(
+                child.get("kind"), child_payload, child.get("before"), child.get("temp_id", "?")
+            )
+            if named:
+                name = named
             if child.get("kind") == "shop_stock_update":
                 payload = child.get("payload") or {}
                 shop_ref = payload.get("shop_ref")

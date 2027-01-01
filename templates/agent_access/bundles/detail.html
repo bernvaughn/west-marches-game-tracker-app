@@ -2,8 +2,8 @@
 {% block title %}Bundle proposal{% endblock %}
 {% block content %}
 {% url 'agent_access:changes' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to proposed changes" %}
-{% with name=parent.payload.name|default:"Bundle" %}
-{% include "components/page_header.html" with title="Bundle proposal" subtitle="Retires and updates first, then items, then shops, then stock, then the rotation, then the action, then the quest." %}
+{% with name=parent.payload.name|default:"Bundle proposal" %}
+{% include "components/page_header.html" with title=name subtitle="Retires and updates first, then items, then shops, then stock, then the rotation, then the action, then the quest." %}
 {% endwith %}
 <p>{% include "components/status_badge.html" with value=parent.status text=parent.get_status_display %}</p>
 {% if parent.note %}
@@ -17,8 +17,8 @@
 
 {% include "components/card_open.html" with title="Children" subtitle="Approved, rejected or undone together. Retires and updates first, then items, then shops, then stock, then the rotation, then the action, then the quest." %}
 {% for card in cards %}{% if not card.grouped %}
-{% include "components/card_open.html" with title=card.child.temp_id subtitle=card.kind_label %}
-<p><strong>Name:</strong> {{ card.name }}</p>
+{% include "components/card_open.html" with title=card.name subtitle=card.kind_label %}
+<p class="text-muted small mb-1">{{ card.child.temp_id }}</p>
 <p>{% include "components/status_badge.html" with value=card.status text=card.status_display %}{% if card.feature_off %} <span class="wm-badge wm-badge--warning">Feature off</span>{% endif %}</p>
 {% if card.similar_warning %}
 {% include "components/alert.html" with level="warning" title="Similar item names" text=card.similar_warning %}
