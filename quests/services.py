@@ -129,7 +129,7 @@ def turn_in(quest, character, actor, today=None):
             if feature_enabled(character.club, "downtime"):
                 pay_quest_points(completion, downtime_points, actor)
             else:
-                # Downtime off: record the reward, pay it on switch-on.
+                # Downtime off: record the reward, a club admin pays or clears it at switch-on.
                 completion.held_downtime_points = downtime_points
                 completion.save(update_fields=["held_downtime_points"])
         return completion
