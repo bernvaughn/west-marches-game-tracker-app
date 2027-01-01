@@ -31,7 +31,7 @@ def _one_line(boxes):
 
 @pytest.mark.browser
 @pytest.mark.django_db
-@pytest.mark.story("U2485")
+@pytest.mark.story("U2486")
 def test_optional_rows_share_one_line_at_375(live_server, club, monkeypatch):
     monkeypatch.setattr("accounts.dashboard_ready.has_healing_potions", lambda *a: True)
     user, shop, character, item = _seed(club)
