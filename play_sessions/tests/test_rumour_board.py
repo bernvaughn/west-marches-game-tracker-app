@@ -109,16 +109,54 @@ def test_interest_toggle_is_idempotent(club, player, login):
     assert c.get(url).status_code == 405
 
 
-@pytest.mark.story("U522")
-def test_counts_only_for_gm(club, player, game_master, login):
+@pytest.mark.story("U2453")
+def test_player_and_gm_see_count_and_names(club, player, game_master, login):
     r = Rumour.objects.create(club=club, text="Hook")
     RumourInterest.objects.create(rumour=r, membership=_mem(player, club))
-    assert (
-        "1 interested: Player"
-        in login(game_master).get(_url(club, "rumour_board")).content.decode()
-    )
+    for user in (game_master, player):
+        body = login(user).get(_url(club, "rumour_board")).content.decode()
+        assert "1 interested: Player" in body
+
+
+@pytest.mark.story("U2453")
+def test_names_sorted_and_shared_between_players(club, player, game_master, club_admin, login):
+    r = Rumour.objects.create(club=club, text="Hook")
+    for user in (player, club_admin):
+        RumourInterest.objects.create(rumour=r, membership=_mem(user, club))
     body = login(player).get(_url(club, "rumour_board")).content.decode()
-    assert "interested" not in body
+    names = sorted([str(player), str(club_admin)])
+    assert f"2 interested: {', '.join(names)}" in body
+
+
+@pytest.mark.story("U2453")
+def test_no_interest_says_nobody_yet(club, player, login):
+    Rumour.objects.create(club=club, text="Hook")
+    body = login(player).get(_url(club, "rumour_board")).content.decode()
+    assert "Nobody yet" in body
+    assert "0 interested" not in body
+
+
+@pytest.mark.story("U2453")
+def test_deactivated_member_not_counted_or_named(club, player, game_master, login):
+    r = Rumour.objects.create(club=club, text="Hook")
+    m = _mem(player, club)
+    RumourInterest.objects.create(rumour=r, membership=m)
+    m.deactivated_at = datetime.datetime.now(datetime.UTC)
+    m.save()
+    body = login(game_master).get(_url(club, "rumour_board")).content.decode()
+    assert "Nobody yet" in body
+    assert "1 interested" not in body
+
+
+@pytest.mark.story("U2453")
+def test_htmx_swap_updates_interest_line(club, player, login):
+    r = Rumour.objects.create(club=club, text="Hook")
+    c = login(player)
+    url = _url(club, "rumour_interest", r.pk)
+    body = c.post(url, {"want": "1"}, HTTP_HX_REQUEST="true").content.decode()
+    assert "1 interested: Player" in body
+    body = c.post(url, {"want": "0"}, HTTP_HX_REQUEST="true").content.decode()
+    assert "Nobody yet" in body
 
 
 @pytest.mark.story("U522")

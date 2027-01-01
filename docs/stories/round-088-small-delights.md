@@ -9,7 +9,7 @@
 
 **U522 Players mark rumours they want to chase.** As a player, I want to mark a rumour "I want to go there", so that the game master knows what I want to do next. *(play_sessions, map, quests)*
 - Each open rumour has one toggle button per member: "I want to go there" and "You want to go there – undo".
-- Rumours are newest first. Players do not see counts or names.
+- Rumours are newest first. Players see the count and the names of interested members (changed by U2453).
 - A player sees a location name and map link only when one of their characters has found it and the Map feature is on. Otherwise the line reads "Somewhere you have not found yet", with no link and no id in the HTML.
 - A quest name shows only when the quest is live for players and the Quests feature is on.
 
