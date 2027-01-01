@@ -201,25 +201,52 @@ def test_nothing_scrolls_sideways(live_server, edit, width):
 
 @pytest.mark.story("U248102")
 @pytest.mark.parametrize(
-    "field_id,value",
+    "field_id,value,setup",
     [
-        ("id_height_feet", "99"),
-        ("id_level", "99"),
-        ("id_strength", "99"),
-        ("id_weight_lb", "99999"),
+        pytest.param(
+            "id_height_feet",
+            "7",
+            lambda page: (page.fill("#id_height_feet", ""), page.fill("#id_height_inches", "7")),
+            id="feet",
+        ),
+        pytest.param(
+            "id_level",
+            "99",
+            lambda page: page.evaluate(
+                "document.querySelector('form.wm-edit-form, main form')"
+                ".setAttribute('novalidate','')"
+            ),
+            id="level",
+        ),
+        pytest.param(
+            "id_strength",
+            "99",
+            lambda page: page.evaluate(
+                "document.querySelector('form.wm-edit-form, main form')"
+                ".setAttribute('novalidate','')"
+            ),
+            id="strength",
+        ),
+        pytest.param(
+            "id_weight_lb",
+            "99999",
+            lambda page: page.evaluate(
+                "document.querySelector('form.wm-edit-form, main form')"
+                ".setAttribute('novalidate','')"
+            ),
+            id="weight",
+        ),
     ],
 )
-def test_errors_are_in_view_after_failed_save(live_server, edit, field_id, value):
+def test_errors_are_in_view_after_failed_save(live_server, edit, field_id, value, setup):
     with sync_playwright() as pw:
         browser, page = open_page(pw, live_server, edit["cookie"], edit["path"], width=375)
         try:
-            # Fill the field with an invalid value
+            setup(page)
             page.fill(f"#{field_id}", value)
-            # Click Save
             page.locator(".wm-save-bar button.btn-primary").click()
             page.wait_for_load_state("networkidle")
 
-            # Wait for scroll to end
             last = page.evaluate("window.scrollY")
             for _ in range(10):
                 page.wait_for_timeout(200)
@@ -228,16 +255,23 @@ def test_errors_are_in_view_after_failed_save(live_server, edit, field_id, value
                     break
                 last = current
 
-            # Verify field and error are in view
             field = page.locator(f"#{field_id}")
             error = page.locator(f"#{field_id}_error")
             save_bar_top = page.locator(".wm-save-bar").bounding_box()["y"]
             field_box = field.bounding_box()
-            assert field_box["y"] >= 0 and field_box["y"] <= save_bar_top + 1
+            assert field_box["y"] >= 0
+            assert field_box["y"] + field_box["height"] <= save_bar_top
             error_box = error.bounding_box()
-            assert error_box["y"] >= 0 and error_box["y"] <= save_bar_top + 1
-            # Check that the field has focus
+            assert error_box["y"] >= 0
+            assert error_box["y"] + error_box["height"] <= save_bar_top
+
             active_element_id = page.evaluate("document.activeElement.id")
             assert active_element_id == field_id
+
+            page.evaluate("window.dispatchEvent(new Event('wheel'))")
+            page.evaluate("document.body.style.paddingTop = '300px'")
+            page.wait_for_timeout(300)
+            new_scroll_y = page.evaluate("window.scrollY")
+            assert new_scroll_y == last
         finally:
             browser.close()

@@ -5,10 +5,10 @@
    catches both initial page loads and HTMX-swapped modal content.
    An element with data-focus-on-load gets focus and scroll on load when there is
    no error: an error always wins.
+   On page load, the scroll to the first invalid field is kept in view for up to
+   1.5 s while the layout settles.
    CSP blocks inline JS and hx-on, so this is a separate deferred script. */
 (function () {
-  let keepInViewTarget = null;
-
   function focusFirstError() {
     var summary = document.querySelector("[data-error-summary]");
     if (!summary) return;
@@ -20,15 +20,16 @@
     summary.scrollIntoView({ block: "center" });
   }
 
-  function focusFirstInvalid(root) {
+  function focusFirstInvalid(root, keep) {
     var fields = root.querySelectorAll('[aria-invalid="true"]');
     for (var i = 0; i < fields.length; i++) {
       var el = fields[i];
       if (el.disabled || el.type === "hidden" || !el.getClientRects().length) continue;
       el.focus({ preventScroll: true });
       el.scrollIntoView({ block: "center" });
-      keepInViewTarget = el;
-      keepInView(keepInViewTarget);
+      if (keep) {
+        keepInView(el);
+      }
       return true;
     }
     return false;
@@ -39,38 +40,23 @@
     if (!el) return false;
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: "start" });
-    keepInViewTarget = el;
-    keepInView(keepInViewTarget);
     return true;
   }
 
   function keepInView(el) {
-    if (!el) return;
-    let observer = new ResizeObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.target.contains(el)) {
-          el.scrollIntoView({ block: "center", behavior: "instant" });
-        }
-      });
+    if (!window.ResizeObserver) return;
+    var observer = new ResizeObserver(function () {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
     });
-    observer.observe(document.body);
-
-    function cleanup() {
+    var events = ["wheel", "touchstart", "pointerdown", "keydown"];
+    var timer = setTimeout(stop, 1500);
+    function stop() {
+      clearTimeout(timer);
       observer.disconnect();
-      window.removeEventListener('wheel', onInteraction, true);
-      window.removeEventListener('touchstart', onInteraction, true);
-      window.removeEventListener('pointerdown', onInteraction, true);
-      window.removeEventListener('keydown', onInteraction, true);
+      events.forEach(function (name) { window.removeEventListener(name, stop, true); });
     }
-
-    function onInteraction() {
-      setTimeout(cleanup, 1500);
-    }
-
-    window.addEventListener('wheel', onInteraction, true);
-    window.addEventListener('touchstart', onInteraction, true);
-    window.addEventListener('pointerdown', onInteraction, true);
-    window.addEventListener('keydown', onInteraction, true);
+    events.forEach(function (name) { window.addEventListener(name, stop, true); });
+    observer.observe(document.body);
   }
 
   function onReady() {
@@ -81,7 +67,7 @@
     var active = document.activeElement;
     if (active && active !== document.body && active.matches("input, select, textarea")
         && active.getAttribute("aria-invalid") !== "true") return;
-    if (focusFirstInvalid(document)) return;
+    if (focusFirstInvalid(document, true)) return;
     focusOnLoadTarget();
   }
 
