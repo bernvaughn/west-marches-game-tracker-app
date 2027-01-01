@@ -29,6 +29,71 @@ def _when_text(delta_days: int) -> str:
     return f"in {delta_days // 7} weeks"
 
 
+def _row(club, zone, session, now, my_answer, *, is_next, when_text):
+    """Build one session row dict. Shared so the lists cannot drift."""
+    cancelled = session.cancelled
+    return {
+        "id": session.pk,
+        "title": session.title,
+        "location": session.location,
+        "local_start": core.to_club_local(club, session.starts_at),
+        "zone_label": zone.key,
+        "yes_count": session.yes_count,
+        "my_answer": my_answer,
+        "cancelled": cancelled,
+        "cancel_reason": session.cancel_reason if cancelled else "",
+        "can_rsvp": not cancelled and session.starts_at > now,
+        "detail_url": reverse("play_sessions:session_detail", args=[club.slug, session.pk]),
+        "is_next": is_next,
+        "when_text": when_text,
+    }
+
+
+def next_open_session(club, now, membership):
+    """Return the first session that is not cancelled and has not started, or None.
+
+    Unlike :func:`upcoming_sessions`, a session that already started is
+    skipped, so the row can always take an answer.
+    """
+    zone = core.club_zone(club)
+    qs = PlaySession.objects.for_club(club)
+    if membership is not None:
+        qs = qs.annotate(
+            my_rsvp_answer=Subquery(
+                PlayerRSVP.objects.filter(session=OuterRef("pk"), member=membership).values(
+                    "answer"
+                )[:1]
+            )
+        )
+    session = (
+        qs.filter(cancelled=False, starts_at__gt=now)
+        .annotate(
+            yes_count=Count(
+                "player_rsvps",
+                filter=Q(
+                    player_rsvps__answer="yes",
+                    player_rsvps__member__deactivated_at__isnull=True,
+                ),
+            )
+        )
+        .order_by("starts_at", "id")
+        .first()
+    )
+    if session is None:
+        return None
+    today = core.to_club_local(club, now).date()
+    local_day = core.to_club_local(club, session.starts_at).date()
+    return _row(
+        club,
+        zone,
+        session,
+        now,
+        getattr(session, "my_rsvp_answer", None) or "none",
+        is_next=True,
+        when_text=_when_text(max(0, (local_day - today).days)),
+    )
+
+
 def upcoming_sessions(club, now, membership, limit):
     """Return the club's upcoming sessions, read once per request.
 
@@ -119,23 +184,7 @@ def _upcoming_sessions(club, now, membership, limit):
             else:
                 is_next = False
                 when_text = None
-        rows.append(
-            {
-                "id": session.pk,
-                "title": session.title,
-                "location": session.location,
-                "local_start": local_start,
-                "zone_label": zone.key,
-                "yes_count": session.yes_count,
-                "my_answer": my_answer,
-                "cancelled": cancelled,
-                "cancel_reason": session.cancel_reason if cancelled else "",
-                "can_rsvp": not cancelled and session.starts_at > now,
-                "detail_url": reverse("play_sessions:session_detail", args=[club.slug, session.pk]),
-                "is_next": is_next,
-                "when_text": when_text,
-            }
-        )
+        rows.append(_row(club, zone, session, now, my_answer, is_next=is_next, when_text=when_text))
 
     first_month = None
     if rows:

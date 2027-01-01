@@ -151,3 +151,77 @@ def test_no_points_line_at_zero_points(login, player, club, future_session):
 @pytest.mark.story("U2458")
 def test_no_points_line_without_session(login, player, club):
     assert "downtime point" not in _get(login(player), club).content.decode()
+
+
+def _pinned(club, hour=20):
+    from datetime import datetime
+    from unittest import mock
+
+    from play_sessions.core import club_zone
+
+    now = datetime(2027, 1, 9, hour, 0, tzinfo=club_zone(club))
+    return now, mock.patch("django.utils.timezone.now", return_value=now)
+
+
+def _block(html):
+    if "welcome-next-session" not in html:
+        return ""
+    return html[html.index('id="welcome-next-session"') :]
+
+
+@pytest.mark.story("U2476")
+def test_welcome_before_start_shows_today(login, player, club):
+    now, patch = _pinned(club)
+    PlaySession.objects.create(club=club, title="Today Game", starts_at=now + timedelta(hours=1))
+    with patch:
+        block = _block(_get(login(player), club).content.decode())
+    assert "Today Game" in block
+    assert "coming-up-rsvp-" in block
+
+
+@pytest.mark.story("U2476")
+@pytest.mark.parametrize("ends", [None, 2, -1])
+def test_welcome_after_start_shows_next(login, player, club, ends):
+    now, patch = _pinned(club)
+    PlaySession.objects.create(
+        club=club,
+        title="Today Game",
+        starts_at=now - timedelta(hours=1 if ends != -1 else 4),
+        ends_at=None if ends is None else now + timedelta(hours=ends),
+    )
+    PlaySession.objects.create(
+        club=club, title="Next Month Game", starts_at=now + timedelta(days=30)
+    )
+    with patch:
+        block = _block(_get(login(player), club).content.decode())
+    assert "Next Month Game" in block
+    assert "Today Game" not in block
+    assert "coming-up-rsvp-" in block
+    assert "in 4 weeks" in block
+
+
+@pytest.mark.story("U2476")
+def test_welcome_skips_cancelled_sessions(login, player, club):
+    now, patch = _pinned(club)
+    PlaySession.objects.create(club=club, title="Today Game", starts_at=now - timedelta(hours=1))
+    for days in (2, 3):
+        PlaySession.objects.create(
+            club=club, title="Cancelled Game", starts_at=now + timedelta(days=days), cancelled=True
+        )
+    PlaySession.objects.create(club=club, title="Real Game", starts_at=now + timedelta(days=9))
+    with patch:
+        block = _block(_get(login(player), club).content.decode())
+    assert "Real Game" in block
+    assert "Cancelled Game" not in block
+    assert "in 9 days" in block
+
+
+@pytest.mark.story("U2476")
+def test_welcome_no_later_session_hides_block(login, player, club):
+    now, patch = _pinned(club)
+    PlaySession.objects.create(club=club, title="Today Game", starts_at=now - timedelta(hours=1))
+    with patch:
+        html = _get(login(player), club).content.decode()
+    assert "welcome-next-session" not in html
+    assert "Today Game" not in html
+    assert "Make your character" in html
