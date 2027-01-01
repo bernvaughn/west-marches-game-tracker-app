@@ -214,7 +214,7 @@ Adds the General Store, run by Mabel Packwell, stocked with the basic adventurin
 
 ### `seed_item_weights (--club <slug> | --all) [--apply]`
 
-Needed for clubs created before 2026-12-10. Clubs from 2026-11-24 only have 15 weights, so they need it too.
+Needed for clubs created before 2026-12-18. Clubs from 2026-11-24 only have 15 weights, so they need it too.
 
 Fills in the SRD weight on seeded items whose weight is blank. It also corrects known stale stacked-item weights (Ball Bearings, Caltrops, Spikes Iron, Crossbow Bolts, Arrows) that were seeded with per-unit weights and weight_units=1. It also corrects Waterskin, Manacles, Pole, Pot Iron, Ram Portable and Bullseye Lantern, and clears the Emblem weight, but only while the row still holds the old seeded value. It never changes a weight that an admin set, other than the listed stale values. `--all` covers every club.
 
@@ -310,7 +310,7 @@ Converts one item to a stacked item. It is not a seed command. Use it for an ite
 
 ### `seed_srd_features (--club <slug> | --all) [--apply]`
 
-Needed for clubs created before 2026-12-14.
+Needed for clubs created before 2026-12-31.
 
 Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, species and backgrounds by name, ignoring case and including archived ones. It adds only what is missing. It never edits an existing entry, with one exception: it changes `class_role` from `any` to `first` on SRD Core Traits. It never creates a class or background. Its one species exception is Goliath: it creates a missing Goliath species (a club that already has one, in any case or archived, keeps it). To drop a species, archive it instead of deleting it, or the next `--apply` brings Goliath back. A renamed option (for example "Fighter" renamed to "Warrior") gets nothing and shows in the "No matching option" list. It also fills blank `effects` on SRD feats, features and options of the same edition, and adds the 2014 "Ability Score Improvement" feat. It never overwrites an effects list a club set. It also fills a blank hit die on classes with an SRD name, in both editions, and never changes a die a club set. It also fills a blank walking speed on species with an SRD name, by the row's edition or the club's, and never changes a speed a club set. It also fills an empty size list on species with an SRD name the same way, and never changes a list a club set. An admin who empties an SRD row's list gets the SRD list back on the next run, as with the number fields. It also fills a blank weapon mastery choice on an unedited SRD feature of the same edition and never changes a choice a club set. Dry run by default; `--apply` writes. Idempotent.
 
@@ -379,8 +379,25 @@ Lists every club with no owner and, with `--apply`, makes the account with that 
 5. `seed_item_weights --club <slug>`, then again with `--apply`
 6. `seed_coin_bags --club <slug>`, then again with `--apply`
 7. `seed_item_tags --club <slug>`, then again with `--apply`
+8. `seed_enchantments --club <slug>`, then again with `--apply`
 9. `seed_rules_edition_templates --club <slug>`, then again with `--apply`
 10. `fix_srd_prices_and_2014_kits --club <slug>`, then again with `--apply`
+11. `fix_srd_quarterstaff_and_tools --club <slug>`, then again with `--apply`
+12. `fix_srd_2014_kit_lines --club <slug>`, then again with `--apply`
+13. `fix_srd_kit_options --club <slug>`, then again with `--apply`
+14. `fix_american_spelling --club <slug>`, then again with `--apply`
+15. `fix_srd_pack_contents --club <slug>`, then again with `--apply`
+16. `seed_gold_options --club <slug>`, then again with `--apply`
+17. `seed_item_armor --club <slug>`, then again with `--apply`
+18. `seed_item_weapons --club <slug>`, then again with `--apply`
+19. `seed_srd_common_magic --club <slug>`, then again with `--apply`
+20. `seed_srd_features --club <slug>`, then again with `--apply`
+21. `seed_subclass_choices --club <slug>`, then again with `--apply`
+22. `seed_background_prompts --club <slug>`, then again with `--apply`
+23. `seed_srd_spells --club <slug>`, then again with `--apply`
+24. `seed_srd_feature_spells --club <slug>`, then again with `--apply`
+25. `seed_shop_departments --club <slug>`, then again with `--apply`
+26. `assign_club_owners --owner <email>`, then again with `--apply` (site-wide, no `--club`)
 
 Preview each dry run before you apply it.
 
