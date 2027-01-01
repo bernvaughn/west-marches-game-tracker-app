@@ -8,7 +8,7 @@ from agent_access.models import ProposedChange
 from agent_access.tests.test_bundle_child_names import _flat, _targets, admin, conn  # noqa: F401
 from agent_access.views.bundles import _child_cards
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("STORY")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2452")]
 
 MESSAGE = "This change cannot be approved"
 

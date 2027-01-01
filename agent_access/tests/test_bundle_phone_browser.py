@@ -6,7 +6,7 @@ from django.urls import reverse
 from agent_access.change_kinds.bundle import flat_to_children, propose_bundle
 from agent_access.tests.test_bundle_child_names import _flat, _targets, admin, conn  # noqa: F401
 
-pytestmark = [pytest.mark.story("STORY"), pytest.mark.browser]
+pytestmark = [pytest.mark.story("U2452"), pytest.mark.browser]
 
 LONG = "Averyveryverylongunbrokenwordthatkeepsgoing" * 6 + " " + "text " * 200
 
