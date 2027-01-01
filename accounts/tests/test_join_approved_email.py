@@ -117,3 +117,99 @@ def test_admin_approval_says_admin_and_automatic_does_not(club, club_admin, logi
     last = EmailMessage.objects.filter(kind="join_approved").latest("pk")
     assert "A club admin approved" not in last.payload.text
     assert f"You joined {club.name}" in last.payload.text
+
+
+# --- Next session and one next step (U2459) ---
+
+
+def _session(club, **kw):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from play_sessions.models import PlaySession
+
+    kw.setdefault("starts_at", timezone.now() + timedelta(days=3))
+    return PlaySession.objects.create(club=club, title="Game night", **kw)
+
+
+def _approved_payload(club, admin, login):
+    jr = _asker(club, admin)
+    _approve(club, admin, login, jr)
+    assert EmailMessage.objects.filter(kind="join_approved").count() == 1
+    return EmailMessage.objects.get(kind="join_approved").payload, jr
+
+
+@pytest.mark.story("U2459")
+@override_settings(MAIL_ENABLED=True)
+def test_next_session_rows_and_answer_button(club, club_admin, login):
+    s = _session(club, location="Town hall")
+    payload, _ = _approved_payload(club, club_admin, login)
+    url = "http://testserver" + reverse("play_sessions:session_detail", args=[club.slug, s.pk])
+    for body in (payload.text, payload.html):
+        assert "Town hall" in body
+        assert "Say if you are coming" in body
+        assert url in body
+        assert "Make your first character" not in body
+    assert "Date:" in payload.text and "Location:" in payload.text
+    assert "Open the club:" in payload.text
+    assert "Open the club:" in payload.html
+
+
+@pytest.mark.story("U2459")
+@override_settings(MAIL_ENABLED=True)
+def test_session_without_place_has_no_location_row(club, club_admin, login):
+    _session(club)
+    payload, _ = _approved_payload(club, club_admin, login)
+    assert "Location" not in payload.text
+    assert "Location" not in payload.html
+    assert "Date:" in payload.text
+
+
+@pytest.mark.story("U2459")
+@override_settings(MAIL_ENABLED=True)
+def test_no_session_offers_first_character(club, club_admin, login):
+    payload, _ = _approved_payload(club, club_admin, login)
+    link = "http://testserver" + reverse("characters:guided", args=[club.slug])
+    for body in (payload.text, payload.html):
+        assert "Make your first character" in body
+        assert link in body
+        assert "Date" not in body
+        assert "Say if you are coming" not in body
+
+
+@pytest.mark.story("U2459")
+@override_settings(MAIL_ENABLED=True)
+def test_sessions_off_or_unusable_sessions_are_skipped(club, club_admin, login, club_features_off):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    _session(club, cancelled=True)
+    _session(club, starts_at=timezone.now() - timedelta(days=1))
+    club_features_off(club, "sessions")
+    _session(club, location="Hidden")
+    payload, _ = _approved_payload(club, club_admin, login)
+    assert "Hidden" not in payload.text
+    assert "Make your first character" in payload.text
+
+
+@pytest.mark.story("U2459")
+@override_settings(MAIL_ENABLED=True)
+def test_member_with_character_and_no_session_keeps_open_club(club, club_admin, login):
+    from player_characters.models import Character
+
+    jr = _asker(club, club_admin)
+    membership = Membership.objects.create(user=jr.user, club=club)
+    Character.objects.create(club=club, owner=membership, name="Aria")
+    from accounts.join_confirm import email_approved
+
+    class Req:
+        def build_absolute_uri(self, path):
+            return "http://testserver" + path
+
+    email_approved(Req(), jr)
+    payload = EmailMessage.objects.get(kind="join_approved").payload
+    assert "Open the club" in payload.html
+    assert "Make your first character" not in payload.html
+    assert payload.text.count("/c/") == 1
