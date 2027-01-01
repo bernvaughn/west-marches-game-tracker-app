@@ -13,7 +13,6 @@ SETUP_KEYS = {
     "info_identity",
     "info_stats",
     "info_abilities",
-    "info_description",
     "info_pronouns",
     "level_choices",
     "hit_points",
@@ -120,7 +119,6 @@ def _info(club, player, character, **fields):
 @pytest.mark.parametrize("field", ["physical_description", "description"])
 def test_described_character_gets_one_optional_row(club, player, character, field):
     result, by_key = _info(club, player, character, **{field: "Tall and scarred."})
-    assert "info_description" not in by_key
     row = next(r for r in result["optional_rows"] if r["key"] == "info_pronouns")
     assert row["optional"] is True
     assert row["label"] == "Add pronouns and alignment"
@@ -132,11 +130,22 @@ def test_described_character_gets_one_optional_row(club, player, character, fiel
     assert "info_pronouns" not in {r["key"] for r in result["rows"]}
 
 
-@pytest.mark.story("U2465")
-def test_no_description_keeps_the_description_row(club, player, character):
-    result, by_key = _info(club, player, character, description="", physical_description="")
-    assert by_key["info_description"]["detail"] == "Also: pronouns, alignment"
-    assert "info_pronouns" not in by_key
+@pytest.mark.story("U2488")
+def test_no_description_gets_the_pronouns_row_only(club, player, character):
+    _result, by_key = _info(club, player, character, description="", physical_description="")
+    assert by_key["info_pronouns"]["optional"] is True
+    assert "info_description" not in by_key
+
+
+@pytest.mark.story("U2488")
+def test_two_counted_info_rows_do_not_hide_pronouns_row(club, player, character):
+    result, by_key = _info(
+        club, player, character, char_class="", species="", level=None, description=""
+    )
+    counted = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
+    assert len(counted) == 2
+    assert "info_pronouns" in by_key
+    assert "info_pronouns" not in counted
 
 
 @pytest.mark.story("U2465")
@@ -159,7 +168,6 @@ def test_complete_identity_has_no_row(club, player, character):
         club, player, character, physical_description="Tall.", pronouns="she/her", alignment="NG"
     )
     assert "info_pronouns" not in by_key
-    assert "info_description" not in by_key
 
 
 @pytest.mark.story("U2478")
