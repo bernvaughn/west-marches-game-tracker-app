@@ -35,8 +35,11 @@ def _table_row(user, table):
 
     # A character can play without receiving anything in the saved wrap-up.
     characters = {c.pk: {"character": c} for c in tables.table_characters(table)}
+    locations = []
     if active:
-        for reward in wrapup_summary(active)["rows"]:
+        summary = wrapup_summary(active)
+        locations = summary["locations"]
+        for reward in summary["rows"]:
             characters[reward["character"].pk] = reward
     return {
         "table": table,
@@ -44,6 +47,7 @@ def _table_row(user, table):
         "state": state,
         "label": "Ready to review" if state == tables.WAITING else tables.STATE_LABELS[state],
         "characters": characters.values(),
+        "locations": locations,
         "url": tables.table_link("wrapup", table),
         "review_url": review_url,
     }

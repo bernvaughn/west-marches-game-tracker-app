@@ -404,6 +404,7 @@ class SessionWrapup(models.Model):
         related_name="+",
     )
     visited_tiles = models.JSONField(default=list, blank=True, db_default=[])
+    credited_locations = models.JSONField(default=list, blank=True, db_default=[])
     ledger_entries = models.ManyToManyField(
         "ledger.LedgerEntry",
         blank=True,

@@ -27,9 +27,10 @@
   {% if r.points %} {{ r.points }} downtime point{{ r.points|pluralize }}{% endif %}
 </div>
 {% empty %}
-{% if not summary.tiles %}{% include "components/empty_state.html" with text="No loot, XP or points were given." compact=True %}{% endif %}
+{% if not summary.tiles and not summary.locations %}{% include "components/empty_state.html" with text="No loot, XP or points were given." compact=True %}{% endif %}
 {% endfor %}
 {% if summary.tiles %}<p data-summary-tiles>Visits recorded: {{ summary.tiles|join:", " }}.</p>{% endif %}
+{% if summary.locations %}<p class="text-break" data-summary-locations>Locations credited: {% for label, names in summary.locations %}{{ names|join:", " }} ({{ label }}){% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
 {% if level_ups %}<p>Can level up now: {% for r in level_ups %}{{ r.name }} (to {{ r.to }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
 <p><a class="btn btn-outline-secondary" href="{{ back_url }}">Back to the session</a></p>
 {% if can_undo %}

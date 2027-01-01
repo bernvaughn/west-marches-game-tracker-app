@@ -22,8 +22,8 @@
     {% if r.quest_url %}<a href="{{ r.quest_url }}">{{ r.quest_name }}</a>{% else %}{{ r.quest_name }}{% endif %}
   </p>
   {% endif %}
+  <p class="small text-muted mb-2">{% if r.count %}{{ r.count }} interested: {{ r.names|join:", " }}{% else %}Nobody yet{% endif %}</p>
   {% if can_manage %}
-  <p class="small text-muted mb-2">{{ r.count }} interested{% if r.names %}: {{ r.names|join:", " }}{% endif %}</p>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-sm btn-outline-secondary" href="{% url 'play_sessions:rumour_edit' club.slug r.pk %}">Edit</a>
     <form method="post" action="{% url 'play_sessions:rumour_close' club.slug r.pk %}">

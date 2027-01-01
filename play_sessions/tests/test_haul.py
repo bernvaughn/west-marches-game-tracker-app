@@ -138,3 +138,106 @@ def test_query_count_is_fixed(club, session, game_master, character, borin, club
     undo_wrapup(w, game_master)
     save([character, borin, *extra])
     assert count() == one
+
+
+@pytest.fixture
+def next_session(club):
+    return PlaySession.objects.create(
+        club=club, title="Next Delve", starts_at=timezone.now() + timedelta(days=7)
+    )
+
+
+def _html(client, club, session):
+    return client.get(_url(club, session)).content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2454")
+def test_player_sees_next_todo_box(club, session, wrapup, player, login):
+    html = _html(login(player), club, session)
+    assert "data-next-todo" in html
+    assert "Next on your list" in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2454")
+def test_unanswered_next_session_link_shows_once(
+    club, session, wrapup, next_session, player, login
+):
+    html = _html(login(player), club, session)
+    assert html.count("Answer the RSVP for Next Delve") == 1
+    assert _url(club, next_session) in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2454")
+def test_no_link_when_answered_or_canceled(club, session, wrapup, next_session, player, login):
+    client = login(player)
+    member = Membership.objects.get(user=player, club=club)
+    PlayerRSVP.objects.create(session=next_session, member=member, answer="no")
+    assert "Answer the RSVP for" not in _html(client, club, session)
+    PlayerRSVP.objects.all().filter(session=next_session).delete()
+    next_session.cancelled = True
+    next_session.save()
+    assert "Answer the RSVP for" not in _html(client, club, session)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2454")
+def test_gm_and_admin_get_no_box_or_link(
+    club, session, wrapup, next_session, game_master, club_admin, login
+):
+    for user in (game_master, club_admin):
+        html = _html(login(user), club, session)
+        assert "What you got" in html
+        assert "data-next-todo" not in html
+        assert "Answer the RSVP for" not in html
+
+
+def _player_wrapup(club, session, player, game_master, count):
+    member = Membership.objects.get(user=player, club=club)
+    chars = [
+        Character.objects.create(club=club, owner=member, name=f"Hero {i}") for i in range(count)
+    ]
+    _rsvp(session, *chars)
+    data = WrapupData(
+        played=dict.fromkeys(chars, True),
+        xp=dict.fromkeys(chars, 5),
+        loot={c: [Line(coins=10)] for c in chars},
+    )
+    return save_wrapup(session, game_master, data)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2454")
+def test_two_characters_get_two_boxes(club, session, next_session, player, game_master, login):
+    _player_wrapup(club, session, player, game_master, 2)
+    html = _html(login(player), club, session)
+    assert html.count("data-next-todo") == 2
+    assert html.count("Answer the RSVP for Next Delve") == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U2454")
+def test_player_query_count_does_not_grow_with_the_wrapup(
+    club, session, next_session, player, game_master, other_player, login
+):
+    client = login(player)
+    w = _player_wrapup(club, session, player, game_master, 1)
+    other = Membership.objects.get(user=other_player, club=club)
+    extras = [Character.objects.create(club=club, owner=other, name=f"Ex {i}") for i in range(3)]
+
+    def count():
+        _html(client, club, session)
+        with CaptureQueriesContext(connection) as ctx:
+            _html(client, club, session)
+        return len(ctx)
+
+    one = count()
+    _rsvp(session, *extras)
+    undo_wrapup(w, game_master)
+    mine = list(Character.objects.filter(owner__user=player, club=club))
+    everyone = [*mine, *extras]
+    data = WrapupData(played=dict.fromkeys(everyone, True), xp=dict.fromkeys(everyone, 5))
+    save_wrapup(session, game_master, data)
+    assert count() <= one
