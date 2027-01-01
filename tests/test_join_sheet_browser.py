@@ -117,3 +117,90 @@ def test_no_sideways_scroll_at_375(sheet, live_server, scheme):
             "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"
         )
         browser.close()
+
+
+@pytest.fixture
+def typical_sheet(club, club_admin):
+    club.name = "Vassalboro Public Library"
+    club.save()
+    action = DowntimeAction.objects.create(club=club, name="Winter Errands")
+    DowntimeEntry.objects.create(action=action, label="Found a coin")
+    Quest.objects.create(club=club, name="Soup for the Snowbound")
+    Shop.objects.create(club=club, name="General Store")
+    ClubPosterSettings.objects.create(
+        club=club, tagline="Play Dungeons & Dragons with us. New players welcome.", stats=[]
+    )
+    PlaySession.objects.create(
+        club=club,
+        title="Game",
+        starts_at=timezone.now() + timedelta(days=3),
+        ends_at=timezone.now() + timedelta(days=3, hours=3),
+        location="Vassalboro Public Library",
+    )
+    link = invites.create_link(club, created_by=club_admin, label="Flyer")
+    return {
+        "path": reverse("invites:link_poster", args=[club.slug, link.pk]),
+        "cookie": session_cookie(club_admin),
+    }
+
+
+_TOPS = """(sels) => sels.map(s => {
+  const e = document.querySelector(s);
+  return e ? e.getBoundingClientRect().top : null;
+})"""
+
+_BLACK = """() => [...document.querySelectorAll('.wm-poster, .wm-poster *')].flatMap(e => {
+  const c = getComputedStyle(e);
+  return [c.color, c.borderTopColor, c.borderBottomColor];
+}).filter(v => v !== 'rgb(0, 0, 0)')"""
+
+
+@pytest.mark.story("U2477")
+def test_typical_sheet_fills_the_page_in_order_and_black(typical_sheet, live_server):
+    with sync_playwright() as pw:
+        browser, page = open_page(
+            pw, live_server, typical_sheet["cookie"], typical_sheet["path"], width=720, height=960
+        )
+        _check_print(page)
+        box = page.evaluate(
+            """() => {
+              const p = document.querySelector('.wm-poster').getBoundingClientRect();
+              const u = document.querySelector('.wm-poster-url').getBoundingClientRect();
+              const q = document.querySelector('.wm-poster img').getBoundingClientRect();
+              const s = document.querySelector('.wm-poster-steps').getBoundingClientRect();
+              return {
+                used: u.bottom - p.top,
+                qrTop: q.top, qrBottom: q.bottom, stepsTop: s.top, stepsBottom: s.bottom,
+                cols: getComputedStyle(document.querySelector('.wm-poster-cells'))
+                  .gridTemplateColumns.split(' ').length,
+              };
+            }"""
+        )
+        assert 0.85 * 960 <= box["used"] <= 960
+        assert box["qrTop"] < box["stepsBottom"] and box["stepsTop"] < box["qrBottom"]
+        assert box["cols"] == 2
+        tops = page.evaluate(
+            _TOPS,
+            [
+                ".wm-poster-title",
+                ".wm-poster-tagline",
+                ".wm-poster-join",
+                ".wm-poster-cells",
+                ".wm-poster-next",
+                ".wm-poster-url",
+            ],
+        )
+        assert None not in tops
+        assert tops == sorted(tops)
+        assert page.evaluate(_BLACK) == []
+        browser.close()
+
+
+@pytest.mark.story("U2477")
+def test_every_number_and_long_name_together_print_on_one_page(sheet, club, live_server):
+    club.name = "W" * 200
+    club.save()
+    with sync_playwright() as pw:
+        browser, page = open_page(pw, live_server, sheet["cookie"], sheet["path"])
+        _check_print(page)
+        browser.close()
