@@ -155,7 +155,7 @@ def test_consent_post_invalid_redirect_uri_re_render_adds_no_origin(gm_client, g
 def test_other_page_form_action_stays_self_only(gm_client):
     """Non-consent pages keep form-action 'self' only."""
     # Home page (requires login)
-    page = gm_client.get("/")
+    page = gm_client.get("/clubs/")
     assert page.status_code == 200
     form_action = _get_form_action_csp(page)
     assert form_action == "form-action 'self'"

@@ -43,7 +43,7 @@ def test_render_modal_or_page(rf):
 def test_base_has_modal_and_assets(login, player, club):
     client = login(player)
     # Home page (no club)
-    html = client.get(reverse("home")).content.decode()
+    html = client.get(reverse("your_clubs")).content.decode()
     assert 'id="app-modal"' in html and "modal-content" in html
     assert "css/coins.css" in html and "js/modal.js" in html
     # Club home - players are redirected to dashboard, follow redirect

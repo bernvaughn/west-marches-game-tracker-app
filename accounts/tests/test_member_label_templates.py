@@ -49,7 +49,7 @@ def test_home_shows_member_for_club_transfer(login, club, nameless, player):
         created_by=nameless,
         expires_at=timezone.now() + timedelta(days=5),
     )
-    html = login(player).get(reverse("home")).content.decode()
+    html = login(player).get(reverse("your_clubs")).content.decode()
     assert "Member offers you this club" in html
     assert NAMELESS not in html
 

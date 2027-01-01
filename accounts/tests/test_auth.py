@@ -13,14 +13,14 @@ def test_login_with_email(client, club, player):
     resp = client.post(reverse("login"), {"username": "player@example.com", "password": "pw"})
     assert resp.status_code == 302
     assert resp["Location"] == reverse("club_home", args=[club.slug])
-    assert client.get(reverse("home")).status_code == 200
+    assert client.get(reverse("your_clubs")).status_code == 200
 
 
 def test_login_with_mixed_case_email(client, club, player):
     resp = client.post(reverse("login"), {"username": "Player@Example.COM", "password": "pw"})
     assert resp.status_code == 302
     assert resp["Location"] == reverse("club_home", args=[club.slug])
-    assert client.get(reverse("home")).status_code == 200
+    assert client.get(reverse("your_clubs")).status_code == 200
 
 
 def test_login_with_uppercase_email(client, club, player):
@@ -45,7 +45,7 @@ def test_logout_post(login, player):
 
 
 def test_home_lists_only_own_clubs(login, player, club, other_club):
-    body = login(player).get(reverse("home")).content.decode()
+    body = login(player).get(reverse("your_clubs")).content.decode()
     assert club.name in body
     assert other_club.name not in body
 

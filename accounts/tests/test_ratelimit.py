@@ -377,7 +377,7 @@ def test_whitelist_429_page_has_correct_structure(club, club_admin, login):
     assert "<!doctype html>" in body.lower() or "<html" in body.lower()
     assert "<h1>Too many attempts</h1>" in body
     assert "wait" in body.lower()
-    assert 'href="/"' in body or 'href="/c/"' in body
+    assert 'href="/"' in body or 'href="/c/"' in body or 'href="/clubs/"' in body
     assert "Retry-After" in resp.headers
 
 
@@ -568,7 +568,7 @@ def test_login_get_does_not_count_toward_limit(client, player):
     # A valid POST still works after all those GETs
     resp = client.post(url, {"username": "player@example.com", "password": "pw"})
     assert resp.status_code == 302
-    assert client.get(reverse("home")).status_code == 200
+    assert client.get(reverse("your_clubs")).status_code == 200
 
 
 @pytest.mark.story("S6")
@@ -638,7 +638,7 @@ def test_login_successful_login_works(client, club, player):
     )
     assert resp.status_code == 302
     assert resp["Location"] == reverse("club_home", args=[club.slug])
-    assert client.get(reverse("home")).status_code == 200
+    assert client.get(reverse("your_clubs")).status_code == 200
     assert "_auth_user_id" in client.session
 
 

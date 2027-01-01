@@ -25,7 +25,7 @@ def home(login, user, club):
 
 
 def site_home(login, user):
-    return login(user).get(reverse("home")).content.decode()
+    return login(user).get(reverse("your_clubs")).content.decode()
 
 
 def bar(body):
@@ -319,7 +319,7 @@ def test_empty_group_hidden(login, club, player, monkeypatch):
 
 
 def test_no_club_user_gets_panel_and_logout(login, player):
-    body = login(player).get(reverse("home")).content.decode()
+    body = login(player).get(reverse("your_clubs")).content.decode()
     assert 'aria-label="Open menu"' in bar(body)
     assert "Sign out" not in bar(body)
     # User without club gets account section in panel
