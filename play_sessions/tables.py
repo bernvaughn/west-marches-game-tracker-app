@@ -100,12 +100,58 @@ def is_idle_default(table, tables):
     return not table_characters(table)
 
 
+def counted_tables(session):
+    """Return the tables the session page lists: all tables but an idle club table."""
+    all_tables = list(tables_for(session))
+    return [t for t in all_tables if not is_idle_default(t, all_tables)]
+
+
+def all_wrapped_up(session):
+    """True when every counted table has an active wrap-up."""
+    return all(table_wrapup(t) is not None for t in counted_tables(session))
+
+
+def unfinished_session_ids(session_ids):
+    """Return the ids of sessions with a counted table that has no active wrap-up.
+
+    Mirrors :func:`all_wrapped_up` for many sessions in three queries. It creates
+    no rows: a session with no table row acts as one club table.
+    """
+    session_ids = list(session_ids)
+    tables = {}
+    for pk, sid, is_default in SessionTable.objects.filter(session_id__in=session_ids).values_list(
+        "pk", "session_id", "is_default"
+    ):
+        tables.setdefault(sid, []).append((pk, is_default))
+    wrapped = set()
+    for sid, tid in SessionWrapup.objects.filter(
+        session_id__in=session_ids, undone_at__isnull=True
+    ).values_list("session_id", "table_id"):
+        wrapped.add((sid, tid))
+    seated = set(
+        SessionAttendance.objects.filter(session_id__in=session_ids, played=True)
+        .values_list("session_id", "table_id")
+        .distinct()
+    )
+    unfinished = set()
+    for sid in session_ids:
+        rows = tables.get(sid, [])
+        club = next((pk for pk, is_default in rows if is_default), None)
+        others = [pk for pk, is_default in rows if not is_default]
+        club_done = (sid, club) in wrapped or (sid, None) in wrapped
+        club_seats = (sid, club) in seated or (sid, None) in seated
+        if (not others or club_seats) and not club_done:
+            unfinished.add(sid)
+        elif any((sid, pk) not in wrapped for pk in others):
+            unfinished.add(sid)
+    return unfinished
+
+
 def shown_tables(user, session):
     """Return the tables to list: own table, then others by creation, then the club table.
 
     An idle club table (no seats, another table exists) is left out for everyone.
     """
-    all_tables = list(tables_for(session))
     uid = user.pk if user.is_authenticated else None
 
     def rank(table):
@@ -113,8 +159,7 @@ def shown_tables(user, session):
             return 0
         return 2 if table.is_default else 1
 
-    shown = [t for t in all_tables if not is_idle_default(t, all_tables)]
-    return sorted(shown, key=rank)
+    return sorted(counted_tables(session), key=rank)
 
 
 def gm_line(table):

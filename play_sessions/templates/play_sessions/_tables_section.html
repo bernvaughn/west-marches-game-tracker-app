@@ -83,7 +83,7 @@
   {% with sg=ts.session_guests %}
   {% include "components/card_open.html" %}
   <h3 class="h6">Guest GMs for this session</h3>
-  <p class="text-muted mb-2">A guest GM can open this session's roster until the session is wrapped up.</p>
+  <p class="text-muted mb-2">A guest GM can open this session's roster until every table is wrapped up.</p>
   {% for row in sg.rows %}
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
     <span>{{ row.name }}</span>
