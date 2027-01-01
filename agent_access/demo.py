@@ -618,3 +618,62 @@ def seed(club):
     _seed_starting_equipment(connection, club)
 
     _seed_enchantments(connection, club)
+
+    _seed_map_and_loot(connection, club)
+
+
+def _seed_map_and_loot(connection, club):
+    """Seed one pending proposal each for a loot parcel, a map location and a tile visit."""
+    from map.models import HexMap, Location
+
+    hex_map = HexMap.objects.filter(club=club, name="The Marches").first()
+    shrine = Location.objects.filter(tile__map__club=club, name="Sunken Shrine").first()
+    potion = Item.objects.for_club(club).filter(name="Healing potion").first()
+    aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
+    borin = Character.objects.filter(club=club, name="Borin Stonefist").first()
+    if potion is not None and shrine is not None:
+        _propose(
+            connection,
+            "parcel_create",
+            {
+                "name": "Shrine offering",
+                "kind": "each",
+                "one_time": False,
+                "coins": 300,
+                "lines": [{"item_id": potion.pk, "quantity": 1}],
+                "location_id": shrine.pk,
+            },
+            "parcel-create-shrine",
+            "Agent proposes a loot parcel for the offerings left at the Sunken Shrine.",
+        )
+    if hex_map is None:
+        return
+    _propose(
+        connection,
+        "location_create",
+        {
+            "map_id": hex_map.pk,
+            "q": -1,
+            "r": 1,
+            "name": "Fisher's Hut",
+            "target_band": "1-2",
+            "player_notes": "A leaning hut by the water. Nets dry on the roof.",
+            "gm_notes": "The fisher sells rumors for a silver piece.",
+        },
+        "location-create-fisher-hut",
+        "Agent proposes a new location where the party camped.",
+    )
+    if aria is not None and borin is not None:
+        _propose(
+            connection,
+            "tile_visits",
+            {
+                "map_id": hex_map.pk,
+                "q": 1,
+                "r": -1,
+                "character_ids": [aria.pk, borin.pk],
+                "date": datetime.date.today().isoformat(),
+            },
+            "tile-visits-forest",
+            "Agent records that Aria and Borin crossed the forest tile.",
+        )
