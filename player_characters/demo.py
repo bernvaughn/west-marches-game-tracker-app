@@ -54,6 +54,7 @@ SHEETS = {
         "perception_bonus": 5,
         "xp": 6500,
         "description": "A wary scout who guards the road north.",
+        "physical_description": "Lean and sun-browned, with a hooded green cloak.",
     },
     "Wren Thistledown": {
         "char_class": "Rogue",
@@ -89,6 +90,13 @@ SHEETS = {
         "perception_bonus": -1,
         "xp": 2700,
         "description": "A shield-bearer who never leaves a torch unlit.",
+        "physical_description": "Broad and braided, with a scar across one cheek.",
+        "height_in": 52,
+        "weight_lb": 190,
+        "personality_traits": "Speaks slowly and keeps every promise.",
+        "ideals": "Duty to the shield wall comes before glory.",
+        "bonds": "Sworn to protect the old fort's garrison.",
+        "flaws": "Will not retreat, even when he should.",
     },
     "Tilda Brightwater": {
         "char_class": "Cleric",
@@ -200,6 +208,18 @@ def seed(club):
     _seed_dead_and_archived(club)
     _seed_favorite_item(club)
     _mark_aria_starting_items_done(club)
+
+
+def seed_describe_bonus(club):
+    """Pay Borin the describe bonus. Run after the downtime seed. A second call pays nothing."""
+    from . import describe_bonus
+
+    borin = Character.objects.select_related("owner__user").filter(
+        club=club, name="Borin Stonefist"
+    )
+    borin = borin.first()
+    if borin:
+        describe_bonus.grant(borin, borin.owner.user)
 
 
 def _seed_multiclass(club):

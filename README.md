@@ -68,7 +68,7 @@ PLAYWRIGHT_BROWSERS_PATH=./pw-browsers uv run python scripts/console_sweep.py
 
 ### New clubs and demo data
 
-The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue with SRD armor numbers, SRD weapon stats, the SRD Common magic items and SRD marks, SRD features, the 339 SRD spells, the SRD spell grants of species and subclass features, 5 attendance points per session, the two starting equipment templates (2024 active, 2014 inactive), a General Store with its departments, and the SRD item tags with tagged SRD items. It seeds no characters, shops of its own, sessions or messages. `seed_starter_content` (`accounts/starter_content.py`) can add example starter content, such as downtime actions, a quest and a map, after `seed_new_club`, by plan and with a review page. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
+The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue with SRD armor numbers, SRD weapon stats, the SRD Common magic items and SRD marks, SRD features (with usual species height and weight, SRD marks on feature options and idea prompts on backgrounds), the 339 SRD spells, the SRD spell grants of species and subclass features, 5 attendance points per session, 1 point each for the describe bonuses, the two starting equipment templates (2024 active, 2014 inactive), a General Store with its departments, and the SRD item tags with tagged SRD items. It seeds no characters, shops of its own, sessions or messages. `seed_starter_content` (`accounts/starter_content.py`) can add example starter content, such as downtime actions, a quest and a map, after `seed_new_club`, by plan and with a review page. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
 
 The seven standard starting packs are containers with their PHB contents, so a character can open them. Coin bags are containers with a coin range (min, max, optional round-to step) instead of slots; opening one rolls an amount and adds a coin line to the ledger.
 
@@ -79,6 +79,10 @@ Additional demo data:
 - **Item tags**: the ten SRD item tags, with Longsword and other SRD items tagged (for example weapon, martial, sword, metal).
 - **Magic starting items**: Aria (level 5) has an open common slot and an uncommon slot with a pending request for "Cloak of the Wandering Star"; Wren (level 2) has an open common slot.
 - **Armor and worked AC**: Chain Mail and Shield carry SRD armor numbers. Borin holds both, marks them as worn and has his AC worked out (18).
+- **Described character**: Borin has a look, height, weight and personality, and both describe bonuses are paid. Aria has a look only, so her prompt to describe her character stays open. Borin also picks the Champion subclass.
+- **Loot and map**: the "Wolf den spoils" parcel is found at the Wolf Den. The Ruins of Karth wrap-up lists two tiles visited and credits the Sunken Shrine as explored.
+- **Sessions and points**: Bob is the named guest GM for "The Sunless Cellar". The GM cleared one past RSVP point for Borin.
+- **Join sheet**: the demo club has a tagline.
 - **Multiclass**: Wren is Rogue 1 / Fighter 1, with a level history row.
 - **Shop details**: the Wandering Caravan buys from a short list (Healing potion, weapons) and enchants items (+1, of Warning). Old Marta has her own first and return greetings.
 - **Play copy**: Tilda has one play copy with a note and a Blessed condition.

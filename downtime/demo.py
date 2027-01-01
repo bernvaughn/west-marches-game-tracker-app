@@ -345,3 +345,34 @@ def seed_point_request(club):
         status=DowntimePointRequest.Status.PENDING,
     )
     req.characters.add(borin)
+
+
+def seed_cleared_points(club):
+    """The GM cleared one past RSVP hold for Borin."""
+    from django.utils.formats import date_format
+
+    from accounts.models import Membership
+    from play_sessions.core import to_club_local
+    from play_sessions.models import PlaySession
+    from player_characters.models import Character
+
+    from .models import ClearedHeldPoints
+
+    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
+    borin = Character.objects.filter(club=club, name="Borin Stonefist").first()
+    session = PlaySession.objects.filter(club=club, title="The Frozen Ford").first()
+    if not (gm and borin and session):
+        return
+    local_date = to_club_local(club, session.starts_at).date()
+    ClearedHeldPoints.objects.get_or_create(
+        club=club,
+        source=f"play_session_rsvp:{session.pk}",
+        character=borin,
+        defaults={
+            "character_name": borin.name,
+            "line": ClearedHeldPoints.Line.PAST_RSVP,
+            "points": 1,
+            "reason": f"RSVP for {session.title} on {date_format(local_date, 'DATE_FORMAT')}",
+            "cleared_by": gm.user,
+        },
+    )
