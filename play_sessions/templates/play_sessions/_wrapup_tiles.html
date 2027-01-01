@@ -2,7 +2,10 @@
 <details class="mb-3" {% if form.visited_tiles.value or form.other_tiles.value or form.visited_tiles.errors or form.other_tiles.errors or form.other_tiles_map.errors %}open{% endif %}>
   <summary>Tiles visited (optional)</summary>
   <p class="form-text">Each character who played gets a visit on each tile you pick.</p>
-  {{ form.visited_tiles }}{{ form.visited_tiles.errors }}
+  <fieldset>
+    <legend class="visually-hidden">Tiles visited</legend>
+    {{ form.visited_tiles }}{{ form.visited_tiles.errors }}
+  </fieldset>
   {% if not form.other_tiles_map.is_hidden %}
     <label class="form-label mt-2" for="{{ form.other_tiles_map.id_for_label }}">{{ form.other_tiles_map.label }}</label>
   {% endif %}

@@ -595,7 +595,7 @@ def test_bottom_bar_on_phone():
 
                         # Tab reaches every bar item, in order.
                         bar_order = []
-                        for _ in range(60):
+                        for _ in range(300):
                             page.keyboard.press("Tab")
                             label = page.evaluate(
                                 """() => {
@@ -609,6 +609,8 @@ def test_bottom_bar_on_phone():
                             )
                             if label and (not bar_order or bar_order[-1] != label):
                                 bar_order.append(label)
+                            elif not label and bar_order:
+                                break  # focus left the bar after the last item
                         assert bar_order == ["Home", "Character", "Town", "Sessions", "More"], (
                             bar_order
                         )

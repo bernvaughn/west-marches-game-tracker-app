@@ -194,7 +194,7 @@ def test_shortcut_s_from_body_navigates_to_shops(quest_create_page):
 
 
 def test_no_slug_page_does_not_navigate_on_shortcut(club_admin, live_server):
-    """On a page without /c/<slug>/ (e.g. site home), pressing "s" must not navigate."""
+    """On a page without /c/<slug>/ (e.g. Your clubs), pressing "s" must not navigate."""
     client = Client()
     client.force_login(club_admin)
     session_id = client.cookies["sessionid"].value
@@ -204,10 +204,11 @@ def test_no_slug_page_does_not_navigate_on_shortcut(club_admin, live_server):
         context = browser.new_context(viewport={"width": 1280, "height": 800})
         context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
         page = context.new_page()
-        page.goto(f"{live_server.url}/")
+        page.goto(f"{live_server.url}/clubs/")
         page.wait_for_load_state("networkidle")
         try:
             before_url = page.url
+            assert before_url == f"{live_server.url}/clubs/"
             page.click("body")
             page.wait_for_timeout(50)
 
