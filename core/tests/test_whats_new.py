@@ -117,7 +117,11 @@ def test_collect(club):
     assert quest.url.startswith("/")
     assert _names(result["ending"]) == ["Ending job"]
     job = result["ending"][0]
-    assert (job.kind, job.ends, job.url) == ("downtime", d(11), f"/c/{club.slug}/downtime/")
+    assert (job.kind, job.ends, job.url) == (
+        "downtime",
+        d(11),
+        f"/c/{club.slug}/downtime/action/{DowntimeAction.objects.get(name='Ending job').pk}/",
+    )
     assert job.line.startswith("Downtime action, ends ")
     assert collect(club, None, TODAY)["new"] == []
 

@@ -78,7 +78,7 @@
   {% if lot.kind == "quest" %}
     {% url 'quests:detail' club.slug lot.place.id as destination %}
   {% elif lot.kind == "downtime" %}
-    {% url 'downtime:play' club.slug as destination %}
+    {% url 'downtime:action' club.slug lot.place.id as destination %}
   {% elif lot.kind == "cartographer" %}
     {% url 'map:index' club.slug as destination %}
   {% elif lot.kind == "graveyard" %}

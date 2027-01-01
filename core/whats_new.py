@@ -162,7 +162,7 @@ def collect(club, since, today):
                 (
                     "downtime",
                     action.name,
-                    reverse("downtime:play", kwargs={"club_slug": club.slug}),
+                    reverse("downtime:action", kwargs={"club_slug": club.slug, "pk": action.pk}),
                     opened_on(action, club),
                     action.end_date,
                 )
