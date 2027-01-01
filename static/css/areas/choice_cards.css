@@ -363,3 +363,6 @@
     min-height: var(--wm-size-touch);
   }
 }
+
+.wm-bonus-spread { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
+.wm-bonus-spread legend { float: none; width: auto; margin-bottom: 0.25rem; }

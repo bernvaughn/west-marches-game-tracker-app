@@ -74,6 +74,7 @@ class PartsForm:
         self.prefix = prefix
         self.effects = effects
         self.rows = []
+        self.spreads = []
         for effect in effects:
             target = effect_rules.TARGETS[effect["target"]]
             choose = effect["choose"]
@@ -90,6 +91,15 @@ class PartsForm:
             count = choose["count"]
             fixed = target.key == "ability" and effect.get("amount") == "fixed"
             value = effect.get("value", 0)
+            if (
+                fixed
+                and count == 3
+                and choose.get("same_max") == 2
+                and value == 1
+                and len(keys) == 3
+            ):
+                self.spreads.append(self._spread(effect, keys, options, data or {}))
+                continue
             hint = ""
             if fixed and count >= 2 and choose.get("same_max", 1) >= 2:
                 hint = f"Pick one ability twice for {format_modifier(value * 2)}."
@@ -112,9 +122,69 @@ class PartsForm:
                     }
                 )
 
+    def _spread(self, effect, keys, options, data):
+        """Describe the two-choice control for "+2 and +1, or +1 to all three"."""
+        base = f"{self.prefix}-%s-{effect['id']}"
+        spread = {
+            "effect_id": effect["id"],
+            "keys": keys,
+            "options": options,
+            "spread_name": base % "spread",
+            "plus2_name": base % "plus2",
+            "plus1_name": base % "plus1",
+            "choice": data.get(base % "spread", ""),
+            "plus2": data.get(base % "plus2", ""),
+            "plus1": data.get(base % "plus1", ""),
+        }
+        if spread["choice"] not in ("two", "three"):
+            spread["choice"] = ""
+        spread["choices"] = [
+            ("two", "+2 to one and +1 to another"),
+            ("three", "+1 to all three"),
+        ]
+        spread["parts"] = self._spread_parts(spread)
+        return spread
+
+    @staticmethod
+    def _spread_parts(spread):
+        if spread["choice"] == "three":
+            return list(spread["keys"])
+        first, second = spread["plus2"], spread["plus1"]
+        if spread["choice"] == "two" and first in spread["keys"] and second in spread["keys"]:
+            if first != second:
+                return [first, first, second]
+        return []
+
+    def spread_message(self):
+        """Return what to do next for an unfinished two-choice control, or ""."""
+        for spread in self.spreads:
+            if spread["parts"]:
+                continue
+            if not spread["choice"]:
+                return "Choose how to spread the bonus"
+            if spread["plus2"] not in spread["keys"]:
+                return "Choose the ability that gets +2"
+            return "Choose one more ability"
+        return ""
+
+    def touched(self):
+        """Return True when the person filled any part or picked a spread."""
+        return bool(self.parts()) or any(
+            s["choice"] or s["plus2"] or s["plus1"] for s in self.spreads
+        )
+
+    def missing_message(self):
+        """Return one message that says what is missing."""
+        message = self.spread_message()
+        if message:
+            return message
+        if len(self.rows) == 2:
+            return "Choose both parts to see the result"
+        return "Choose every part to see the result"
+
     def parts(self):
         """Return ``{effect id: [keys]}`` from the filled selects."""
-        found = {}
+        found = {s["effect_id"]: s["parts"] for s in self.spreads if s["parts"]}
         for row in self.rows:
             if row["selected"]:
                 found.setdefault(row["effect_id"], []).append(row["selected"])
@@ -125,7 +195,9 @@ class PartsForm:
         return choices.effects_parts_text(self.effects, self.parts())
 
     def complete(self):
-        return bool(self.rows) and all(row["selected"] for row in self.rows)
+        if not self.rows and not self.spreads:
+            return False
+        return all(row["selected"] for row in self.rows) and all(s["parts"] for s in self.spreads)
 
     def __bool__(self):
-        return bool(self.rows)
+        return bool(self.rows or self.spreads)
