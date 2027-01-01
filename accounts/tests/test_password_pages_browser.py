@@ -11,7 +11,7 @@ from accounts.tests import test_join_confirm as signup
 from mail.tokens import issue
 from tests.browser import new_page, session_cookie
 
-pytestmark = [pytest.mark.browser, pytest.mark.story("U2467")]
+pytestmark = [pytest.mark.browser, pytest.mark.story("U2471")]
 
 # One password is typed in steps. Each step adds the next kind.
 TYPED = ["password_no_lower", "password_no_upper", "password_no_number", "password_no_symbol"]

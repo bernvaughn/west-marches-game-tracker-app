@@ -525,7 +525,7 @@ def test_forced_password_page_has_one_heading(club, player, login):
     assert "Password change" not in body
 
 
-@pytest.mark.story("U2467")
+@pytest.mark.story("U2471")
 def test_checklist_partial_has_rule_codes_and_length(player, site_admin):
     from accounts.passwords import password_rules, rules_html
 
