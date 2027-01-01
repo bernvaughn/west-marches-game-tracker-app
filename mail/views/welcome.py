@@ -69,7 +69,7 @@ def welcome_set_password(request, token):
     if request.method == "GET":
         ctx = {
             "valid": True,
-            "rules": password_rules()[0],
+            "rules": password_rules(user=peeked.user)[0],
             "token": token,
             "club": club,
         }

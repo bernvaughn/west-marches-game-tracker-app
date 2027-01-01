@@ -13,7 +13,7 @@ from accounts.passwords import (
 class JoinConfirmPasswordForm(SetPasswordForm):
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
-        self.fields["new_password1"].help_text = rules_html(password_rules()[0])
+        self.fields["new_password1"].help_text = rules_html(password_rules(user=user)[0])
         self.fields["new_password2"].label = "New password again"
 
     def validate_password_for_user(self, user, password_field_name="new_password2"):

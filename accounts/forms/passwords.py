@@ -19,7 +19,7 @@ class ClearFlagPasswordChangeForm(PasswordChangeForm):
         if user.must_change_password:
             # A temporary password was not chosen by the person, so do not ask for it.
             del self.fields["old_password"]
-        self.fields["new_password1"].help_text = rules_html(password_rules()[0])
+        self.fields["new_password1"].help_text = rules_html(password_rules(user=user)[0])
         live = (
             user.agent_connections.filter(revoked_at__isnull=True)
             .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
