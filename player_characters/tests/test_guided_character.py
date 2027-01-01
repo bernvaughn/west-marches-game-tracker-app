@@ -612,3 +612,65 @@ class TestNoRulesBackgrounds:
         assert ">Acolyte (no rules data)<" not in html
         summaries = response.context["option_summaries"]["id_background"]
         assert summaries["Guard"].startswith("Guard: This background has no rules data here.")
+
+
+@pytest.mark.story("U2469")
+class TestCompareLists:
+    def step2(self, client, club):
+        return client.get(guided_details_url(club), {"name": "Aria"})
+
+    def rows(self, response, title):
+        return next(c for c in response.context["compare_lists"] if c["title"] == title)["items"]
+
+    def test_list_shows_every_option_in_select_order(self, club, login, player):
+        CharacterClass.objects.create(club=club, name="Fighter", summary="tough.", is_active=True)
+        CharacterClass.objects.create(club=club, name="Gunslinger", summary="", is_active=True)
+        response = self.step2(login(player), club)
+        items = self.rows(response, "Compare the classes")
+        select = [v for v, _ in response.context["form"].fields["char_class"].widget.choices]
+        assert [i["value"] for i in items] == [v for v in select if v not in ("", OTHER)]
+        by_name = {i["name"]: i for i in items}
+        assert by_name["Fighter"]["summary"] == "tough."
+        assert by_name["Gunslinger"]["summary"] == ""
+        content = response.content.decode()
+        assert "Compare the classes" in content
+        assert "Compare the species" in content
+        assert "<details" in content
+
+    def test_badge_only_on_srd_easy_classes(self, club, login, player):
+        CharacterClass.objects.create(
+            club=club, name="Fighter", summary="tough.", is_active=True, is_srd=True
+        )
+        CharacterClass.objects.create(
+            club=club, name="Rogue", summary="sneaky.", is_active=True, is_srd=False
+        )
+        CharacterClass.objects.create(
+            club=club, name="Wizard", summary="magic.", is_active=True, is_srd=True
+        )
+        items = {
+            i["name"]: i for i in self.rows(self.step2(login(player), club), "Compare the classes")
+        }
+        assert items["Fighter"]["easy"] is True
+        assert items["Rogue"]["easy"] is False
+        assert items["Wizard"]["easy"] is False
+
+    def test_custom_option_without_line_shows_name_only(self, club, login, player):
+        CharacterClass.objects.create(club=club, name="Gunslinger", summary="", is_active=True)
+        content = self.step2(login(player), club).content.decode()
+        row = content.split("Gunslinger", 1)[1].split("</li>", 1)[0]
+        assert "text-muted" not in row
+        assert 'data-pick-value="Gunslinger"' in row
+
+    def test_query_count_is_flat(self, club, login, player, django_assert_max_num_queries):
+        client = login(player)
+        self.step2(client, club)
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as few:
+            self.step2(client, club)
+        for i in range(8):
+            CharacterClass.objects.create(club=club, name=f"C{i}", summary="x", is_active=True)
+        with CaptureQueriesContext(connection) as many:
+            self.step2(client, club)
+        assert len(many) == len(few)

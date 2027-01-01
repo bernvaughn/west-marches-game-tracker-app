@@ -56,6 +56,9 @@ SRD_CLASSES = DEFAULT_CLASSES
 SRD_SPECIES = tuple(n for n in DEFAULT_SPECIES if n != "Aasimar")
 SRD_BACKGROUNDS = ("Acolyte", "Criminal", "Sage", "Soldier")
 
+# Classes that suit a first character. The guided setup shows a badge on the SRD ones.
+EASY_FIRST_CLASSES = ("Barbarian", "Fighter", "Rogue")
+
 CLASS_SUMMARIES = {
     "Barbarian": "very strong, gets angry in a fight and is hard to hurt.",
     "Bard": "uses music and words to cast spells and help friends.",
