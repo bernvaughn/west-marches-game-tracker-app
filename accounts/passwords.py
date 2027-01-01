@@ -197,13 +197,15 @@ RULES_FAILED_MESSAGE = "Your password does not meet the rules marked Not met."
 
 
 def _rules_for_validator(validator, user=None):
-    """Return (code, text) pairs for one validator, in display order."""
+    """Return (code, text[, extra]) tuples for one validator, in display order."""
     name = type(validator).__name__
     if name == "UserAttributeSimilarityValidator":
         return [("password_too_similar", _("Not too close to your email or name."))]
     if isinstance(validator, MinimumLengthValidator):
         n = validator.length_for(user) if hasattr(validator, "length_for") else validator.min_length
-        return [("password_too_short", _("At least %(n)d characters.") % {"n": n})]
+        return [
+            ("password_too_short", _("At least %(n)d characters.") % {"n": n}, {"min_length": n})
+        ]
     if name == "CommonPasswordValidator":
         return [("password_too_common", _("Not a common password."))]
     if name == "NumericPasswordValidator":
@@ -236,8 +238,8 @@ def password_rules(error=None, validators=None, user=None):
         validators = password_validation.get_default_password_validators()
     rules = []
     for validator in validators:
-        for code, text in _rules_for_validator(validator, user):
-            rules.append({"code": code, "text": text, "met": None})
+        for code, text, *extra in _rules_for_validator(validator, user):
+            rules.append({"code": code, "text": text, "met": None, **(extra[0] if extra else {})})
     other_messages = []
     if error is not None:
         failed = set()
