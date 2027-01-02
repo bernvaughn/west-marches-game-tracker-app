@@ -4,13 +4,13 @@ from dataclasses import dataclass
 
 from django.db import transaction
 from django.db.models import F
-from django.utils import timezone
 
 from accounts.features import feature_enabled
 from items.enchanting import eligible_bases, get_or_create_generated_item
 from items.models import Item
 from items.services import StackedPricingService
 from ledger.services import Line, available_items, record
+from play_sessions.core import club_today
 from player_characters.life import require_can_buy
 from player_characters.models import Character, JunkMark
 from shops.enchant_lines import carry_over, enchant_price
@@ -68,7 +68,7 @@ def enchant(character, line, base, units=1, choice="", actor=None, today=None, e
     require_can_buy(character)
     if not feature_enabled(character.club, "shops"):
         raise ShopsOff("Shops are turned off for this club.")
-    today = today or timezone.localdate()
+    today = today or club_today(character.club)
     if units < 1:
         raise ShopError("Quantity must be at least 1.")
     if not base.is_stacked and units != 1:
