@@ -1,0 +1,3 @@
+summary = "When you add a member while taking attendance, the page keeps your checkbox choices until you save."
+audience = "gm"
+stories = ["P19"]

@@ -51,7 +51,7 @@ def test_add_maybe_keeps_answer_and_lists_row(login, club, session, game_master,
     member, char = maybe
     client = login(game_master)
     url = _table_url(club, session)
-    assert client.post(url, {"add_member": member.pk}).status_code == 302
+    assert client.post(url, {"add_member": member.pk}).status_code == 200
     assert _answer(session, member) == PlayerRSVP.Answer.MAYBE
     response = client.get(url)
     rows = response.context["rows"]

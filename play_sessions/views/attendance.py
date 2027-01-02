@@ -14,7 +14,7 @@ from accounts.scoping import club_get_object_or_404
 from player_characters.models import Character
 
 from .. import core, tables
-from ..attendance_forms import AttendanceForm, RsvpForMemberForm
+from ..attendance_forms import AddMemberForm, AttendanceForm, RsvpForMemberForm
 from ..models import AttendanceHint, PlayerRSVP, PlaySession
 from ..rsvp_awards import pay_due_rsvp_points
 from ..services_attendance import (
@@ -100,7 +100,7 @@ def add_members(request, session, members):
 
 
 def add_member_from_post(request, session, form, *, can_add):
-    """Add the posted member as attending and message the result."""
+    """Return the newly listed member ID so their characters keep their default ticks."""
     club = request.club
     if not can_add:
         raise PermissionDenied("Only a game master can add a member.")
@@ -128,10 +128,12 @@ def add_member_from_post(request, session, form, *, can_add):
         added[str(session.pk)] = ids
         request.session[ADDED_KEY] = added
         messages.success(request, f"{member.user} added. Their answer stays Maybe.")
+        return member.pk
     elif form.fields["add_member"].queryset.filter(pk=member_id).exists():
         set_player_rsvp(session, member, PlayerRSVP.Answer.YES, request.user)
         pay_due_rsvp_points(club)
         messages.success(request, f"{member.user} added as attending.")
+        return member.pk
     else:
         messages.error(request, "That member cannot be added as attending.")
 
@@ -156,7 +158,18 @@ def attendance(request, club_slug, pk):
     can_add = core.can_manage_sessions(request.user, club)
     guest_user_id = table.gm_id if table.gm_is_guest else None
 
+    # Older pages submitted add_member alone. In the shared form a GM can
+    # choose a member and still press Save or Mark everyone instead.
+    adding = "add" in request.POST or (
+        bool(request.POST.get("add_member"))
+        and not any(key in request.POST for key in ("save", "confirm_empty", "mark_all"))
+    )
+    added_pk = None
     also = listed_maybe_ids(request, session)
+    if adding:
+        add_form = AddMemberForm(club, session, also_member_ids=also)
+        added_pk = add_member_from_post(request, session, add_form, can_add=can_add)
+        also = listed_maybe_ids(request, session)
     rows = attendance_rows(session, club, also_member_ids=also)
     elsewhere = _seated_elsewhere(session, table)
     for row in rows:
@@ -169,13 +182,10 @@ def attendance(request, club_slug, pk):
 
     posted_ids = None
     confirm_empty = False
+    # Show the updated picker with no member selected after an add attempt.
+    data = request.POST if request.method == "POST" and not adding else None
+    form = AttendanceForm(club, session, data, table=table, also_member_ids=also)
     if request.method == "POST":
-        form = AttendanceForm(club, session, request.POST, table=table, also_member_ids=also)
-
-        if request.POST.get("add_member"):
-            add_member_from_post(request, session, form, can_add=can_add)
-            return redirect(tables.table_link("attendance", table))
-
         if request.POST.get("mark_all"):
             posted_ids, unnamed = _mark_all_ids(rows)
             for row in unnamed:
@@ -192,7 +202,7 @@ def attendance(request, club_slug, pk):
             for key in request.POST:
                 if key.startswith("members-"):
                     posted_ids.update(int(v) for v in request.POST.getlist(key) if v.isdigit())
-            if form.is_valid():
+            if not adding and form.is_valid():
                 selected_ids = set()
                 for name in form.member_field_names():
                     for char in form.cleaned_data.get(name) or []:
@@ -218,16 +228,16 @@ def attendance(request, club_slug, pk):
                         return redirect(
                             "play_sessions:session_detail", club_slug=club.slug, pk=session.pk
                         )
-            else:
+            elif not adding:
                 messages.error(
                     request,
                     "Some ticked characters cannot be seated at this table. Check the list.",
                 )
-    else:
-        form = AttendanceForm(club, session, table=table, also_member_ids=also)
 
     if posted_ids is not None:
         for row in rows:
+            if row["member"].pk == added_pk:
+                continue
             for cr in row["characters"]:
                 cr["checked"] = cr["character"].pk in posted_ids and cr["tickable"]
 
