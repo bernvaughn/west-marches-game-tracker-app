@@ -2,10 +2,10 @@
 
 from django.db import models
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.dashboard_providers import BaseDashboardProvider
 from core.request_memo import memo
+from play_sessions.core import club_today
 from player_characters.life import buy_block_reason, can_buy
 from player_characters.sheet import coin_summary
 from shops.models import ShopStock
@@ -65,7 +65,7 @@ class WishlistDashboardProvider(BaseDashboardProvider):
         return bool(self._wish_rows(request, club, character))
 
     def get_context(self, request, club, character, membership):
-        today = timezone.localdate()
+        today = club_today(club)
 
         wishes = self._wish_rows(request, club, character)
         if not wishes:
