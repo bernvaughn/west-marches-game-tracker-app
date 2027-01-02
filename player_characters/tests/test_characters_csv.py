@@ -12,6 +12,7 @@ from django.utils import timezone
 from accounts.models import Membership
 from items.models import Item
 from ledger.models import LedgerEntry, LedgerLine
+from play_sessions.core import club_today
 from player_characters.models import Character
 from player_characters.views.characters_csv import HEADER
 
@@ -40,7 +41,7 @@ def test_admin_downloads_file(club, club_admin_client, character):
     response = club_admin_client.get(_url(club))
     assert response.status_code == 200
     assert response["Content-Type"].startswith("text/csv")
-    name = f"characters-{club.slug}-{timezone.localdate().isoformat()}.csv"
+    name = f"characters-{club.slug}-{club_today(club).isoformat()}.csv"
     assert name in response["Content-Disposition"]
     raw = b"".join(response.streaming_content).decode("utf-8")
     assert raw.startswith("﻿" + ",".join(HEADER))

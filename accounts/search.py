@@ -7,13 +7,13 @@ page already uses; no visibility rule is copied here, they are imported.
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.http import urlencode
 
 from accounts.features import url_enabled
 from accounts.models import Membership
 from accounts.permissions import can_see_email, is_club_admin, is_game_master
 from items.models import Item
+from play_sessions.core import club_today
 from player_characters.models import Character
 from quests.models import Quest
 from shops.models import Shop
@@ -146,7 +146,7 @@ def search_shops(request, q):
     """Club admins see every shop; everyone else sees the open shops."""
     club = request.club
     admin = is_club_admin(request.user, club)
-    today = timezone.localdate()
+    today = club_today(club)
     if admin:
         qs = Shop.objects.for_club(club).filter(name__icontains=q)
     else:
@@ -165,7 +165,7 @@ def search_quests(request, q):
     """Everyone sees live quests; club admins also see the rest, linked to edit."""
     club = request.club
     admin = is_club_admin(request.user, club)
-    today = timezone.localdate()
+    today = club_today(club)
     qs = Quest.objects.for_club(club).filter(name__icontains=q)
     if not admin:
         qs = qs.live_on(today)

@@ -11,12 +11,6 @@ DATE_USE = re.compile(r"\b(?:timezone\.localdate\b|date\.today\(\)|timezone\.now
 
 # Remove entries as each area switches to club dates. Never raise a count.
 PENDING = {
-    "accounts/context_processors.py": 1,
-    "accounts/forms/grants.py": 1,
-    "accounts/join_sheet.py": 1,
-    "accounts/search.py": 2,
-    "accounts/views/club_export.py": 1,
-    "accounts/views/invite_links.py": 1,
     "agent_access/change_kinds/goal.py": 2,
     "agent_access/change_kinds/rotation_retire.py": 1,
     "agent_access/mcp/tools_batches.py": 1,
@@ -41,7 +35,6 @@ PENDING = {
     "player_characters/character_death_forms.py": 3,
     "player_characters/forms_adjust.py": 2,
     "player_characters/life.py": 5,
-    "player_characters/views/characters_csv.py": 1,
     "player_items/resolve.py": 1,
     "rewards/grant.py": 1,
     "shops/views/browse.py": 3,

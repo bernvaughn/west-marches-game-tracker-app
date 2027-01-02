@@ -11,6 +11,7 @@ from core.csv_cells import csv_response
 from items.models import Item
 from items.services import StackedPricingService
 from ledger.models import LedgerLine
+from play_sessions.core import club_today
 from player_characters.classes import prefetch_classes
 from player_characters.models import Character
 
@@ -101,5 +102,5 @@ def characters_csv(request, club_slug):
     balances = _balances(club)
     values = _item_values(club)
     rows = [_row(c, balances, values) for c in characters]
-    filename = f"characters-{club.slug}-{timezone.localdate().isoformat()}.csv"
+    filename = f"characters-{club.slug}-{club_today(club).isoformat()}.csv"
     return csv_response(filename, HEADER, rows)

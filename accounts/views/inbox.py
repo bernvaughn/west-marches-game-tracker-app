@@ -468,6 +468,7 @@ def message_give(request, club_slug, pk, kind):
     post = request.method == "POST"
     data = request.POST if post else None
     kwargs = {
+        "club": request.club,
         "characters_qs": club_queryset(request, Character).present().order_by("name"),
         "message": msg,
     }
