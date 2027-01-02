@@ -11,6 +11,7 @@ from map.hexgrid import DEFAULT_RADIUS
 from map.models import HexMap
 from map.render import build_cells
 from map.visibility import location_reveal, visible_positions
+from play_sessions.core import club_today
 from play_tracker import printing
 from play_tracker.tracker import tracker_for
 from quests.services import completions_left, missing_items, needed_by_open_quests
@@ -90,7 +91,7 @@ def print_items(request, club_slug, pk):
             "too_many": over,
             "card_cap": CARD_CAP,
             "coins": coin_summary(character),
-            "printed_on": timezone.localdate(),
+            "printed_on": club_today(request.club),
             "layout": "",
             "is_stacked": is_stacked,
         },
@@ -112,7 +113,7 @@ def print_item(request, club_slug, pk, item_pk):
         "character": character,
         "owner": character.name,
         "row": row,
-        "printed_on": timezone.localdate(),
+        "printed_on": club_today(request.club),
         "card_cap": CARD_CAP,
     }
     if layout is None:
@@ -162,8 +163,9 @@ def print_session_pack(request, club_slug, pk):
     include_quests = options["quests"] and feature_enabled(request.club, "quests")
     include_map = options["map"] and feature_enabled(request.club, "map")
 
+    today = club_today(request.club)
     sheet = (
-        printing.sheet_context(tracker_for(character), timezone.localdate(), character=character)
+        printing.sheet_context(tracker_for(character), today, character=character)
         if include_sheet
         else None
     )
@@ -178,7 +180,6 @@ def print_session_pack(request, club_slug, pk):
     # Ready quests data (using quests.services)
     ready_quests = []
     if include_quests and feature_enabled(character.club, "quests"):
-        today = timezone.localdate()
         open_quests_by_item = needed_by_open_quests(character, today)
         # Deduplicate quests since a quest with multiple requirements appears under each item
         seen = set()
@@ -220,7 +221,7 @@ def print_session_pack(request, club_slug, pk):
             "card_cap": CARD_CAP,
             "ready_quests": ready_quests,
             "maps": maps,
-            "printed_on": timezone.localdate(),
+            "printed_on": today,
             "from_htmx": from_htmx,
         },
     )
