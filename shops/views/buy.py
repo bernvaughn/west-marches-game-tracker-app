@@ -4,7 +4,6 @@ from django.conf import settings
 from django.contrib import messages
 from django.http import Http404
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.htmx import htmx_or_redirect, in_place_or_redirect, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
@@ -14,6 +13,7 @@ from core.numbers import int_or
 from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientFunds, available_coins
+from play_sessions.core import club_today
 from player_characters.inventory import coin_summary
 from player_characters.junk import junk_value
 from player_characters.life import LifeError, buy_block_reason
@@ -38,7 +38,7 @@ from wishlist.services import clear_on_purchase
 def buy(request, club_slug, shop_id, stock_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
     stock = club_get_object_or_404(request, ShopStock, pk=stock_id, shop=shop)
-    if not is_open(shop, timezone.localdate()) or stock.item.retired:
+    if not is_open(shop, club_today(request.club)) or stock.item.retired:
         raise Http404
     character = selected_character(request)
     unit_price = sell_price(stock)
