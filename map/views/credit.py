@@ -19,7 +19,7 @@ def _picked(request):
 
 
 def _bound_form(request, chars):
-    form = PickForm(request.POST)
+    form = PickForm(request.POST, club=request.club)
     ok = form.is_valid()
     if ok and not chars:
         form.add_error(None, "Pick at least one character.")
@@ -31,7 +31,7 @@ def _bound_form(request, chars):
 @require_http_methods(["GET", "POST"])
 def visits(request, club_slug, map_id, q, r):
     hex_map = club_get_object_or_404(request, HexMap, pk=map_id)
-    form = PickForm()
+    form = PickForm(club=request.club)
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "remove":
@@ -94,7 +94,7 @@ def credit(request, club_slug, pk, kind):
     if kind not in LocationCredit.Kind.values:
         raise Http404
     location = club_get_object_or_404(request, Location, pk=pk)
-    form = PickForm()
+    form = PickForm(club=request.club)
     if request.method == "POST":
         action = request.POST.get("action")
         chars = _picked(request)
@@ -142,7 +142,7 @@ def credit(request, club_slug, pk, kind):
 @require_http_methods(["GET", "POST"])
 def found(request, club_slug, pk):
     location = club_get_object_or_404(request, Location, pk=pk)
-    form = PickForm()
+    form = PickForm(club=request.club)
     if request.method == "POST":
         action = request.POST.get("action")
         chars = _picked(request)
