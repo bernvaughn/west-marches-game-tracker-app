@@ -261,3 +261,94 @@ def test_list_filters_by_source_and_shows_error_count(site_admin, login):
     assert "player words" in text and "boom" not in text
     text = visible_text(c.get(reverse("site_feedback") + "?source=zzz").content.decode())
     assert "player words" in text and "new boom" in text
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U710")
+@pytest.mark.parametrize(
+    "new_status,message",
+    [
+        ("handled", "Marked handled."),
+        ("closed", "Closed."),
+        ("open", "Reopened."),
+    ],
+)
+def test_status_change_shows_flash_message(site_admin, club, player, login, new_status, message):
+    c = login(site_admin)
+    fb = SiteFeedback.objects.create(
+        user=player, kind="bug", body="The tile crashes.", status="open"
+    )
+    r = c.post(_status_url(fb.pk), {"status": new_status}, follow=True)
+    assert r.status_code == 200
+    assert message in visible_text(r.content.decode())
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U710")
+def test_status_change_keeps_filters(site_admin, club, player, login):
+    c = login(site_admin)
+    fb = SiteFeedback.objects.create(
+        user=player, kind="bug", body="The tile crashes.", status="open"
+    )
+    r = c.post(
+        _status_url(fb.pk),
+        {
+            "status": "handled",
+            "filter_status": "all",
+            "filter_kind": "bug",
+            "filter_source": "form",
+        },
+    )
+    assert r.status_code == 302
+    assert r["Location"] == LIST_URL + "?status=all&kind=bug&source=form"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U710")
+def test_status_change_ignores_bad_filters(site_admin, club, player, login):
+    c = login(site_admin)
+    fb = SiteFeedback.objects.create(
+        user=player, kind="bug", body="The tile crashes.", status="open"
+    )
+    r = c.post(
+        _status_url(fb.pk),
+        {
+            "status": "handled",
+            "filter_kind": "zzz",
+            "filter_status": "https://evil.example",
+            "filter_source": "//evil.example",
+        },
+    )
+    assert r.status_code == 302
+    assert r["Location"] == LIST_URL
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U710")
+def test_empty_row_says_yet_or_matches(site_admin, player, login):
+    c = login(site_admin)
+    r = c.get(LIST_URL)
+    assert "No feedback yet." in r.content.decode()
+    assert "No feedback matches these filters." not in r.content.decode()
+
+    SiteFeedback.objects.create(user=player, kind="bug", body="Old report.", status="handled")
+    r = c.get(LIST_URL)
+    assert "No feedback matches these filters." in r.content.decode()
+    assert "No feedback yet." not in r.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U710")
+def test_agent_tokens_link_is_in_page_header_not_filter_form(site_admin, login):
+    c = login(site_admin)
+    body = c.get(LIST_URL).content.decode()
+    token_url = reverse("site_feedback_tokens")
+    assert f'href="{token_url}"' in body
+
+    header_start = body.index('<header class="wm-page-header">')
+    header_end = body.index("</header>", header_start)
+    assert token_url in body[header_start:header_end]
+
+    form_start = body.index('<form method="get"')
+    form_end = body.index("</form>", form_start)
+    assert token_url not in body[form_start:form_end]
