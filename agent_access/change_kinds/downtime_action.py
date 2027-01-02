@@ -9,7 +9,6 @@ from datetime import date
 from types import SimpleNamespace
 
 from django.db import transaction
-from django.utils import timezone
 
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
@@ -19,6 +18,7 @@ from agent_access.mcp.limits import (
     MAX_INT,
     MAX_NAME,
 )
+from play_sessions.core import club_today
 from shops.buildings import Building
 
 from .base import ChangeInvalid, DiffRow, validate_name  # noqa: F401 (re-exported)
@@ -82,7 +82,7 @@ def active_name_clash(club, name):
     """Return the active action in the club with this name (case-insensitive)."""
     from downtime.models import DowntimeAction
 
-    today = timezone.localdate()
+    today = club_today(club)
     return DowntimeAction.objects.for_club(club).live_on(today).filter(name__iexact=name).first()
 
 

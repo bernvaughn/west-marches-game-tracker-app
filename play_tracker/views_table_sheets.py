@@ -3,12 +3,12 @@
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_queryset
 from character_build.build import preload_builds
+from play_sessions.core import club_today
 from play_sessions.models import AttendanceHint, PlayerRSVP, PlaySession, SessionAttendance
 from player_characters.models import Character
 from player_characters.views.character_slips import slip_queryset
@@ -110,7 +110,7 @@ def table_sheets_print(request, club_slug):
     double_sided = form.cleaned_data["double_sided"]
     request.session[SESSION_KEY] = double_sided
     preload_builds(chosen)
-    today = timezone.localdate()
+    today = club_today(request.club)
     sheets = [printing.sheet_context(tracker_for(c), today, character=c) for c in chosen]
     session = _session(request)
     if session:
