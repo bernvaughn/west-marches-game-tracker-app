@@ -1,7 +1,8 @@
 """Tests for the economy page (U602)."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from django.db import connection
@@ -319,3 +320,21 @@ def test_page_without_data_shows_no_advice(login, club, club_admin):
     text = login(club_admin).get(url(club)).content.decode()
     assert "Downtime paid" not in text
     assert "Players spent" not in text
+
+
+@pytest.mark.story("U2504")
+@pytest.mark.parametrize(
+    "zone, moment, monday",
+    [
+        ("America/New_York", datetime(2027, 1, 4, 1, tzinfo=UTC), date(2026, 12, 28)),
+        ("Asia/Tokyo", datetime(2027, 1, 3, 23, tzinfo=UTC), date(2027, 1, 4)),
+    ],
+)
+def test_week_boundary_in_club_zone(club, zone, moment, monday):
+    club.timezone = zone
+    with patch("django.utils.timezone.now", return_value=moment):
+        assert weekly_flows(club, 1).weeks[0].start == monday
+        with patch("ledger.economy.advice") as advice_mock:
+            economy_advice(club)
+            weeks, _ = advice_mock.call_args.args
+            assert weeks[0].start == monday - timedelta(days=7)
