@@ -30,6 +30,14 @@ def _messages(response):
 # --- Happy path ------------------------------------------------------------
 
 
+@pytest.mark.story("U282")
+def test_pet_sale_percent_label(club_admin, club):
+    response = _client(club_admin).get(reverse(CLUB_SETTINGS, args=[club.slug]))
+    html = response.content.decode()
+    assert '<label class="form-label" for="id_pet_sale_percent">Pets sell for</label>' in html
+    assert 'id="id_pet_sale_percent"' in html
+
+
 def test_admin_post_25_saves_and_quotes(club_admin, club):
     """A club admin can set 25%; sale_quote of a 1000 cp pet pays 250 cp."""
     c = _client(club_admin)

@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from accounts.htmx import hx_response, is_htmx
+from accounts.htmx import hx_response, is_htmx, set_hx_headers
 from accounts.permissions import club_member_required, is_game_master
 from pets.history import record_history
 from pets.models import Pet
@@ -196,18 +196,28 @@ def show(request, club_slug, pet_id):
     pet = result
 
     wanted = "1" in request.POST.getlist("shown")
-    if pet.shown_to_others == wanted:
-        if is_htmx(request):
-            return hx_response()
-        return _corral_redirect(request, club_slug)
-
-    pet.shown_to_others = wanted
-    pet.save(update_fields=["shown_to_others"])
-    kind = "shown" if wanted else "hidden"
-    record_history(pet, kind, request.user)
-    message = f"{pet.name} is now {'shown to others' if wanted else 'hidden'}."
+    message = None
+    if pet.shown_to_others != wanted:
+        pet.shown_to_others = wanted
+        pet.save(update_fields=["shown_to_others"])
+        kind = "shown" if wanted else "hidden"
+        record_history(pet, kind, request.user)
+        message = f"{pet.name} is now {'shown to others' if wanted else 'hidden'}."
 
     if is_htmx(request):
-        return hx_response(trigger=_toast(message))
-    messages.success(request, message)
+        pet.quote = sale_quote(pet, request.club)
+        response = render(
+            request,
+            "pets/corral_card.html",
+            {
+                "pet": pet,
+                "club_slug": club_slug,
+                "can_act": True,
+                "can_manage": can_manage_pets(request.user, request.club),
+            },
+        )
+        return set_hx_headers(response, trigger=_toast(message) if message else None)
+
+    if message:
+        messages.success(request, message)
     return _corral_redirect(request, club_slug)
