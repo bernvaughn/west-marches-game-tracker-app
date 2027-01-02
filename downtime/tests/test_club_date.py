@@ -7,7 +7,7 @@ from django.urls import reverse
 from downtime import saving, services
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimePointEntry
 
-pytestmark = pytest.mark.story("U2467")
+pytestmark = pytest.mark.story("U2509")
 
 
 @pytest.mark.parametrize(
