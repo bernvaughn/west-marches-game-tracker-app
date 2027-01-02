@@ -3,11 +3,11 @@
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from accounts.permissions import can_view_inventory, club_member_required
 from accounts.scoping import club_get_object_or_404
+from play_sessions.core import club_today
 from player_characters.models import Character
 
 from . import printing
@@ -24,7 +24,7 @@ def table_sheet(request, club_slug, pk):
         printing.mark_printed(character)
         return HttpResponse(status=204)
     sheet = printing.sheet_context(
-        tracker_for(character), timezone.localdate(), character=character
+        tracker_for(character), club_today(request.club), character=character
     )
     return render(
         request,

@@ -8,12 +8,12 @@ table plus ammunition. The shop sells at 100% of base value and buys back at 75%
 from dataclasses import dataclass
 
 from django.db import transaction
-from django.utils import timezone
 
 from accounts.models import Club
 from items.models import Item
 from items.rarity import BANDS, Rarity
 from items.seed_coin_range import coin_range_fields
+from play_sessions.core import club_today
 from shops.gear import GENERAL_STORE_GEAR
 from shops.models import Rotation, Shop, ShopStock
 
@@ -222,7 +222,7 @@ def seed_default_general_store(club: Club, starter: bool = False) -> GeneralStor
         rotation, _ = Rotation.objects.get_or_create(
             club=club,
             name=ROTATION_NAME,
-            defaults={"open_date": timezone.localdate(), "close_date": None},
+            defaults={"open_date": club_today(club), "close_date": None},
         )
         rotation.shops.add(shop)
 
