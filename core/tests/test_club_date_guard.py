@@ -11,12 +11,6 @@ DATE_USE = re.compile(r"\b(?:timezone\.localdate\b|date\.today\(\)|timezone\.now
 
 # Remove entries as each area switches to club dates. Never raise a count.
 PENDING = {
-    "agent_access/change_kinds/goal.py": 2,
-    "agent_access/change_kinds/rotation_retire.py": 1,
-    "agent_access/mcp/tools_batches.py": 1,
-    "agent_access/mcp/tools_downtime.py": 1,
-    "agent_access/mcp/tools_lookup.py": 3,
-    "agent_access/mcp/tools_rotations.py": 1,
     "downtime/forms.py": 1,
     "ledger/views_economy.py": 1,
     "play_sessions/calendar.py": 3,

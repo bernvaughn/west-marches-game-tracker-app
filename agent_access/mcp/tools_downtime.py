@@ -27,14 +27,13 @@ def list_downtime_actions(ctx) -> dict[str, Any]:
 
     Read only. Club scoped.
     """
-    from django.utils import timezone
-
     from agent_access.mcp.tools_lookup import _can_see_gm
+    from play_sessions.core import club_today
 
     actions = DowntimeAction.objects.for_club(ctx.club).order_by("name", "id")
     if not _can_see_gm(ctx):
         actions = actions.filter(held_by_goal=False)
-    today = timezone.localdate()
+    today = club_today(ctx.club)
     return {
         "actions": [
             {

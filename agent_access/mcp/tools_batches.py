@@ -8,7 +8,6 @@ from typing import Any
 
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.utils import timezone
 from mcp.server.mcpserver import Context
 from pydantic import BaseModel, Field
 
@@ -19,6 +18,7 @@ from agent_access.previews import COIN_UNIT_SENTENCE
 from items.enchanting import eligible_for
 from items.models import Enchantment, Item
 from ledger.coins import format_coins
+from play_sessions.core import club_today
 from player_characters.models import Character
 
 from ._common import absolute_url
@@ -246,7 +246,7 @@ def propose_awards(
 
     if len(source_notes) > MAX_SOURCE_NOTES:
         raise ToolError(f"source_notes is over {MAX_SOURCE_NOTES} characters.")
-    batch_date = _parse_date(date, "Batch") if date is not None else timezone.localdate()
+    batch_date = _parse_date(date, "Batch") if date is not None else club_today(ctx.club)
     if not lines:
         raise ToolError("lines must not be empty.")
     if len(lines) > MAX_LINES:

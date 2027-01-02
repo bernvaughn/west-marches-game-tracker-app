@@ -1,7 +1,6 @@
 """Shared validation, snapshot and diff helpers for the goal_create and goal_update kinds."""
 
-from django.utils import timezone
-
+from play_sessions.core import club_today
 from shops.buildings import Building
 
 from . import lookups
@@ -179,7 +178,7 @@ def clean_planned(club, rows, goal, errors) -> list | None:
     if not isinstance(rows, list):
         errors["planned_rewards"] = "planned_rewards must be a list."
         return None
-    eligible = {w.key for w in plannable_rewards(goal or ClubGoal(club=club), timezone.localdate())}
+    eligible = {w.key for w in plannable_rewards(goal or ClubGoal(club=club), club_today(club))}
     eligible |= planned_keys(goal)
     cleaned, seen, failed = [], set(), False
     for index, row in enumerate(rows):
@@ -276,7 +275,7 @@ def sync_planned(goal, wanted, current, actor) -> None:
                 unplan_reward(goal, row.pk)
         add = [key for key in sorted(wanted) if key not in current]
         if add:
-            plan_rewards(goal, add, actor, today=timezone.localdate())
+            plan_rewards(goal, add, actor, today=club_today(goal.club))
     except RewardError as err:
         raise ChangeInvalid(str(err)) from err
 
