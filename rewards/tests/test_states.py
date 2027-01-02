@@ -5,7 +5,9 @@ from django.test import override_settings
 from django.utils import timezone
 
 from accounts.models import Message
+from character_options.models import CharacterClass
 from downtime.models import DowntimePointEntry
+from items.models import Item
 from ledger.models import LedgerEntry
 from play_sessions.models import (
     PlaySession,
@@ -17,6 +19,12 @@ from play_sessions.models import (
 from player_characters.models import Character
 from rewards import states
 from rewards.models import RewardGrant, RewardMark, SelfXP
+from starting_equipment.models import (
+    StartingEquipmentClassEntry,
+    StartingEquipmentClassLine,
+    StartingEquipmentTemplate,
+)
+from starting_equipment.services import claim_starting_equipment
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U699")]
 
@@ -265,4 +273,35 @@ def test_starting_gear_plus_wrapup_loot_on_same_day_is_awarded(
     award_entry(club, character, date=day, note="Magic starting item")
     w = wrapup(played_session, game_master)
     w.ledger_entries.add(award_entry(club, character, date=day))
+    assert get(club, character, played_session).loot.state == states.AWARDED
+
+
+def test_real_claim_starting_equipment_does_not_count(club, character, played_session):
+    """Real claim_starting_equipment grants should not mark session loot as awarded."""
+    from character_options.services import seed_default_options
+
+    seed_default_options(club)
+    template = StartingEquipmentTemplate.objects.create(
+        club=club, name="Test Template", is_active=True, description="Test"
+    )
+    fighter_class = CharacterClass.objects.get(club=club, name="Fighter")
+    entry = StartingEquipmentClassEntry.objects.create(
+        template=template,
+        class_option=fighter_class,
+        min_level=1,
+        max_level=20,
+        coins_cp=1000,
+    )
+    item = Item.objects.create(club=club, name="Longsword", value_cp=1500)
+    StartingEquipmentClassLine.objects.create(
+        class_entry=entry, item=item, quantity=1, is_choice=False
+    )
+    character.char_class = "Fighter"
+    character.class_option = fighter_class
+    character.save()
+
+    claim_starting_equipment(character, template, None)
+    assert get(club, character, played_session).loot.state == states.OPEN
+
+    award_entry(club, character, date=played_session.starts_at.date(), note="Goblin hoard")
     assert get(club, character, played_session).loot.state == states.AWARDED
