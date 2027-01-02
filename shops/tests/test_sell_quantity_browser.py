@@ -11,7 +11,7 @@ from tests.browser import context_page, session_cookie
 
 @pytest.mark.browser
 @pytest.mark.django_db
-@pytest.mark.story("U45")
+@pytest.mark.story("U2522")
 @pytest.mark.parametrize("stacked", [False, True])
 def test_sell_typed_quantity(live_server, stacked):
     from playwright.sync_api import expect, sync_playwright

@@ -1,2 +1,3 @@
 summary = "The Sell window now shows the total for the quantity you type and sells that many items."
 audience = "everyone"
+stories = ["U2522"]

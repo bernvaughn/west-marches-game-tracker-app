@@ -170,7 +170,7 @@ def test_sell_confirmation_adds_proceeds_to_existing_coins(
     assert sales() == 0
 
 
-@pytest.mark.story("U45")
+@pytest.mark.story("U2522")
 def test_sell_modal_has_one_quantity(club, player, login, character, shop, always_open, loot):
     set_junk(character, loot, 1, player)
     response = login(player).get(url(club, shop, loot), {"quantity": 3}, HTTP_HX_REQUEST="true")
@@ -182,7 +182,7 @@ def test_sell_modal_has_one_quantity(club, player, login, character, shop, alway
     assert_sale_balance(response, before=0, after=150)
 
 
-@pytest.mark.story("U45")
+@pytest.mark.story("U2522")
 @pytest.mark.parametrize("quantity", ["", "0", "4", "abc"])
 def test_invalid_modal_sale_keeps_error_in_window(
     club, player, login, character, shop, always_open, loot, quantity
