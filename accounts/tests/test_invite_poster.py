@@ -229,3 +229,24 @@ def test_warning_only_when_link_expires_first(club, club_admin, login, link):
     PlaySession.objects.create(club=club, title="G", starts_at=timezone.now() + timedelta(days=1))
     html = c.get(url("link_poster", club, link.pk)).content.decode()
     assert "This link stops working" not in html
+
+
+@pytest.mark.story("U2473")
+def test_early_admin_pick_warns_only_in_settings(club, club_admin, login, link):
+    now = timezone.now()
+    end = now.date() + timedelta(days=2)
+    short = Quest.objects.create(club=club, name="Short", end_date=end)
+    Quest.objects.create(club=club, name="Long", end_date=end + timedelta(days=10))
+    PlaySession.objects.create(club=club, title="Game", starts_at=now + timedelta(days=7))
+    page = url("link_poster", club, link.pk)
+    client = login(club_admin)
+    html = client.get(page).content.decode()
+    assert "<strong>Long</strong>" in sheet_html(html)
+    assert "before the next game" not in html
+
+    response = client.post(page, {"quests": short.pk}, follow=True)
+    html = response.content.decode()
+    note = f"Short ends on {end:%B} {end.day}, {end.year}, before the next game."
+    assert note in html.split('<section class="wm-poster">')[0]
+    assert note not in sheet_html(html)
+    assert "<strong>Short</strong>" in sheet_html(html)

@@ -214,3 +214,49 @@ def test_save_choices_new_row(club):
     row = ClubPosterSettings.objects.get(club=club)
     assert row.stats == []
     assert join_sheet.choice(club, "downtime") == "hide"
+
+
+@pytest.mark.story("U2468")
+def test_auto_pick_skips_examples_that_end_before_next_game(club, link):
+    PlaySession.objects.create(club=club, title="Game", starts_at=NOW + timedelta(days=7))
+    Quest.objects.create(club=club, name="Short", end_date=date(2027, 1, 3))
+    Quest.objects.create(club=club, name="Long", end_date=date(2027, 1, 20))
+    action(club, "Fish", end_date=date(2027, 1, 3))
+    action(club, "Hike")
+
+    cells = cell_map(join_sheet.build(club, link, NOW))
+    assert cells["quests"].example == "Long"
+    assert cells["downtime"].example == "Hike"
+
+
+@pytest.mark.story("U2468")
+def test_game_day_is_inclusive_in_club_time(club, link):
+    club.timezone = "America/New_York"
+    # January 9 UTC is still January 8 at the club.
+    PlaySession.objects.create(
+        club=club, title="Game", starts_at=datetime(2027, 1, 9, 1, tzinfo=UTC)
+    )
+    Quest.objects.create(club=club, name="Last chance", end_date=date(2027, 1, 8))
+    assert cell_map(join_sheet.build(club, link, NOW))["quests"].example == "Last chance"
+
+
+@pytest.mark.story("U2468")
+def test_cancelled_game_does_not_set_cutoff(club, link):
+    action(club, "Fish", end_date=date(2027, 1, 3))
+    action(club, "Hike")
+    PlaySession.objects.create(
+        club=club, title="Off", starts_at=NOW + timedelta(days=1), cancelled=True
+    )
+    assert cell_map(join_sheet.build(club, link, NOW))["downtime"].example == "Fish"
+
+    PlaySession.objects.create(club=club, title="Game", starts_at=NOW + timedelta(days=7))
+    assert cell_map(join_sheet.build(club, link, NOW))["downtime"].example == "Hike"
+
+
+@pytest.mark.story("U2468")
+def test_omit_when_nothing_live_today_lasts_until_game(club, link):
+    PlaySession.objects.create(club=club, title="Game", starts_at=NOW + timedelta(days=7))
+    Quest.objects.create(club=club, name="Short", end_date=date(2027, 1, 3))
+    Quest.objects.create(club=club, name="Future", start_date=date(2027, 1, 5))
+    action(club, "Fish", end_date=date(2027, 1, 7))
+    assert [c.key for c in join_sheet.build(club, link, NOW).cells] == ["grow"]

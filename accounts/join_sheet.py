@@ -40,6 +40,7 @@ class Cell:
     text: str
     lead: str = ""
     example: str = ""
+    ends_before_game: date | None = None
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,11 @@ def _pick_order(rows):
 
 
 def live_examples(club, slot, today):
-    """Return [(id, name)] in pick order. The first row is the site's pick."""
+    """List all choices live today, including those that end before the game."""
+    return [(r.pk, r.name) for r in _live_rows(club, slot, today)]
+
+
+def _live_rows(club, slot, today):
     if slot == "downtime":
         adventures_ok = plan_allows(club, "adventures")
         rows = [
@@ -89,7 +94,22 @@ def live_examples(club, slot, today):
         )
     else:
         return []
-    return [(r.pk, r.name) for r in rows]
+    return rows
+
+
+def _pick_example(rows, pick, game_day):
+    """Keep a live admin choice, otherwise use the first example open through game day."""
+    fallback = None
+    for row in rows:
+        end = getattr(row, "end_date", None)  # Shops have no end date.
+        ends_early = game_day and end and end < game_day
+        if row.pk == pick:
+            return row.name, end if ends_early else None
+        if not ends_early and fallback is None:
+            fallback = row.name
+            if pick == AUTO:
+                break
+    return fallback, None
 
 
 def _saved(club):
@@ -177,16 +197,19 @@ def build(club, link, now):
     )
     steps = ("Make an account", "Open the email we send you", third)
     today = club_day(club, now)
+    game = _next_game(club, now)
+    game_day = club_day(club, game.starts_at) if game else None
     cells = []
     for key, heading, text, lead in _CELLS:
         if not feature_enabled(club, key):
             continue
         pick = choice(club, key)
-        live = live_examples(club, key, today) if pick != HIDE else []
-        if not live:
+        if pick == HIDE:
             continue
-        example = dict(live).get(pick) or live[0][1]
-        cells.append(Cell(key, heading, text, lead, example))
+        rows = _live_rows(club, key, today)
+        example, early_end = _pick_example(rows, pick, game_day)
+        if example:
+            cells.append(Cell(key, heading, text, lead, example, early_end))
     cells.append(
         Cell(
             "grow",
@@ -194,7 +217,6 @@ def build(club, link, now):
             "Level up, collect treasure and keep it all on your phone.",
         )
     )
-    game = _next_game(club, now)
     return Sheet(
         tagline=row.tagline if row else "",
         steps=steps,
