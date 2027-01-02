@@ -1,6 +1,7 @@
 import datetime
 
 import pytest
+from bs4 import BeautifulSoup
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -52,7 +53,7 @@ def test_run_of_one_action_is_one_row(login, player, club, character):
     html = login(player).get(hist(club, character)).content.decode()
     text = visible_text(html)
     assert "Odd Jobs Around Town x6" in text
-    assert html.count("<details") == 1
+    assert len(BeautifulSoup(html, "html.parser").select("td.wm-col-optional details")) == 1
     assert "84 gp" in text
 
 
@@ -69,8 +70,9 @@ def test_other_action_or_entry_splits_the_run(login, player, club, character):
     make_result(club, character, a, day=8)
     html = login(player).get(hist(club, character)).content.decode()
     # [8,7] group, "between", [5,4] group, b alone, [2,1] group
-    assert html.count("<details") == 3
-    assert visible_text(html).count("Odd Jobs Around Town x2") == 3
+    groups = BeautifulSoup(html, "html.parser").select("td.wm-col-optional details")
+    assert len(groups) == 3
+    assert all("Odd Jobs Around Town x2" in group.summary.text for group in groups)
 
 
 @pytest.mark.story("U1315")

@@ -1,4 +1,5 @@
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from items.tests.factories import make_arrows, make_parchment, make_rope
@@ -44,7 +45,8 @@ def test_item_name_not_repeated(login, player, club, character, rope):
     record(character, "award", [Line(item=rope, quantity=50)])
     html = login(player).get(history_url(club, character)).content.decode()
     # Quantity part and item name appear once each: "+50 ft Rope", not "+50 ft Rope Rope".
-    assert html.count("+50 ft Rope") == 1
+    lines = BeautifulSoup(html, "html.parser").select("td.wm-col-optional .wm-ledger-lines")
+    assert [line.get_text(strip=True) for line in lines] == ["+50 ft Rope"]
     assert "+50 ft Rope Rope" not in html
 
 
