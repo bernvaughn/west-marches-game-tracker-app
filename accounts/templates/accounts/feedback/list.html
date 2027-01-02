@@ -2,7 +2,9 @@
 {% load ui %}
 {% block title %}Site feedback{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Site feedback" subtitle="Bug reports and feature requests sent by players." %}
+{% include "components/page_header_open.html" with title="Site feedback" subtitle="Bug reports and feature requests sent by players." %}
+<a href="{% url 'site_feedback_tokens' %}" class="btn btn-outline-secondary">Agent tokens</a>
+{% include "components/page_header_close.html" %}
 <div class="wm-narrow-block">
 <form method="get" class="wm-form wm-feedback-filter d-flex flex-wrap gap-2 align-items-end mb-3">
   <div class="wm-feedback-filter__field">
@@ -33,9 +35,8 @@
     </select>
   </div>
   <div class="d-flex gap-2">
-    <button class="btn btn-primary btn-sm" type="submit">Filter</button>
+    <button class="btn btn-outline-secondary btn-sm" type="submit">Filter</button>
     <a href="{% url 'site_feedback' %}" class="btn btn-outline-secondary btn-sm">Reset</a>
-    <a href="{% url 'site_feedback_tokens' %}" class="btn btn-outline-secondary btn-sm">Agent tokens</a>
   </div>
 </form>
 </div>
@@ -59,20 +60,24 @@
     <td class="text-end actions">
       {% if f.status == "open" %}
         <form method="post" action="{% url 'site_feedback_status' f.pk %}" class="d-block d-sm-inline mb-1 mb-sm-0">
-          {% csrf_token %}<input type="hidden" name="status" value="handled"><button class="btn btn-sm btn-outline-success">Mark handled</button>
+          {% csrf_token %}<input type="hidden" name="status" value="handled"><input type="hidden" name="filter_status" value="{{ status }}"><input type="hidden" name="filter_kind" value="{{ kind }}"><input type="hidden" name="filter_source" value="{{ source }}"><button class="btn btn-sm btn-outline-success">Mark handled</button>
         </form>
         <form method="post" action="{% url 'site_feedback_status' f.pk %}" class="d-block d-sm-inline mb-1 mb-sm-0">
-          {% csrf_token %}<input type="hidden" name="status" value="closed"><button class="btn btn-sm btn-outline-danger">Close</button>
+          {% csrf_token %}<input type="hidden" name="status" value="closed"><input type="hidden" name="filter_status" value="{{ status }}"><input type="hidden" name="filter_kind" value="{{ kind }}"><input type="hidden" name="filter_source" value="{{ source }}"><button class="btn btn-sm btn-outline-danger">Close</button>
         </form>
       {% else %}
         <form method="post" action="{% url 'site_feedback_status' f.pk %}" class="d-block d-sm-inline mb-1 mb-sm-0">
-          {% csrf_token %}<input type="hidden" name="status" value="open"><button class="btn btn-sm btn-outline-secondary">Reopen</button>
+          {% csrf_token %}<input type="hidden" name="status" value="open"><input type="hidden" name="filter_status" value="{{ status }}"><input type="hidden" name="filter_kind" value="{{ kind }}"><input type="hidden" name="filter_source" value="{{ source }}"><button class="btn btn-sm btn-outline-secondary">Reopen</button>
         </form>
       {% endif %}
     </td>
   </tr>
   {% empty %}
+  {% if has_any_feedback %}
+  {% include "components/data_table_empty.html" with cols=8 text="No feedback matches these filters." %}
+  {% else %}
   {% include "components/data_table_empty.html" with cols=8 text="No feedback yet." %}
+  {% endif %}
   {% endfor %}
   </tbody>
 </table></div>

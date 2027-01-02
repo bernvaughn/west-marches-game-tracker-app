@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
 from ..forms.feedback import FeedbackForm
@@ -18,6 +18,22 @@ from ..site_feedback_status import change_status
 FEEDBACK_LIMIT = 10
 FEEDBACK_WINDOW = 60 * 60  # 10 per hour per user
 FEEDBACK_RATE_PREFIX = "site_feedback"
+
+STATUS_MESSAGES = {"handled": "Marked handled.", "closed": "Closed.", "open": "Reopened."}
+
+
+def _feedback_filters(data, prefix=""):
+    """Read and validate the status/kind/source filters from a QueryDict."""
+    status = data.get(prefix + "status", "open")
+    if status not in ("open", "handled", "closed", "all"):
+        status = "open"
+    kind = data.get(prefix + "kind", "all")
+    if kind not in dict(SiteFeedback.Kind.choices):
+        kind = "all"
+    source = data.get(prefix + "source", "all")
+    if source not in SiteFeedback.Source.values:
+        source = "all"
+    return {"status": status, "kind": kind, "source": source}
 
 
 def _safe_page_url(request):
@@ -79,15 +95,8 @@ def feedback_new(request):
 
 @site_admin_required
 def feedback_list(request):
-    status = request.GET.get("status", "open")
-    if status not in ("open", "handled", "closed", "all"):
-        status = "open"
-    kind = request.GET.get("kind", "all")
-    if kind not in dict(SiteFeedback.Kind.choices):
-        kind = "all"
-    source = request.GET.get("source", "all")
-    if source not in SiteFeedback.Source.values:
-        source = "all"
+    filters = _feedback_filters(request.GET)
+    status, kind, source = filters["status"], filters["kind"], filters["source"]
     qs = SiteFeedback.objects.select_related(
         "user", "club", "status_changed_by", "status_changed_by_token", "previous_report"
     )
@@ -102,6 +111,7 @@ def feedback_list(request):
         "accounts/feedback/list.html",
         {
             "feedback_list": qs,
+            "has_any_feedback": SiteFeedback.objects.exists(),
             "status": status,
             "kind": kind,
             "source": source,
@@ -121,7 +131,15 @@ def feedback_status(request, pk):
         return HttpResponseBadRequest("Invalid status")
     note = request.POST.get("note", "")
     try:
-        change_status(feedback, form.cleaned_data["status"], note=note, user=request.user)
+        new_status = form.cleaned_data["status"]
+        change_status(feedback, new_status, note=note, user=request.user)
     except ValueError as exc:
         return HttpResponseBadRequest(str(exc))
-    return redirect("site_feedback")
+    messages.success(request, STATUS_MESSAGES[new_status])
+    filters = _feedback_filters(request.POST, prefix="filter_")
+    defaults = {"status": "open", "kind": "all", "source": "all"}
+    query = urlencode({key: value for key, value in filters.items() if value != defaults[key]})
+    url = reverse("site_feedback")
+    if query:
+        url = url + "?" + query
+    return redirect(url)
