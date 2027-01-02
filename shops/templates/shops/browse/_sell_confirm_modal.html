@@ -9,5 +9,5 @@
 {% block body %}{% include "shops/browse/_sell_confirm_body.html" %}{% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-{% if character and not error %}<button class="btn btn-primary" type="submit">Sell as {{ character.name }}</button>{% endif %}
+{% if character %}<button id="sell-submit" class="btn btn-primary" type="submit"{% if error or form.errors %} disabled{% endif %}>Sell as {{ character.name }}</button>{% endif %}
 {% endblock %}

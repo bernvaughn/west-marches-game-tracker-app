@@ -178,12 +178,16 @@ def sell_item(request, club_slug, shop_id, item_id):
                         return hx_response(trigger=trigger, status=204)
                     messages.success(request, toast_message)
     if error:
+        if is_htmx(request) and character:
+            context = _sell_modal_context(request, shop, character, item)
+            if context["form"].errors:
+                return render(request, "shops/browse/_sell_confirm_modal.html", context)
         messages.error(request, error)
     return htmx_or_redirect(request, target)
 
 
 def _sell_modal_context(request, shop, character, item):
-    """Build the context for the inline sell confirm modal (GET)."""
+    """Preview the quantity or show validation errors after a failed sale."""
     error = None
     sell_reason = (
         sell_block_reason(character) if character else "You have no character in this club."
@@ -192,15 +196,18 @@ def _sell_modal_context(request, shop, character, item):
         error = sell_reason
     junk = {r.item.pk: r.quantity for r in junk_rows(character)} if character else {}
     available = available_items(character).get(item.pk, 0) if character else 0
-    form = SellForm(request.GET or None, max_quantity=available)
+    data = request.POST if request.method == "POST" else request.GET or None
+    form = SellForm(data, max_quantity=available)
     quantity = _parse_quantity(form)
     price = buy_price(shop, item)
-    total = sale_total(shop, item, quantity)
-    units = quantity
-    unit_text = StackedPricingService.unit_label(item, quantity)
+    total = 0
+    unit_text = ""
+    if not form.errors:
+        total = sale_total(shop, item, quantity)
+        unit_text = StackedPricingService.unit_label(item, quantity)
     if not shop_buys(shop, item):
         error = f"{shop} does not buy {item}."
-    elif item.is_stacked and total == 0:
+    elif not form.errors and item.is_stacked and total == 0:
         error = f"{unit_text} is worth less than 1 cp here. Set it aside instead."
     return _confirm_modal_context(
         character,
@@ -212,7 +219,7 @@ def _sell_modal_context(request, shop, character, item):
         error,
         selling=True,
         item=item,
-        units=units,
+        units=quantity,
         unit_text=unit_text,
         buy_percent=buy_percent_for(shop, item),
         junk_quantity=junk.get(item.pk, 0),
