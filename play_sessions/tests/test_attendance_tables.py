@@ -1,3 +1,5 @@
+"""Attendance per table: big rows, Mark everyone, seats at other tables."""
+
 import re
 from datetime import timedelta
 from html.parser import HTMLParser
@@ -17,15 +19,6 @@ from play_sessions.models import (
     SessionTable,
 )
 from player_characters.models import Character
-
-
-# Fixture for table_for that's needed by tests using table_for
-@pytest.fixture(params=["default", "extra"])
-def table_for(request, session, gm2):
-    if request.param == "default":
-        return None
-    return SessionTable.objects.create(session=session, gm=gm2)
-
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U1000")]
 
@@ -92,9 +85,17 @@ def test_character_at_another_table_shows_gm_and_has_no_box(club, session, gm2, 
     )
     html = login(gm2).get(_url(club, session, table)).content.decode()
     assert "Plays at the club table" in html
-    assert f'value="members-{member.pk}"' not in html
+    assert f'name="members-{member.pk}"' not in html
     login(gm2).post(_url(club, session, table), {"table": table.pk, f"members-{member.pk}": a.pk})
     assert SessionAttendance.objects.get(character=a).table == tables.default_table(session)
+
+
+def test_character_seated_elsewhere_names_that_gm(club, session, game_master, gm2, login):
+    table = SessionTable.objects.create(session=session, gm=gm2)
+    _, (a,) = _player(club, session, "a@example.com", "Aria")
+    SessionAttendance.objects.create(session=session, character=a, played=True, table=table)
+    html = login(game_master).get(_url(club, session)).content.decode()
+    assert "Plays at Second GM" in html
 
 
 def test_seat_taken_race_shows_error_and_saves_nothing(club, session, game_master, gm2, login):
@@ -123,6 +124,94 @@ def test_mark_all_ticks_the_right_boxes_and_saves_nothing(club, session, game_ma
     assert not SessionAttendance.objects.exists()
 
 
+def test_guest_gm_runs_only_their_own_table(club, session, game_master, login):
+    guest = _user("guest@example.com", "Guest")
+    Membership.objects.create(user=guest, club=club)
+    own = SessionTable.objects.create(session=session, gm=guest, gm_is_guest=True)
+    other = SessionTable.objects.create(session=session, gm=game_master)
+    pm, (a,) = _player(club, session, "a@example.com", "Aria")
+    guest_member = Membership.objects.get(user=guest)
+    mine = Character.objects.create(name="Mine", club=club, owner=guest_member)
+    PlayerRSVP.objects.create(session=session, member=guest_member, answer="yes")
+    client = login(guest)
+    response = client.get(_url(club, session, own))
+    assert response.status_code == 200
+    assert f'value="{mine.pk}"' not in response.content.decode()
+    assert "You run this table" in response.content.decode()
+    assert client.get(_url(club, session, other)).status_code == 403
+    assert client.get(_url(club, session, tables.default_table(session))).status_code == 403
+    assert (
+        client.post(_url(club, session, own), {"table": own.pk, "add_member": 1}).status_code == 403
+    )
+    client.post(
+        _url(club, session, own),
+        {"table": own.pk, f"members-{pm.pk}": a.pk, f"members-{guest_member.pk}": mine.pk},
+    )
+    assert SessionAttendance.objects.get(character=a).table == own
+    assert not SessionAttendance.objects.filter(character=mine, played=True).exists()
+
+
+def test_other_gm_is_refused_and_old_url_saves_to_default_table(
+    club, session, game_master, gm2, login
+):
+    named = SessionTable.objects.create(session=session, gm=game_master)
+    member, (a,) = _player(club, session, "a@example.com", "Aria")
+    assert login(gm2).get(_url(club, session, named)).status_code == 403
+    login(game_master)
+    default = tables.default_table(session)
+    SessionTable.objects.filter(pk=named.pk).delete()
+    response = login(game_master).post(_url(club, session), {f"members-{member.pk}": a.pk})
+    assert response.status_code == 302
+    assert SessionAttendance.objects.get(character=a).table in (default, None)
+
+
+class _FormNesting(HTMLParser):
+    """Count form start tags seen while another form is open, and the Save button's form."""
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.nested = 0
+        self.save_inside = False
+        self.controls = set()
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "form":
+            if self.stack:
+                self.nested += 1
+            self.stack.append(dict(attrs).get("id"))
+        elif tag in ("select", "button") and "attendance-form" in self.stack:
+            self.controls.add(dict(attrs).get("name"))
+
+    def handle_endtag(self, tag):
+        if tag == "form" and self.stack:
+            self.stack.pop()
+
+    def handle_data(self, data):
+        if "Save attendance" in data and "attendance-form" in self.stack:
+            self.save_inside = True
+
+
+@pytest.mark.story("U1062")
+@pytest.mark.parametrize("extra_table", [False, True])
+@pytest.mark.parametrize("hinted", [False, True])
+def test_no_form_inside_the_attendance_form(club, session, game_master, login, extra_table, hinted):
+    _, (a, _b) = _player(club, session, "a@example.com", "Aria", "Bram")
+    _player(club, session, "b@example.com", "Cass")
+    table = None
+    if extra_table:
+        table = SessionTable.objects.create(session=session, gm=game_master)
+    if hinted:
+        AttendanceHint.objects.create(session=session, character=a)
+    html = login(game_master).get(_url(club, session, table)).content.decode()
+    assert "Bring" in html
+    parser = _FormNesting()
+    parser.feed(html)
+    assert parser.nested == 0
+    assert parser.save_inside
+    assert {"add_member", "add"} <= parser.controls
+
+
 def _info(response):
     return [str(m) for m in response.context["messages"]]
 
@@ -149,24 +238,11 @@ def test_mark_all_message_plural(club, session, game_master, login):
     )
 
 
-@pytest.mark.story("U1062")
-@pytest.mark.parametrize("extra_table", [False, True])
-@pytest.mark.parametrize("hinted", [False, True])
-def test_no_form_inside_the_attendance_form(club, session, game_master, login, extra_table, hinted):
-    _, (a, _b) = _player(club, session, "a@example.com", "Aria", "Bram")
-    _player(club, session, "b@example.com", "Cass")
-    table = None
-    if extra_table:
-        table = SessionTable.objects.create(session=session, gm=game_master)
-    if hinted:
-        AttendanceHint.objects.create(session=session, character=a)
-    html = login(game_master).get(_url(club, session, table)).content.decode()
-    assert "Bring" in html
-    parser = _FormNesting()
-    parser.feed(html)
-    assert parser.nested == 0
-    assert parser.save_inside
-    assert {"add_member", "add"} <= parser.controls
+@pytest.fixture(params=["default", "named"])
+def table_for(request, session, gm2):
+    if request.param == "default":
+        return None
+    return SessionTable.objects.create(session=session, gm=gm2)
 
 
 @pytest.mark.story("U1071")
@@ -286,6 +362,19 @@ def test_add_rechecks_other_seats_and_guest_gm(club, session, club_admin, login)
 
 
 @pytest.mark.story("U2515")
+def test_save_with_member_selected_only_saves_attendance(club, session, game_master, login):
+    member, (a,) = _player(club, session, "a@example.com", "Aria")
+    walk_in = Membership.objects.create(club=club, user=_user("d@example.com", "Dee"))
+    response = login(game_master).post(
+        _url(club, session),
+        {"save": "1", "add_member": walk_in.pk, f"members-{member.pk}": a.pk},
+    )
+    assert response.status_code == 302
+    assert SessionAttendance.objects.get(character=a).played
+    assert not PlayerRSVP.objects.filter(member=walk_in).exists()
+
+
+@pytest.mark.story("U2515")
 def test_empty_choice_shows_choose_a_member_first(club, session, game_master, login):
     member, (a,) = _player(club, session, "a@example.com", "Aria")
     client = login(game_master)
@@ -326,24 +415,3 @@ def test_other_club_member_shows_not_in_this_club(club, session, game_master, lo
     assert rsvp.answer == PlayerRSVP.Answer.YES
     # No SessionAttendance rows created
     assert not SessionAttendance.objects.filter(session=session).exists()
-
-
-class _FormNesting(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.nested = 0
-        self.save_inside = False
-        self.controls = set()
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag == "form":
-            self.nested += 1
-            if attrs.get("id") == "attendance-form":
-                self.save_inside = True
-        elif tag in ("input", "select", "button") and self.nested == 1 and self.save_inside:
-            self.controls.add(attrs.get("name", ""))
-
-    def handle_endtag(self, tag):
-        if tag == "form":
-            self.nested -= 1
