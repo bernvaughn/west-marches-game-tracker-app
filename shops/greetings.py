@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from django.utils import timezone
 
-from play_sessions.core import to_club_local
+from play_sessions.core import club_day, club_today
 from shops.models import ShopEnchantment, ShopStock, ShopVisit
 
 LOW_STOCK_AT = 3
@@ -71,15 +71,11 @@ def is_low_stock(shop):
     return False
 
 
-def club_today(club):
-    return to_club_local(club, timezone.now()).date()
-
-
 def is_return_visit(shop, character, today):
     visit = ShopVisit.objects.filter(character=character, shop=shop).first()
     if visit is None:
         return False
-    return to_club_local(shop.club, visit.first_seen).date() < today
+    return club_day(shop.club, visit.first_seen) < today
 
 
 def pick_case(*, sold, low, returning):

@@ -1,5 +1,7 @@
 """The quest_update change kind."""
 
+from play_sessions.core import club_today
+
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, note_unknown
 from .downtime_action import (
@@ -194,8 +196,6 @@ def apply(change, actor):
     longer match the snapshot taken at proposal time ("changed since proposal").
     Requirements and rewards are replaced when present in the payload.
     """
-    from django.utils import timezone
-
     from quests.models import Quest
     from quests.notices import notify_new_quest
 
@@ -211,7 +211,7 @@ def apply(change, actor):
             "This quest changed since it was proposed. Open it again and re-propose.",
         )
 
-    today = timezone.localdate()
+    today = club_today(change.club)
     was_live = quest.is_live_on(today)
     for field, value in change.effective_payload.items():
         if field == "name":
