@@ -16,7 +16,7 @@ def last_day(club, shop):
     return rotation
 
 
-@pytest.mark.story("S2")
+@pytest.mark.story("U2502")
 @pytest.mark.parametrize(
     "zone, moment, is_open",
     [
@@ -66,7 +66,7 @@ def test_shop_rotation_uses_club_date(
         assert rotations.context["rows"][0][2] == ("Open" if is_open else "Closed")
 
 
-@pytest.mark.story("S2")
+@pytest.mark.story("U2502")
 def test_shop_page_queries(
     club,
     shop,

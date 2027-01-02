@@ -25,6 +25,7 @@ from core.whats_new import badge, opened_on, shop_windows, since_day
 from items.containers import containers_with_preview
 from items.enchanting import BASE_PLACEHOLDER, stacked_kinds
 from ledger.services import available_coins
+from play_sessions.core import club_today
 from player_characters.life import buy_block_reason, can_buy, sell_block_reason
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
@@ -34,7 +35,7 @@ from shops.buy_rules import buy_terms
 from shops.disenchant import removable_rows
 from shops.enchant_lines import enchant_price, live_lines, offers_enchanting
 from shops.first_steps import mark_shop_checked
-from shops.greetings import club_today, greeting_for, record_visit
+from shops.greetings import greeting_for, record_visit
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.scenery import town_scene
 from shops.services import (
