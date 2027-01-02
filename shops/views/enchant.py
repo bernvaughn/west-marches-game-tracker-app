@@ -3,7 +3,6 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
@@ -16,6 +15,7 @@ from items.limits import plan_notice
 from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientFunds, InsufficientItems, available_coins
+from play_sessions.core import club_today
 from player_characters.life import LifeError, buy_block_reason
 from player_characters.selection import selected_character
 from shops.enchant import enchant as enchant_service
@@ -37,7 +37,7 @@ from shops.views.browse import add_recent_shop
 def enchant(request, club_slug, shop_id, line_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
     line = club_get_object_or_404(request, ShopEnchantment, pk=line_id, shop=shop)
-    if not is_open(shop, timezone.localdate()) or line.enchantment.retired:
+    if not is_open(shop, club_today(request.club)) or line.enchantment.retired:
         raise Http404
     enchantment = line.enchantment
     character = selected_character(request)

@@ -1,5 +1,6 @@
 from django import forms
-from django.utils import timezone
+
+from play_sessions.core import club_today
 
 from .models import BANDS, Encounter, HexMap, Location
 from .terrain import Terrain
@@ -101,10 +102,13 @@ class LocationForm(forms.ModelForm):
 class EncounterForm(forms.ModelForm):
     date = forms.DateField(
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-        initial=timezone.localdate,
         required=False,
     )
     description = forms.CharField(widget=forms.Textarea, required=True)
+
+    def __init__(self, *args, club, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["date"].initial = club_today(club)
 
     class Meta:
         model = Encounter

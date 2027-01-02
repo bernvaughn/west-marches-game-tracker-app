@@ -1,8 +1,8 @@
 """Template tags for shop-related UI components."""
 
 from django import template
-from django.utils import timezone
 
+from play_sessions.core import club_today
 from shops.services import open_shops, ordered_shops
 
 register = template.Library()
@@ -14,5 +14,5 @@ def shop_switcher(club, current=None):
 
     `current` marks the active shop with aria-current="page".
     """
-    today = timezone.localdate()
+    today = club_today(club)
     return {"club": club, "open_shops": ordered_shops(open_shops(club, today)), "current": current}

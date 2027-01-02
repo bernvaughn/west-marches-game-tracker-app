@@ -18,7 +18,7 @@ from accounts.permissions import club_admin_required
 from accounts.plan_limits import LimitReached, can_add, require_room
 from accounts.scoping import club_get_object_or_404
 from downtime.models import DowntimeAction
-from play_sessions.core import to_club_local
+from play_sessions.core import club_today, to_club_local
 from play_sessions.models import PlaySession
 from quests.models import Quest
 from shops.models import Rotation
@@ -57,9 +57,8 @@ class AgendaItem:
         return "always"
 
 
-def parse_month(value, today=None):
+def parse_month(value, today):
     """Return the first day of the month in `value` (YYYY-MM); fall back to this month."""
-    today = today or timezone.localdate()
     try:
         year, month = (int(p) for p in value.split("-"))
         return date(year, month, 1)
@@ -72,8 +71,8 @@ def _shift_month(first, delta):
     return date(index // 12, index % 12 + 1, 1)
 
 
-def _safe_month_from(value):
-    return (value or timezone.localdate()).strftime("%Y-%m")
+def _safe_month_from(value, today):
+    return (value or today).strftime("%Y-%m")
 
 
 def _date_param(request):
@@ -204,7 +203,8 @@ class AgendaActionForm(forms.ModelForm):
 
 @club_admin_required
 def agenda(request, club_slug):
-    first = parse_month(request.GET.get("month"))
+    today = club_today(request.club)
+    first = parse_month(request.GET.get("month"), today)
     last = _shift_month(first, 1) - timedelta(days=1)
     items = collect_items(request.club, first, last)
     ctx = {
@@ -214,7 +214,7 @@ def agenda(request, club_slug):
         "weeks": month_weeks(first.year, first.month, items),
         "items": items,
         "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-        "today": timezone.localdate(),
+        "today": today,
     }
     return render_modal_or_page(
         request, "downtime/agenda/_body.html", "downtime/agenda/index.html", ctx
@@ -249,7 +249,7 @@ def _action_form(request, instance):
             if is_htmx(request):
                 return None, hx_response(trigger=CHANGED_TRIGGER), None
             url = reverse("downtime:agenda", args=[request.club.slug])
-            month = _safe_month_from(saved.start_date or saved.end_date)
+            month = _safe_month_from(saved.start_date or saved.end_date, club_today(request.club))
             return None, redirect(f"{url}?month={month}"), None
     elif (
         request.method != "POST"

@@ -25,6 +25,7 @@ from core.whats_new import badge, opened_on, shop_windows, since_day
 from items.containers import containers_with_preview
 from items.enchanting import BASE_PLACEHOLDER, stacked_kinds
 from ledger.services import available_coins
+from play_sessions.core import club_today
 from player_characters.life import buy_block_reason, can_buy, sell_block_reason
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
@@ -34,7 +35,7 @@ from shops.buy_rules import buy_terms
 from shops.disenchant import removable_rows
 from shops.enchant_lines import enchant_price, live_lines, offers_enchanting
 from shops.first_steps import mark_shop_checked
-from shops.greetings import club_today, greeting_for, record_visit
+from shops.greetings import greeting_for, record_visit
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.scenery import town_scene
 from shops.services import (
@@ -110,7 +111,7 @@ def _confirm_modal_context(character, shop, quantity, price, total, form, error,
 
 def _load_shop(view, shop_id, is_club_admin):
     shop = view.get_club_object_or_404(Shop, pk=shop_id)
-    open_now = is_open(shop, timezone.localdate())
+    open_now = is_open(shop, club_today(view.club))
     if not open_now and not is_club_admin:
         raise Http404
     return shop, open_now
@@ -250,7 +251,7 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         # Determine active tab
         active_tab = request.GET.get("tab", "all")
 
-        today = timezone.localdate()
+        today = club_today(self.club)
         places = town_places(self.club, today)
         if active_tab in {"my_shops", "favorites"}:
             shop_ids = recent_shop_ids if active_tab == "my_shops" else favorite_shop_ids
@@ -314,7 +315,6 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         membership = getattr(request, "membership", None)
         since = since_day(membership, self.club)
         done_quests = self._done_quest_ids(character)
-        club_day = club_today(self.club)
         lots = town_lots(
             places,
             stalls,
@@ -327,7 +327,7 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 lot.is_favorite = lot.shop.pk in favorite_shop_ids
             elif lot.stall is not None:
                 lot.is_favorite = lot.stall.pk in favorite_stall_ids
-            lot.whats_new_badge = self._lot_badge(lot, windows, since, club_day, done_quests)
+            lot.whats_new_badge = self._lot_badge(lot, windows, since, today, done_quests)
         scene = town_scene(self.club, timezone.now())
         subtitle = f"{scene.label}."
         if scene.bunting:
@@ -564,7 +564,7 @@ class ShopDetailView(
             "all_sold_out": _all_sold_out(rows, lines),
         }
         if open_now:
-            today = timezone.localdate()
+            today = club_today(self.club)
             leaves = leaves_street_on(shop, today)
             context["leave_notice"] = leave_notice(leaves, today)
         character = self.get_selected_character()

@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods, require_POST
 
-from play_sessions.core import to_club_local
+from play_sessions.core import club_day, to_club_local
 
 from .. import invites, join_sheet, poster
 from ..features import feature_enabled
@@ -189,7 +189,7 @@ def link_poster(request, club_slug, pk):
         raise Http404
     club = request.club
     now = timezone.now()
-    today = timezone.localdate()
+    today = club_day(club, now)
     if request.method == "POST":
         data = request.POST.copy()
         data.setlist("stats", [k for k in data.getlist("stats") if k in poster.STAT_KEYS])
@@ -241,7 +241,7 @@ def link_poster(request, club_slug, pk):
             "sheet": sheet,
             "warning": warning,
             "numbers": poster.poster_numbers(club, chosen),
-            "as_of": to_club_local(club, now).date(),
+            "as_of": today,
             "long_name": len(name) > 28,
         },
     )

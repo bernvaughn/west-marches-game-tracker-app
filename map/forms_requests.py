@@ -1,18 +1,18 @@
 from django import forms
-from django.utils import timezone
+
+from play_sessions.core import club_today
 
 
 class _CharactersMixin(forms.Form):
     characters = forms.ModelMultipleChoiceField(
         queryset=None, widget=forms.CheckboxSelectMultiple, required=True
     )
-    date = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
-    )
+    date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
     note = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), required=False)
 
-    def __init__(self, *args, characters_qs, **kwargs):
+    def __init__(self, *args, club, characters_qs, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["date"].initial = club_today(club)
         self.fields["characters"].queryset = characters_qs
 
 

@@ -21,7 +21,7 @@ from accounts.mixins import (
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.plan_limits import plan_allows
 from core.redirects import safe_next_url
-from core.whats_new import badge, local_day, opened_on, since_day
+from core.whats_new import badge, opened_on, since_day
 from downtime import saving, services
 from downtime.adventure.awards import action_awards, load_entries, load_trees
 from downtime.adventure.gates import held_tag_ids, tag_item_phrase
@@ -30,6 +30,7 @@ from downtime.views.adventure import ContinueAdventureView, StartAdventureView
 from downtime.wheel import wheel_payload
 from ledger import services as ledger_services
 from ledger.services import item_quantities
+from play_sessions.core import club_today
 from player_characters import life
 from player_characters.access import owns_character
 
@@ -83,7 +84,7 @@ def _spin_again(request, res, owner, balance):
     chosen = selected_character(request)
     if chosen is None or chosen.pk != character.pk:
         return None
-    if not action.is_live_on(timezone.localdate()):
+    if not action.is_live_on(club_today(request.club)):
         return None
     if not action.plain_entries().exists() or balance < action.cost:
         return None
@@ -221,7 +222,6 @@ def _build_cards(request, character, balance, actions, today):
         )
 
     club = request.club
-    club_today = local_day(club, timezone.now())
     membership = getattr(request, "membership", None)
     since = since_day(membership, club)
     goal = saving.current_goal(character) if character else None
@@ -287,7 +287,7 @@ def _build_cards(request, character, balance, actions, today):
                     and (has_plain or (is_adventure and adventures_ok))
                 ),
                 "whats_new_badge": (
-                    badge(opened_on(action, club), action.end_date, since, club_today)
+                    badge(opened_on(action, club), action.end_date, since, today)
                     if is_live
                     else None
                 ),
@@ -301,7 +301,7 @@ def _build_cards(request, character, balance, actions, today):
 @method_decorator(club_member_required, name="dispatch")
 class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
     def get(self, request, club_slug):
-        today = timezone.localdate()
+        today = club_today(request.club)
         character = self.get_selected_character()
         char_ctx = self.get_character_context(character)
         balance = char_ctx["downtime_balance"] if character else None
@@ -389,7 +389,7 @@ class ActionView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View)
     """One downtime action: the same card as the list, on its own page."""
 
     def get(self, request, club_slug, pk):
-        today = timezone.localdate()
+        today = club_today(request.club)
         action = get_object_or_404(self.get_club_queryset(DowntimeAction).with_play_flags(), pk=pk)
         staff = is_club_admin(request.user, request.club) or is_game_master(
             request.user, request.club
@@ -461,7 +461,7 @@ class SpendView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             messages.error(request, "You have no character to spend points for.")
             return _back_to_play(request)
         try:
-            result = services.spend(character, action, request.user)
+            result = services.spend(character, action, request.user, today=club_today(request.club))
         except services.DowntimeError as exc:
             messages.error(request, str(exc))
             return _back_to_play(request)

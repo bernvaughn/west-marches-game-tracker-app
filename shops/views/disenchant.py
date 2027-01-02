@@ -3,7 +3,6 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.htmx import htmx_or_redirect, hx_response, is_htmx
 from accounts.permissions import club_member_required
@@ -14,6 +13,7 @@ from items.models import Item
 from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientItems
+from play_sessions.core import club_today
 from player_characters.life import InventoryLocked, LifeError, buy_block_reason
 from player_characters.lock_ui import flash_lock
 from player_characters.selection import selected_character
@@ -77,7 +77,7 @@ def _modal_context(character, shop, item, units, error=None):
 )
 def remove_enchantment(request, club_slug, shop_id, item_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
-    if not is_open(shop, timezone.localdate()):
+    if not is_open(shop, club_today(request.club)):
         raise Http404("Shop is closed.")
     if not offers_enchanting(shop):
         raise Http404("This shop does not remove enchantments.")

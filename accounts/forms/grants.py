@@ -1,8 +1,8 @@
 from django import forms
-from django.utils import timezone
 
 from ledger.coins import CoinsField
 from map.models import LocationCredit
+from play_sessions.core import club_today
 
 
 class GrantBaseForm(forms.Form):
@@ -10,14 +10,13 @@ class GrantBaseForm(forms.Form):
 
     character = forms.ModelChoiceField(queryset=None)
     note = forms.CharField(max_length=500)
-    date = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
-    )
+    date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
     mark_handled = forms.BooleanField(required=False, initial=True, label="Mark message handled")
 
-    def __init__(self, *args, characters_qs, message, **kwargs):
+    def __init__(self, *args, club, characters_qs, message, **kwargs):
         super().__init__(*args, **kwargs)
         self.message = message
+        self.fields["date"].initial = club_today(club)
         self.fields["character"].queryset = characters_qs
         self.fields["character"].initial = message.character_id
         self.fields["note"].initial = f"From message #{message.pk}"

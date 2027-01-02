@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from downtime.models import DowntimeResult
 from items.models import Item
+from play_sessions.core import club_today
 from play_sessions.models import SessionWrapup
 from player_characters.models import Character, CharacterLevelChange
 from rewards.models import RewardGrant
@@ -117,7 +118,7 @@ def _session_award(entry_ref):
 
 def weekly_flows(club, weeks=DEFAULT_WEEKS, today=None):
     """Coins in and out per ISO week and source, newest week first."""
-    today = today or timezone.localdate()
+    today = today or club_today(club)
     monday = today - timedelta(days=today.weekday())
     first = monday - timedelta(days=(weeks - 1) * 7)
     last = monday + timedelta(days=6)
@@ -209,7 +210,7 @@ def advice(weeks, players):
 
 def economy_advice(club, today=None):
     """Advice from the last four full weeks, whatever range the page shows."""
-    today = today or timezone.localdate()
+    today = today or club_today(club)
     flows = weekly_flows(club, ADVICE_WEEKS + 1, today=today)
     monday = today - timedelta(days=today.weekday())
     first = monday - timedelta(days=ADVICE_WEEKS * 7)

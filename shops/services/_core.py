@@ -5,13 +5,13 @@ from datetime import date, timedelta
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
-from django.utils import timezone
 
 from downtime.models import DowntimeAction
 from goals.models import ClubGoal
 from items.magic_types import MagicType
 from items.services import StackedPricingService
 from ledger.coins import format_coins
+from play_sessions.core import club_today
 from quests.models import Quest
 from shops.buildings import Building
 from shops.models import (
@@ -96,7 +96,7 @@ def is_open(shop, today):
 
 def get_healing_potion_stock(club, date=None):
     """Return ShopStock queryset for healing potions in open shops with qty > 0."""
-    date = date or timezone.localdate()
+    date = date or club_today(club)
     open_shop_qs = open_shops(club, date)
     return (
         ShopStock.objects.filter(
@@ -260,15 +260,13 @@ def set_street_layout(club, ordered_place_keys, gaps=None, *, min_gap, max_gap):
 CLOSING_SOON_DAYS = 3
 
 
-def leave_dates(shops, today=None):
+def leave_dates(shops, today):
     """Return {shop.pk: date | None} for when each shop leaves the street.
 
     A shop leaves on the latest close_date among its open rotations.
     If any open rotation has no close_date, the shop never leaves (None).
     Shops not in any open rotation get None.
     """
-    if today is None:
-        today = timezone.localdate()
     if not shops:
         return {}
     shop_ids = [s.pk for s in shops]
@@ -294,15 +292,13 @@ def leave_dates(shops, today=None):
     return result
 
 
-def leaves_street_on(shop, today=None):
+def leaves_street_on(shop, today):
     """Return the date this shop leaves the street, or None."""
     return leave_dates([shop], today).get(shop.pk)
 
 
-def closing_soon_on(leaves_on, today=None):
+def closing_soon_on(leaves_on, today):
     """Return leaves_on when today <= leaves_on <= today + 3 days, else None."""
-    if today is None:
-        today = timezone.localdate()
     if leaves_on is None:
         return None
     if today <= leaves_on <= today + timedelta(days=CLOSING_SOON_DAYS):
@@ -321,7 +317,7 @@ class LeaveNotice:
     label: str
 
 
-def leave_notice(leaves_on, today=None):
+def leave_notice(leaves_on, today):
     """Return a LeaveNotice for a shop leaving on `leaves_on`, or None.
 
     Returns None when `leaves_on` is None or before today. The leave date
@@ -329,8 +325,6 @@ def leave_notice(leaves_on, today=None):
     `closing_soon` reuses closing_soon_on (the 3-day rule) and is not
     copied here. The year is shown only when it differs from today's.
     """
-    if today is None:
-        today = timezone.localdate()
     if leaves_on is None or leaves_on < today:
         return None
     days_left = (leaves_on - today).days + 1

@@ -1,10 +1,10 @@
 """Dashboard quest turn-in HTMX endpoint."""
 
 from django.http import Http404
-from django.utils import timezone
 
 from accounts.views.dashboard_base import DashboardHTMXView
 from ledger.services import InsufficientItems
+from play_sessions.core import club_today
 from player_characters import life
 from quests import services
 from quests.models import Quest
@@ -25,7 +25,7 @@ class DashboardQuestTurninView(DashboardHTMXView):
         self.club = request.club
         self.character = self.get_character_or_404(request)
         self.quest = self.get_club_object_or_404(request, Quest, pk=kwargs["quest_pk"])
-        today = timezone.localdate()
+        today = club_today(self.club)
 
         # Verify quest is live (404 before method dispatch)
         if not self.quest.is_live_on(today):

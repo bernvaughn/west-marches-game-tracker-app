@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 from django.db.models import Exists, OuterRef
 from django.http import HttpRequest
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.text import Truncator
 
 from accounts.features import feature_enabled
@@ -20,6 +19,7 @@ from ledger.models import LedgerEntry
 from ledger.services import available_items
 from map.models import HexMap
 from map.services import get_uncredited_tiles
+from play_sessions.core import club_today
 from player_characters import life
 from player_characters.junk import get_junk_summary
 from player_characters.life import inventory_lock_reason, inventory_lock_url
@@ -443,7 +443,7 @@ class PlayerShopDashboardProvider(BaseDashboardProvider):
         listed_count = for_sale_count(character)
 
         # Count today's sales (player_shop ledger entries where character is the seller)
-        today = timezone.localdate()
+        today = club_today(club)
         recent_sales = (
             LedgerEntry.objects.for_club(club)
             .filter(

@@ -5,7 +5,6 @@ from django.db.models.functions import Lower
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import club_admin_required
@@ -14,6 +13,7 @@ from accounts.scoping import club_get_object_or_404, club_queryset
 from core.numbers import int_or
 from items.models import Item
 from items.services import StackedPricingService
+from play_sessions.core import club_today
 from shops.add_to_shop import club_shops, takers
 from shops.buy_rules import buy_terms
 from shops.first_steps import mark_shop_checked
@@ -46,7 +46,7 @@ def _back(club_slug, shop, section="stock"):
 
 def _list_context(request, street_form):
     shops = ordered_shops(club_queryset(request, Shop)).annotate(stock_count=Count("stock"))
-    open_ids = set(open_shops(request.club, timezone.localdate()).values_list("pk", flat=True))
+    open_ids = set(open_shops(request.club, club_today(request.club)).values_list("pk", flat=True))
     rows = [(shop, shop.pk in open_ids) for shop in shops]
     return {"rows": rows, "street_form": street_form}
 
@@ -91,7 +91,7 @@ def street_editor(request, club_slug):
     else:
         gap_controls_disabled_reason = ""
 
-    today = timezone.localdate()
+    today = club_today(club)
 
     if request.method == "POST":
         # Parse ordered place keys (shop:12, quest:3, downtime:5, goal:2, cartographer, graveyard)

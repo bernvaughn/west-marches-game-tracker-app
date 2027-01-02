@@ -1,5 +1,7 @@
 """The quest_create change kind."""
 
+from play_sessions.core import club_today
+
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, note_unknown
 from .downtime_action import (
@@ -147,8 +149,6 @@ def apply(change, actor):
     Re-checks the open name clash (case-insensitive). A clash leaves the
     change pending. Requirements and rewards are stored after the quest is created.
     """
-    from django.utils import timezone
-
     from quests.models import Quest
     from quests.notices import notify_new_quest
 
@@ -163,7 +163,7 @@ def apply(change, actor):
     replace_requirements(quest, change.effective_payload["requirements"])
     replace_rewards(quest, change.effective_payload["rewards"])
     quest.refresh_from_db()
-    if quest.is_live_on(timezone.localdate()):
+    if quest.is_live_on(club_today(change.club)):
         notify_new_quest(quest, exclude_user=actor)
     change.applied = quest_fields(quest) | {
         "requirements": requirements_snapshot(quest),
