@@ -6,11 +6,11 @@ requirement/reward snapshot/replace functions used by create/update/retire.
 """
 
 from django.db import transaction
-from django.utils import timezone
 
 from agent_access.mcp.limits import (
     MAX_INT,
 )
+from play_sessions.core import club_today
 from shops.buildings import Building
 
 from .base import ChangeInvalid, DiffRow
@@ -62,7 +62,7 @@ def open_name_clash(club, name):
 
     from quests.models import Quest
 
-    today = timezone.localdate()
+    today = club_today(club)
     return (
         Quest.objects.for_club(club)
         .filter(name__iexact=name)
