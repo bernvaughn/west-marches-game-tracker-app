@@ -300,7 +300,7 @@ def test_clearing_saved_players_does_not_ask(club, session, game_master, login):
     assert client.post(url, {}).status_code == 302
 
 
-@pytest.mark.story("P19")
+@pytest.mark.story("U2515")
 def test_add_keeps_ticks_and_unticks_on_refresh(club, session, game_master, login):
     session.starts_at = timezone.now() + timedelta(hours=1)
     session.save()
@@ -322,7 +322,7 @@ def test_add_keeps_ticks_and_unticks_on_refresh(club, session, game_master, logi
         assert DowntimePointEntry.objects.filter(character__owner=walk_in).count() == 1
 
 
-@pytest.mark.story("P19")
+@pytest.mark.story("U2515")
 @pytest.mark.parametrize("duplicate", [True, False])
 def test_failed_add_keeps_mark_all_ticks(club, session, game_master, login, duplicate):
     member, (a,) = _player(club, session, "a@example.com", "Aria")
@@ -339,7 +339,7 @@ def test_failed_add_keeps_mark_all_ticks(club, session, game_master, login, dupl
     assert not SessionAttendance.objects.exists()
 
 
-@pytest.mark.story("P19")
+@pytest.mark.story("U2515")
 def test_add_rechecks_other_seats_and_guest_gm(club, session, club_admin, login):
     guest, (own,) = _player(club, session, "guest@example.com", "Mine")
     table = SessionTable.objects.create(session=session, gm=guest.user, gm_is_guest=True)
@@ -361,7 +361,7 @@ def test_add_rechecks_other_seats_and_guest_gm(club, session, club_admin, login)
     assert SessionAttendance.objects.get().character == away
 
 
-@pytest.mark.story("P19")
+@pytest.mark.story("U2515")
 def test_save_with_member_selected_only_saves_attendance(club, session, game_master, login):
     member, (a,) = _player(club, session, "a@example.com", "Aria")
     walk_in = Membership.objects.create(club=club, user=_user("d@example.com", "Dee"))
