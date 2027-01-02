@@ -3,11 +3,11 @@
 from decimal import Decimal
 
 from django.http import HttpResponse
-from django.utils import timezone
 
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_queryset
 from core.csv_cells import csv_response
+from play_sessions.core import club_today
 
 from .filters import LedgerFilterForm
 from .models import LedgerEntry, LedgerLine
@@ -73,5 +73,5 @@ def ledger_csv(request, club_slug):
         )
         .order_by("entry__date", "entry_id", "id")
     )
-    filename = f"ledger-{club.slug}-{timezone.localdate().isoformat()}.csv"
+    filename = f"ledger-{club.slug}-{club_today(club).isoformat()}.csv"
     return csv_response(filename, HEADER, (_row(ln) for ln in lines.iterator(chunk_size=500)))

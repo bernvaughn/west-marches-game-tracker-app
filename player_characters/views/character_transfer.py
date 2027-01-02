@@ -111,7 +111,7 @@ def transfer(request, club_slug, pk):
             "dead": dead,
             "form": form,
             "formset": formset,
-            "recent": recent_changes(character),
+            "recent": recent_changes(character, club=request.club),
             "coins_available": available_coins(character),
             "available": available,
         },

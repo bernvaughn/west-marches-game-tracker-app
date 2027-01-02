@@ -7,7 +7,6 @@ catalogue item, ledger entries, resolved marks, history rows and notices.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 
 from django.db import transaction
 
@@ -16,6 +15,7 @@ from items.models import Item
 from items.values import format_item_value
 from ledger.models import LedgerEntry
 from ledger.services import Line, record_many
+from play_sessions.core import club_today
 from player_items.models import PlayerItem, PlayerItemChange, PlayerNotice
 from player_items.suggest import suggest_matches
 
@@ -164,7 +164,7 @@ def resolve(club, entries, target: Target, by, *, mode: str = "promote"):
                         kind=LedgerEntry.Kind.ADJUSTMENT,
                         lines=[Line(item=item, quantity=line_quantity, coins=0)],
                         note=f"player-written item {notice_verb}",
-                        date=date.today(),
+                        date=club_today(club),
                         actor=by,
                     )
                 ]

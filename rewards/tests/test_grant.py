@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import UTC, date, datetime
+from unittest.mock import patch
 
 import pytest
 
@@ -138,3 +139,14 @@ def test_undo_and_regrant_notice_count(reward_request, game_master):
     assert granted.count() == 0
     give(reward_request, game_master)
     assert granted.count() == 1
+
+
+@pytest.mark.story("U705")
+def test_undo_uses_club_date(reward_request, game_master, club):
+    club.timezone = "America/New_York"
+    club.save(update_fields=["timezone"])
+    grant = give(reward_request, game_master)
+    evening = datetime(2027, 1, 2, 1, tzinfo=UTC)
+    with patch("django.utils.timezone.now", return_value=evening):
+        undo_grant(grant, game_master)
+    assert LedgerEntry.objects.get(kind="reversal").date == date(2027, 1, 1)

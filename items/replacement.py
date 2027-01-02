@@ -19,6 +19,7 @@ from django.db import transaction
 from django.db.models import Sum
 
 from accounts.plan_limits import LimitReached
+from play_sessions.core import club_today
 
 from . import enchanting
 from .models import Enchantment, Item
@@ -416,9 +417,11 @@ def _write_entries(club, rows, kind, actor, via_agent, note):
     """
     from ledger.models import LedgerEntry, LedgerLine
 
+    today = club_today(club)
     entries = [
         LedgerEntry(
             club=club,
+            date=today,
             character_id=character_id,
             kind=kind,
             note=note,
