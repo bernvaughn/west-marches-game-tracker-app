@@ -25,6 +25,7 @@ from downtime.models import DowntimeAction, DowntimePointEntry
 from ledger.models import LedgerEntry
 from ledger.services import available_items
 from ledger.templatetags.coins import coins
+from play_sessions.core import club_day, club_today
 from play_sessions.last_session import latest_ended_session
 from play_sessions.models import Rumour
 from play_sessions.upcoming import upcoming_sessions
@@ -66,12 +67,12 @@ def _since_date(club, now):
     if session is None:
         return None
     end = session.ends_at or session.starts_at
-    return end.date()
+    return club_day(club, end)
 
 
 def ready_quests(club, character):
     """Live quests the character can turn in now (all requirements held)."""
-    today = timezone.localdate()
+    today = club_today(club)
     quests_qs = (
         Quest.objects.for_club(club)
         .prefetch_related(
@@ -116,7 +117,7 @@ def _quests_badge(quests, club, since, today):
 
 def affordable_downtime_actions(club, character):
     """Live downtime actions the character can pay for now."""
-    today = timezone.localdate()
+    today = club_today(club)
     balance = downtime_services.balance(character)
     live = DowntimeAction.objects.for_club(club).live_on(today).with_plain_entries()
     return [a for a in live if a.cost <= balance]
@@ -275,7 +276,7 @@ def _character_info_rows(character):
 def _level_choice_done_rows(club, character, since_date, build):
     """A done row after a level pick since the last session. Open choices are a step row."""
     if since_date is None or not any(
-        slot.pick is not None and timezone.localdate(slot.pick.chosen_at) >= since_date
+        slot.pick is not None and club_day(club, slot.pick.chosen_at) >= since_date
         for slot in choice_slots(character, build=build)
     ):
         return []
@@ -741,7 +742,7 @@ class ReadyDashboardProvider(BaseDashboardProvider):
         has_potions = (
             "shops" in set(enabled_features(club))
             and life.can_act(character)
-            and has_healing_potions(club, timezone.localdate())
+            and has_healing_potions(club, club_today(club))
         )
         # Optional rows live outside ``rows``, so no count or badge sees them.
         optional_rows = []
