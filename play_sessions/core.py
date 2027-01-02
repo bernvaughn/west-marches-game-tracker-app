@@ -6,11 +6,12 @@ the attendance_saved signal, feature list, and auto-discovery.
 
 import importlib
 import importlib.util
-from datetime import UTC
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.dispatch import Signal
+from django.utils import timezone
 
 FEATURES = (
     "schedule",
@@ -45,6 +46,18 @@ def to_club_local(club, dt):
     if dt.tzinfo is None:
         raise ValueError("to_club_local requires an aware datetime")
     return dt.astimezone(club_zone(club))
+
+
+def club_day(club, moment):
+    """Convert an aware datetime to a club date. Keep dates and None as given."""
+    if isinstance(moment, datetime):
+        return to_club_local(club, moment).date()
+    return moment
+
+
+def club_today(club):
+    """Return the current date in the club's time zone."""
+    return club_day(club, timezone.now())
 
 
 def from_club_local(club, naive):

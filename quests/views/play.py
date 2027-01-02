@@ -3,18 +3,18 @@ from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.features import feature_enabled
 from accounts.htmx import hx_response, is_htmx
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404
-from core.whats_new import badge, local_day, opened_on, since_day
+from core.whats_new import badge, opened_on, since_day
 from items.models import Item
 from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientItems, available_items
+from play_sessions.core import club_today
 from player_characters import life
 from player_characters.selection import selected_character
 from quests import services
@@ -72,7 +72,7 @@ def _progress(quest, have):
 
 @club_member_required
 def index(request, club_slug):
-    today = timezone.localdate()
+    today = club_today(request.club)
     is_admin = _is_admin(request)
     can_see_upcoming = is_admin or is_game_master(request.user, request.club)
     character = selected_character(request)
@@ -91,7 +91,6 @@ def index(request, club_slug):
         .annotate(done=Count("completions"))
     )
     club = request.club
-    club_today = local_day(club, timezone.now())
     membership = getattr(request, "membership", None)
     since = since_day(membership, club)
     board, taken_down = [], []
@@ -116,7 +115,7 @@ def index(request, club_slug):
                 q.lock_reason = blocked
                 q.lock_url = lock_url
             q.whats_new_badge = badge(
-                opened_on(q, club), q.end_date, since, club_today, done=q.stamp == "done"
+                opened_on(q, club), q.end_date, since, today, done=q.stamp == "done"
             )
             # Add Find in town URL for quests
             q.find_in_town_url = (
@@ -168,7 +167,7 @@ def index(request, club_slug):
 @club_member_required
 def detail(request, club_slug, pk):
     quest = club_get_object_or_404(request, Quest, pk=pk)
-    if not quest.is_live_on(timezone.localdate()):
+    if not quest.is_live_on(club_today(request.club)):
         raise Http404
     character = selected_character(request)
     club_left = services.completions_left(quest)

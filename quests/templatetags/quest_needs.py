@@ -7,9 +7,9 @@ by this character, and that have a requirement for the item.
 
 from django import template
 from django.db.models import Count
-from django.utils import timezone
 
 from accounts.features import feature_enabled
+from play_sessions.core import club_today
 from quests.models import Quest, QuestCompletion
 
 register = template.Library()
@@ -28,7 +28,7 @@ def quest_needs(character):
         return {}
     if not feature_enabled(character.club, "quests"):
         return {}
-    today = timezone.localdate()
+    today = club_today(character.club)
     counts = {
         row["quest"]: row["cnt"]
         for row in QuestCompletion.objects.filter(character=character)

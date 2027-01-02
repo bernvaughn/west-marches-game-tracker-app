@@ -1,12 +1,12 @@
 from django.db import transaction
 from django.db.models import Count
-from django.utils import timezone
 
 from accounts.features import feature_enabled
 from downtime.services import award as downtime_award
 from items.services import StackedPricingService
 from items.unit_notes import with_unit_summary
 from ledger.services import InsufficientItems, Line, available_items, record_many
+from play_sessions.core import club_today
 from player_characters import life
 from player_characters.models import Character
 
@@ -64,7 +64,7 @@ def missing_items(quest, character):
 
 
 def turn_in(quest, character, actor, today=None):
-    today = today or timezone.localdate()
+    today = today or club_today(character.club)
     with transaction.atomic():
         locked = Character.objects.select_for_update().get(pk=character.pk)
         try:
@@ -145,7 +145,7 @@ def _missing_text(missing):
 
 def ready_quests(character, today=None):
     """List of quests the character can finish now, ordered by name, pk."""
-    today = today or timezone.localdate()
+    today = today or club_today(character.club)
     have = available_items(character)
     quests = (
         Quest.objects.for_club(character.club)
@@ -175,7 +175,7 @@ def turn_in_all(character, actor, today=None):
     Returns (completed, failed): completed is a list of Quest objects,
     failed is a list of (quest, reason) tuples.
     """
-    today = today or timezone.localdate()
+    today = today or club_today(character.club)
     completed = []
     failed = []
     for quest in ready_quests(character, today=today):
@@ -201,11 +201,8 @@ def needed_by_open_quests(character, today=None):
     """
     if not feature_enabled(character.club, "quests"):
         return {}
-    from django.db.models import Count
 
-    from .models import Quest
-
-    today = today or timezone.localdate()
+    today = today or club_today(character.club)
     counts = {
         row["quest"]: row["n"]
         for row in QuestCompletion.objects.filter(character=character)
