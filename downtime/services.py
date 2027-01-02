@@ -26,7 +26,7 @@ from downtime.models import (
 )
 from ledger.services import Line
 from ledger.services import record as ledger_record
-from play_sessions.core import from_club_local, to_club_local
+from play_sessions.core import club_today, from_club_local, to_club_local
 from player_characters import life
 from player_characters.models import Character
 
@@ -173,7 +173,7 @@ def award(characters, delta, note="", date=None, by=None, kind="award", source="
         raise DowntimeError("Characters belong to more than one club.")
     if club is not None and club_ids != {club.pk}:
         raise DowntimeError("Character is not in this club.")
-    date = date or timezone.localdate()
+    date = date or club_today(club or characters[0].club)
     pks = {c.pk for c in characters}
     with transaction.atomic():
         list(Character.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
@@ -214,7 +214,7 @@ def spend(character, action, by, rng=None, *, today=None):
     """
     if action.club_id != character.club_id:
         raise DowntimeError("That action is not available in this club.")
-    today = today or timezone.localdate()
+    today = today or club_today(action.club)
     with transaction.atomic():
         locked = Character.objects.select_for_update().get(pk=character.pk)
         try:
@@ -274,7 +274,7 @@ def start_run(character, action, by, *, today=None):
     """
     if action.club_id != character.club_id:
         raise DowntimeError("That action is not available in this club.")
-    today = today or timezone.localdate()
+    today = today or club_today(action.club)
     with transaction.atomic():
         locked = Character.objects.select_for_update().get(pk=character.pk)
         try:
