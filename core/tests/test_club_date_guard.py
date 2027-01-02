@@ -99,7 +99,7 @@ def date_uses(source):
     return hits
 
 
-@pytest.mark.story("Q2")
+@pytest.mark.story("U2498")
 def test_guard_requires_a_reason():
     assert date_uses("today = timezone.localdate()") == [1]
     assert date_uses("day = timezone.localdate(created)") == [1]
@@ -110,7 +110,7 @@ def test_guard_requires_a_reason():
     assert not date_uses("day = models.DateField(default=timezone.localdate)")
 
 
-@pytest.mark.story("Q2")
+@pytest.mark.story("U2498")
 def test_club_dates_use_shared_helpers():
     paths = subprocess.check_output(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.py"],

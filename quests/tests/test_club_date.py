@@ -7,7 +7,7 @@ from django.urls import reverse
 from quests.tests.conftest import _make
 
 
-@pytest.mark.story("Q2")
+@pytest.mark.story("U2498")
 @pytest.mark.parametrize(
     "zone, moment, expected",
     [
@@ -30,7 +30,7 @@ def test_board_and_detail_use_club_date(club, player, item, login, zone, moment,
             assert detail.status_code == (200 if quest.name == expected else 404)
 
 
-@pytest.mark.story("Q4")
+@pytest.mark.story("U2498")
 def test_quest_queries(club, login, player, character, item, django_assert_num_queries):
     quest = _make(club, "Quest", item)
     client = login(player)
@@ -40,7 +40,7 @@ def test_quest_queries(club, login, player, character, item, django_assert_num_q
         client.get(reverse("quests:detail", args=[club.slug, quest.pk]))
 
 
-@pytest.mark.story("Q2")
+@pytest.mark.story("U2498")
 def test_same_instant_in_two_clubs(club, other_club, django_assert_num_queries):
     from play_sessions.core import club_day, club_today
 
@@ -55,7 +55,7 @@ def test_same_instant_in_two_clubs(club, other_club, django_assert_num_queries):
         assert club_day(club, None) is None
 
 
-@pytest.mark.story("Q2")
+@pytest.mark.story("U2498")
 def test_evening_turn_in(club, character, player, item, give):
     from quests import services
     from quests.templatetags.quest_needs import quest_needs
