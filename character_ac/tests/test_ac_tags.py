@@ -28,6 +28,15 @@ def test_owner_sees_apply_on_armor_data_rows(club, character, stocked, player, l
     assert html.count("Wear (apply to AC)") == 2
 
 
+@pytest.mark.story("U2511")
+def test_armor_menu_depends_on_whether_the_item_is_worn(club, character, stocked, player, login):
+    chain, shield = stocked
+    mark(character, chain, "armor")
+    html = login(player).get(sheet(club, character)).content.decode()
+    assert html.count("Take off or change") == 1
+    assert html.count("Wear (apply to AC)") == 1
+
+
 def test_other_player_sees_none(club, character, stocked, other_player, login):
     html = login(other_player).get(sheet(club, character)).content.decode()
     assert "Wear (apply to AC)" not in html

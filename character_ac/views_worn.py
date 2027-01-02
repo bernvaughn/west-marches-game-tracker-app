@@ -62,6 +62,7 @@ def worn(request, club_slug, pk, item_pk):
         "item": item,
         "form": form,
         "mark": mark,
+        "wear_title": "Take off or change" if mark else "Apply to AC",
         "held": held,
         "describe": armor.describe(item, mark.role if mark else None),
         "hand": not works_out(character, state),

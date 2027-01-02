@@ -1,6 +1,7 @@
 import re
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from character_ac.models import AcChange, WornItem
@@ -83,12 +84,23 @@ def test_unheld_marked_shows_only_stop(club, character, player, login):
     plate = make_armor(club, "Plate", 18, "none")
     mark(character, plate, "armor")
     body = login(player).get(url(club, character, plate), **HX).content.decode()
-    assert "Stop applying" in body and ">Apply<" not in body
+    assert "Take off" in body and ">Apply<" not in body
 
 
 def test_unheld_unmarked_get_404(club, character, player, login):
     plate = make_armor(club, "Plate", 18, "none")
     assert login(player).get(url(club, character, plate)).status_code == 404
+
+
+@pytest.mark.story("U2511")
+@pytest.mark.parametrize("headers", [{}, HX])
+def test_worn_actions(club, character, chain, player, login, headers):
+    mark(character, chain, "armor")
+    response = login(player).get(url(club, character, chain), **headers)
+    page = BeautifulSoup(response.content, "html.parser")
+    assert "Take off or change" in page.get_text()
+    assert page.select_one('button[value="clear"]').get_text(strip=True) == "Take off"
+    assert page.find("button", string="Apply")
 
 
 def test_clear_removes(club, character, chain, player, login):

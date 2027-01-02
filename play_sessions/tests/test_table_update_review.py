@@ -410,6 +410,20 @@ def test_blank_send_back_error_shows_in_the_save_bar(club, game_master, login, u
     assert "Write a note that says what to fix." in bar.get_text()
 
 
+@pytest.mark.story("U2511")
+@pytest.mark.parametrize(
+    "points, expected", [(-1, "-1 point"), ("-2", "-2 points"), (1, "+1 point")]
+)
+def test_review_shows_signed_rewards(club, game_master, login, update, points, expected):
+    update.payload["characters"][0].update(points=points, xp=-10)
+    update.save()
+    soup = _soup(login(game_master).get(url(club, update)))
+    summary = soup.select_one("[data-review-summary]").get_text(" ", strip=True)
+    assert expected in summary
+    assert "-10 XP" in summary
+    assert "+-" not in summary
+
+
 def _soup(response):
     from bs4 import BeautifulSoup
 
