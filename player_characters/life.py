@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 
 from accounts.plan_limits import require_room
+from play_sessions.core import club_today
 from player_characters.models import Character, CharacterStatusChange
 
 
@@ -200,13 +201,24 @@ def require_can_act(character):
 # ---------------------------------------------------------------------------
 
 
-def _apply(character, *, kind, by, note, date, _check, clear_junk=False, **changes):
+def _apply(character, *, kind, by, note, _check, clear_junk=False, **changes):
     """Apply `changes` to the locked row, write one history row, refresh `character`.
 
     The caller's instance is updated in place, so it is current after the call.
     """
     with transaction.atomic():
-        locked = Character.objects.select_for_update().get(pk=character.pk)
+        locked = (
+            Character.objects.select_for_update(of=("self",))
+            .select_related("club")
+            .get(pk=character.pk)
+        )
+        today = club_today(locked.club)
+        status_date = today
+        if kind == CharacterStatusChange.Kind.DIED:
+            status_date = changes["died_on"] or today
+            if status_date > today:
+                raise LifeError("Death date cannot be in the future")
+            changes["died_on"] = status_date
         _check(locked)
         for field, value in changes.items():
             setattr(locked, field, value)
@@ -219,7 +231,7 @@ def _apply(character, *, kind, by, note, date, _check, clear_junk=False, **chang
             by=by,
             at=timezone.now(),
             note=note,
-            date=date,
+            date=status_date,
         )
     for field in changes:
         setattr(character, field, getattr(locked, field))
@@ -228,10 +240,6 @@ def _apply(character, *, kind, by, note, date, _check, clear_junk=False, **chang
 
 def mark_dead(character, *, by, died_on=None, note=""):
     """Mark a character as dead. Returns the new CharacterStatusChange row."""
-    if died_on is None:
-        died_on = timezone.localdate()
-    if died_on > timezone.localdate():
-        raise LifeError("Death date cannot be in the future")
 
     def check(c):
         if c.is_dead:
@@ -243,7 +251,6 @@ def mark_dead(character, *, by, died_on=None, note=""):
             kind=CharacterStatusChange.Kind.DIED,
             by=by,
             note=note,
-            date=died_on,
             _check=check,
             clear_junk=True,
             died_on=died_on,
@@ -254,9 +261,8 @@ def mark_dead(character, *, by, died_on=None, note=""):
             from player_items.notices import notify_decision
 
             actor = str(by) if by is not None else "A game master"
-            text = (
-                f"{actor} marked {character.name} as dead on {date_format(died_on, 'DATE_FORMAT')}."
-            )
+            day = date_format(change.date, "DATE_FORMAT")
+            text = f"{actor} marked {character.name} as dead on {day}."
             if note:
                 text += f" Note: {note.rstrip('.')}."
             text += f" Coins and gear stay with {character.name} until a game master moves them."
@@ -278,7 +284,6 @@ def undo_death(character, *, by, note=""):
         kind=CharacterStatusChange.Kind.REVIVED,
         by=by,
         note=note,
-        date=timezone.localdate(),
         _check=check,
         died_on=None,
         death_note="",
@@ -297,7 +302,6 @@ def archive(character, *, by, note=""):
         kind=CharacterStatusChange.Kind.ARCHIVED,
         by=by,
         note=note,
-        date=timezone.localdate(),
         _check=check,
         clear_junk=True,
         archived_at=timezone.now(),
@@ -322,7 +326,6 @@ def unarchive(character, *, by, note=""):
         kind=CharacterStatusChange.Kind.UNARCHIVED,
         by=by,
         note=note,
-        date=timezone.localdate(),
         _check=check,
         archived_at=None,
     )

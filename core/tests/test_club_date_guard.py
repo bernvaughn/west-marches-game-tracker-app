@@ -18,18 +18,12 @@ PENDING = {
     "agent_access/mcp/tools_lookup.py": 3,
     "agent_access/mcp/tools_rotations.py": 1,
     "downtime/forms.py": 1,
-    "ledger/services.py": 2,
-    "ledger/views.py": 1,
     "ledger/views_economy.py": 1,
-    "ledger/views_export.py": 1,
     "play_sessions/calendar.py": 3,
     "play_sessions/hooks_wrapup.py": 1,
     "play_sessions/wrapup.py": 1,
     "player_characters/character_death_forms.py": 3,
     "player_characters/forms_adjust.py": 2,
-    "player_characters/life.py": 5,
-    "player_items/resolve.py": 1,
-    "rewards/grant.py": 1,
 }
 
 

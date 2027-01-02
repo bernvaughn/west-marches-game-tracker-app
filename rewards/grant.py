@@ -11,6 +11,7 @@ from downtime.services import DowntimeError, InsufficientPoints
 from downtime.services import award as award_points
 from ledger.services import InsufficientFunds, Line, record, record_many
 from play_sessions import tables
+from play_sessions.core import club_today
 from player_characters.models import Character
 from player_items.models import PlayerNotice
 
@@ -163,7 +164,7 @@ def undo_grant(grant, by):
                 specs.append(
                     {
                         "kind": "reversal",
-                        "date": timezone.localdate(),
+                        "date": club_today(club),
                         "actor": by,
                         "club": club,
                         "character": entry.character,
