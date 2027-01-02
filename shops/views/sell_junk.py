@@ -1,10 +1,10 @@
 from django.http import Http404
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.htmx import htmx_or_redirect, in_place_or_redirect, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
+from play_sessions.core import club_today
 from player_characters.junk import junk_rows
 from player_characters.life import (
     InventoryLocked,
@@ -37,7 +37,7 @@ def pick_shop(request, club_slug):
     character = selected_character(request)
     if character is None:
         raise Http404("No character selected.")
-    today = timezone.localdate()
+    today = club_today(request.club)
     open_shop_list = list(open_shops(request.club, today).order_by("street_position", "name"))
     if not open_shop_list:
         return render_modal_or_page(
@@ -83,7 +83,7 @@ def pick_shop(request, club_slug):
 @club_member_required
 def sell_junk(request, club_slug, shop_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
-    if not is_open(shop, timezone.localdate()):
+    if not is_open(shop, club_today(request.club)):
         raise Http404("Shop is closed.")
     character = selected_character(request)
     error, posted = None, None
