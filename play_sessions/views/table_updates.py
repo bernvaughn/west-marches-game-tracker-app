@@ -124,6 +124,12 @@ def _own_ids(table, form):
     }
 
 
+def _signed(value):
+    """Review shows raw form values, which can be strings or integers."""
+    text = str(value).strip()
+    return text if text.startswith(("-", "+")) else f"+{text}"
+
+
 def _summary(form, own_ids):
     """One dict per played row: what the update proposes for that character."""
     wanted = {
@@ -142,9 +148,11 @@ def _summary(form, own_ids):
         if row.coins_text:
             extras.append(f"+{row.coins_text}")
         if xp := row.xp.value():
-            extras.append(f"+{xp} XP")
+            extras.append(f"{_signed(xp)} XP")
         if row.points and (points := row.points.value()):
-            extras.append(f"+{points} point{'s' if str(points) != '1' else ''}")
+            amount = _signed(points)
+            unit = "point" if amount in ("+1", "-1") else "points"
+            extras.append(f"{amount} {unit}")
         for sub in row.formset.forms:
             pk = sub["item"].value()
             if pk:
