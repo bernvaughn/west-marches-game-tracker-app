@@ -8,6 +8,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from core import club_export as builder
 from core.models import ClubExport
+from play_sessions.core import club_day
 
 from .club_archive import _owner_or_site_admin
 
@@ -55,7 +56,7 @@ def club_export_download(request, club_slug, pk):
         expires_at__gt=timezone.now(),
         content__isnull=False,
     )
-    day = timezone.localdate(export.finished_at or export.created)
+    day = club_day(request.club, export.finished_at or export.created)
     response = HttpResponse(bytes(export.content), content_type="application/zip")
     response["Content-Disposition"] = (
         f'attachment; filename="{request.club.slug}-export-{day.isoformat()}.zip"'
