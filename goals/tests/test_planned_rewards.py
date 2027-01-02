@@ -244,3 +244,32 @@ def test_give_view_message_names_what_opened(
     )
     text = " ".join(str(m) for m in resp.context["messages"])
     assert "It opened: Quest: Future Quest." in text
+
+
+@pytest.mark.story("U2504")
+def test_goal_queries(club, goal, login, game_master, django_assert_num_queries):
+    client = login(game_master)
+    url = reverse("goals:detail", args=[club.slug, goal.pk])
+    client.get(url)
+    with django_assert_num_queries(26):
+        assert client.get(url).status_code == 200
+
+
+@pytest.mark.story("U2504")
+def test_evening_goal_completion(club, goal, game_master, giver, player, login):
+    club.timezone = "America/New_York"
+    club.save(update_fields=["timezone"])
+    tomorrow = datetime.date(2027, 1, 2)
+    quest = Quest.objects.create(club=club, name="Scout", start_date=tomorrow)
+    moment = datetime.datetime(2027, 1, 2, 1, tzinfo=datetime.UTC)
+    with patch("django.utils.timezone.now", return_value=moment):
+        client = login(game_master)
+        response = client.post(
+            reverse("goals:plan_rewards", args=[club.slug, goal.pk]),
+            {"pick": [f"quest:{quest.pk}"]},
+        )
+        assert response.status_code == 302
+        result = give(goal, giver, coins=100, by=player)
+        assert len(result.opened) == 1
+        quest.refresh_from_db()
+        assert quest.start_date == datetime.date(2027, 1, 1)
