@@ -2,12 +2,12 @@ from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.apps import is_gm_or_admin
 from accounts.permissions import can_see_email, club_member_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimeResult
+from play_sessions.core import club_day
 from play_sessions.models import SessionWrapup
 from player_characters.access import require_inventory_access
 from player_characters.models import Character, CharacterStatusChange
@@ -325,7 +325,7 @@ def character_history(request, club_slug, pk):
         timeline.append(
             {
                 "kind": "result",
-                "date": timezone.localdate(r.created),
+                "date": club_day(request.club, r.created),
                 "id": r.pk,
                 "kind_display": "Downtime",
                 "reverses_id": None,

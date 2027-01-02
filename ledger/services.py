@@ -10,6 +10,7 @@ from django.utils import timezone
 from core import request_memo
 from core.request_memo import memo
 from core.services import BaseService, ClubScopedService
+from play_sessions.core import club_today
 
 from .models import LedgerEntry, LedgerLine
 
@@ -149,7 +150,7 @@ class LedgerService(BaseService, ClubScopedService):
                 entry = LedgerEntry.objects.create(
                     club=c.club,
                     character=c,
-                    date=spec.get("date") or timezone.localdate(),
+                    date=spec.get("date") or club_today(c.club),
                     note=spec.get("note", ""),
                     kind=spec["kind"],
                     created_by=spec.get("actor"),
@@ -201,9 +202,9 @@ class LedgerService(BaseService, ClubScopedService):
 
     RECENT_KINDS = ("consumed", "adjustment", "award", "opened")
 
-    def recent_changes(self, character, days=30, limit=20):
+    def recent_changes(self, character, days=30, limit=20, *, club=None):
         """Consume and adjust entries (any actor) in the last `days`, newest first."""
-        since = timezone.localdate() - timezone.timedelta(days=days)
+        since = club_today(club or character.club) - timezone.timedelta(days=days)
         return list(
             LedgerEntry.objects.filter(
                 character=character, kind__in=self.RECENT_KINDS, date__gte=since
@@ -297,5 +298,5 @@ def record_many(specs):
     return _service.record_many(specs)
 
 
-def recent_changes(character, days=30, limit=20):
-    return _service.recent_changes(character, days, limit)
+def recent_changes(character, days=30, limit=20, *, club=None):
+    return _service.recent_changes(character, days, limit, club=club)
