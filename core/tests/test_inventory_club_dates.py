@@ -10,7 +10,7 @@ from ledger.services import Line, record
 from shops.models import Rotation, Shop, ShopStock
 from shops.seeding import seed_default_general_store
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U2498")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U2505")]
 
 
 @pytest.fixture(
