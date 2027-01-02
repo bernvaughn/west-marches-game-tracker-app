@@ -69,7 +69,6 @@ PENDING = {
     "shops/selling.py": 1,
     "shops/services/_core.py": 4,
     "shops/templatetags/shop_tags.py": 1,
-    "shops/views/sell_junk.py": 2,
     "wishlist/providers.py": 1,
 }
 
