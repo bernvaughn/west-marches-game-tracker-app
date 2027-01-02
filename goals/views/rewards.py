@@ -4,7 +4,6 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.features import feature_enabled
@@ -16,6 +15,7 @@ from accounts.permissions import (
 )
 from accounts.scoping import club_get_object_or_404
 from downtime.views.actions import GoalHold, new_action_for_goal
+from play_sessions.core import club_today
 
 from ..models import ClubGoal
 from ..rewards import (
@@ -39,7 +39,7 @@ def rewards(request, club_slug, goal_id):
     goal = club_get_object_or_404(request, ClubGoal, pk=goal_id)
     try:
         made = open_rewards(
-            goal, request.POST.getlist("pick"), request.user, today=timezone.localdate()
+            goal, request.POST.getlist("pick"), request.user, today=club_today(request.club)
         )
     except RewardError as exc:
         messages.error(request, str(exc))
@@ -53,7 +53,7 @@ def rewards(request, club_slug, goal_id):
 @require_POST
 def plan_rewards(request, club_slug, goal_id):
     goal = club_get_object_or_404(request, ClubGoal, pk=goal_id)
-    today = timezone.localdate()
+    today = club_today(request.club)
     picks = request.POST.getlist("pick")
     if request.POST.get("confirm") != "1":
         live = live_action_picks(goal, picks, today)
@@ -110,7 +110,7 @@ def reward_context(request, goal) -> dict:
     can_pick = goal.status == ClubGoal.Status.FINISHED and is_gm
     can_plan = goal.status == ClubGoal.Status.OPEN and is_gm
     can_unplan = goal.status in (ClubGoal.Status.OPEN, ClubGoal.Status.CLOSED) and is_gm
-    today = timezone.localdate()
+    today = club_today(goal.club)
     return {
         "reward_planned": planned_rewards(goal) if can_unplan else [],
         "reward_plannable": plannable_rewards(goal, today) if can_plan else [],

@@ -4,7 +4,6 @@ from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.htmx import (
     htmx_or_redirect,
@@ -20,6 +19,7 @@ from items.models import Item
 from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientItems, available_items, held_items
+from play_sessions.core import club_today
 from player_characters.junk import junk_rows, reduce_junk
 from player_characters.life import (
     InventoryLocked,
@@ -55,7 +55,7 @@ from shops.views.browse import (
 )
 def sell_item(request, club_slug, shop_id, item_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
-    if not is_open(shop, timezone.localdate()):
+    if not is_open(shop, club_today(request.club)):
         raise Http404("Shop is closed.")
     item = club_get_object_or_404(request, Item, pk=item_id)
     club = request.club
@@ -160,7 +160,7 @@ def sell_item(request, club_slug, shop_id, item_id):
                         if hx_target == "#your-inventory":
                             context = {
                                 "shop": shop,
-                                "is_open": is_open(shop, timezone.localdate()),
+                                "is_open": is_open(shop, club_today(club)),
                                 "club": club,
                             }
                             context.update(_inventory_context(character, shop))

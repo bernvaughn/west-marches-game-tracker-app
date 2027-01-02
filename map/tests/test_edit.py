@@ -1,11 +1,10 @@
-import datetime
-
 import pytest
 from django.urls import reverse
 
 from accounts.models import Membership
 from map.models import Encounter, HexMap, Location, Tile
 from map.services import add_found_marks, record_visits
+from play_sessions.core import club_today
 from tests.html_utils import strip_tokens
 
 
@@ -140,7 +139,7 @@ def test_encounter_date_default_and_required_description(login, club, tile_locat
     u = url("encounter_create", club, tile_location.pk)
     assert c.post(u, {"description": ""}).status_code == 200
     assert not Encounter.objects.exists()
-    assert datetime.date.today().isoformat() in c.get(u).content.decode()
+    assert club_today(club).isoformat() in c.get(u).content.decode()
 
 
 @pytest.mark.story("M6")

@@ -10,6 +10,7 @@ from downtime.services import DowntimeError
 from downtime.services import award as award_points
 from ledger.models import LedgerEntry
 from ledger.services import LedgerError, LedgerService, Line
+from play_sessions.core import club_today
 from player_characters.life import act_block_reason
 from player_characters.models import Character
 
@@ -159,6 +160,6 @@ def give(goal, character, *, coins=0, items=None, points=0, by) -> GiftResult:
         finished = finish_if_full(goal)
         opened = ()
         if finished:
-            opened = tuple(open_planned(goal, today=timezone.localdate()))
+            opened = tuple(open_planned(goal, today=club_today(goal.club)))
             notify_goal_finished(goal, opened)
     return GiftResult(gift, capped, finished, opened)

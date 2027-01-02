@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 
 from django.db import transaction
-from django.utils import timezone
+
+from play_sessions.core import club_today
 
 from .models import CreditGrant, FoundMark, HexMap, Location, LocationCredit, Tile, TileVisit
 from .terrain import TERRAIN_BY_KEY
@@ -42,7 +43,7 @@ def set_terrain(hex_map, positions, terrain):
 
 @transaction.atomic
 def record_visits(hex_map, q, r, characters, date=None, source_message=None):
-    date = date or timezone.localdate()
+    date = date or club_today(hex_map.club)
     created = []
     for character in characters:
         visit, was_created = TileVisit.objects.get_or_create(
@@ -60,7 +61,7 @@ def record_visits(hex_map, q, r, characters, date=None, source_message=None):
 @transaction.atomic
 def add_to_credit(location, kind, characters, date=None, source_message=None):
     characters = list(characters)
-    date = date or timezone.localdate()
+    date = date or club_today(location.tile.map.club)
     credit, _ = LocationCredit.objects.get_or_create(
         location=location, kind=kind, defaults={"date": date}
     )
@@ -90,7 +91,7 @@ def remove_from_credit(location, kind, characters):
 @transaction.atomic
 def add_found_marks(location, characters, date=None, created_by=None, source_message=None):
     characters = list(characters)
-    date = date or timezone.localdate()
+    date = date or club_today(location.tile.map.club)
     created = []
     for character in characters:
         mark, was_created = FoundMark.objects.get_or_create(

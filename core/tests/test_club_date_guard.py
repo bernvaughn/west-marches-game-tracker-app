@@ -11,12 +11,6 @@ DATE_USE = re.compile(r"\b(?:timezone\.localdate\b|date\.today\(\)|timezone\.now
 
 # Remove entries as each area switches to club dates. Never raise a count.
 PENDING = {
-    "accounts/context_processors.py": 1,
-    "accounts/forms/grants.py": 1,
-    "accounts/join_sheet.py": 1,
-    "accounts/search.py": 2,
-    "accounts/views/club_export.py": 1,
-    "accounts/views/invite_links.py": 1,
     "agent_access/change_kinds/goal.py": 2,
     "agent_access/change_kinds/rotation_retire.py": 1,
     "agent_access/mcp/tools_batches.py": 1,
@@ -24,27 +18,12 @@ PENDING = {
     "agent_access/mcp/tools_lookup.py": 3,
     "agent_access/mcp/tools_rotations.py": 1,
     "downtime/forms.py": 1,
-    "goals/giving.py": 1,
-    "goals/views/rewards.py": 3,
-    "ledger/economy.py": 2,
     "ledger/views_economy.py": 1,
-    "map/forms.py": 1,
-    "map/forms_credit.py": 1,
-    "map/forms_requests.py": 1,
-    "map/services.py": 3,
     "play_sessions/calendar.py": 3,
     "play_sessions/hooks_wrapup.py": 1,
     "play_sessions/wrapup.py": 1,
     "player_characters/character_death_forms.py": 3,
     "player_characters/forms_adjust.py": 2,
-    "player_characters/views/characters_csv.py": 1,
-    "shops/views/browse.py": 3,
-    "shops/views/buy.py": 1,
-    "shops/views/disenchant.py": 1,
-    "shops/views/enchant.py": 1,
-    "shops/views/manage.py": 2,
-    "shops/views/rotations.py": 1,
-    "shops/views/sell.py": 2,
 }
 
 
