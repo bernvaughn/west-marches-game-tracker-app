@@ -66,8 +66,8 @@ def test_pet_not_in_item_picker_search():
     url = reverse("items:picker_search", kwargs={"club_slug": club.slug})
     response = client.get(url, {"q": "squirrel"})
     content = response.content.decode()
-    # Should not find pet "Aria Windrunner" (kind squirrel)
-    assert "Aria Windrunner" not in content
+    # Should not find pet "Nutkin" (kind squirrel)
+    assert "Nutkin" not in content
 
 
 @pytest.mark.django_db

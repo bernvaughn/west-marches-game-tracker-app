@@ -274,8 +274,8 @@
 <div class="wm-card" id="pets" data-wm-phone-fold>
   <div class="wm-card-header"><h2 class="wm-card-title"><span class="wm-phone-fold-label">Pets <span class="wm-phone-fold-value">{{ fold_values.pets }}</span></span></h2><p class="wm-card-subtitle">Pets sell for a share of their value when a player sells them.</p></div>
   <div class="wm-card-body">
+  <label class="form-label" for="{{ pets_form.pet_sale_percent.id_for_label }}">{{ pets_form.pet_sale_percent.label }}</label>
   <div class="input-group mb-3 wm-input-group-number">
-    <span class="input-group-text">{{ pets_form.pet_sale_percent.label }}</span>
     {{ pets_form.pet_sale_percent }}
     <span class="input-group-text">% of their value</span>
   </div>

@@ -13,6 +13,21 @@ from player_characters.models import Character
 User = get_user_model()
 
 
+def _seed_pet(gm, *, character, name, **attributes):
+    # Earlier demo seeds gave each pet its character's name. Reuse those rows and their history.
+    pet, created = Pet.objects.get_or_create(
+        character=character,
+        name__in=[name, character.name],
+        defaults={"name": name},
+        **attributes,
+    )
+    if created:
+        record_history(pet, "awarded", gm)
+    elif pet.name != name:
+        pet.name = name
+        pet.save(update_fields=["name"])
+
+
 def seed(club):
     """Seed demo pets for the given club."""
     # Look up characters by name (created in player_characters demo)
@@ -21,10 +36,11 @@ def seed(club):
     wren = Character.objects.get(club=club, name="Wren Thistledown")
     gm = User.objects.get(email="gm@example.com")
 
-    # Aria Windrunner's pet - active, shown
-    pet, created = Pet.objects.get_or_create(
+    # Nutkin - active, shown
+    _seed_pet(
+        gm,
         character=aria,
-        name="Aria Windrunner",
+        name="Nutkin",
         kind="squirrel",
         symbol="🐿️",
         description="A friendly squirrel that loves to explore.",
@@ -34,13 +50,12 @@ def seed(club):
         shown_to_others=True,
         status="owned",
     )
-    if created:
-        record_history(pet, "awarded", gm)
 
-    # Borin Stonefist's pet - active, shown
-    pet, created = Pet.objects.get_or_create(
+    # Stripes - active, shown
+    _seed_pet(
+        gm,
         character=borin,
-        name="Borin Stonefist",
+        name="Stripes",
         kind="tiger",
         symbol="🐯",
         description="A fierce tiger that guards the camp.",
@@ -50,13 +65,12 @@ def seed(club):
         shown_to_others=True,
         status="owned",
     )
-    if created:
-        record_history(pet, "awarded", gm)
 
-    # Wren Thistledown's pet - hidden, not active
-    pet, created = Pet.objects.get_or_create(
+    # Hoot - hidden, not active
+    _seed_pet(
+        gm,
         character=wren,
-        name="Wren Thistledown",
+        name="Hoot",
         kind="owl",
         symbol="🦉",
         description="A wise owl that watches from above.",
@@ -66,8 +80,6 @@ def seed(club):
         shown_to_others=False,
         status="owned",
     )
-    if created:
-        record_history(pet, "awarded", gm)
 
 
 if __name__ == "__main__":

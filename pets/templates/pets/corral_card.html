@@ -1,5 +1,5 @@
 {% load accounts_tags coins %}
-<div class="wm-card">
+<div class="wm-card" id="pet-card-{{ pet.pk }}">
   <div class="wm-card-body d-flex flex-column gap-2">
     <div class="d-flex align-items-start gap-2">
       <span class="wm-pet-symbol" aria-label="{{ pet.name }} ({{ pet.kind }}) symbol">{{ pet.symbol }}</span>
@@ -14,10 +14,23 @@
     </div>
     {% if pet.description %}<p class="small">{{ pet.description }}</p>{% endif %}
     {% if pet.boon %}<p class="small"><strong>Boon:</strong> {{ pet.boon }}</p>{% endif %}
-    <div class="d-flex justify-content-between align-items-start mt-auto">
-      <span class="small">{{ pet.value_cp|coins }}</span>
+    <div class="mt-auto d-flex flex-column gap-2">
+      <p class="small mb-0"><strong>Value:</strong> {{ pet.value_cp|coins }}</p>
       {% if can_act %}
-        <div class="d-flex flex-wrap gap-1">
+        <form method="post" action="{% url 'pets:show' club_slug pet.pk %}"
+              hx-post="{% url 'pets:show' club_slug pet.pk %}" hx-trigger="change"
+              hx-target="#pet-card-{{ pet.pk }}" hx-swap="outerHTML">
+          {% csrf_token %}
+          <div class="form-check form-switch mb-0">
+            <input type="checkbox" role="switch" name="shown" id="shown-{{ pet.pk }}" value="1"
+                   class="form-check-input" {% if pet.shown_to_others %}checked{% endif %}>
+            <label class="form-check-label small" for="shown-{{ pet.pk }}">Shown to others</label>
+          </div>
+          <noscript>
+            <button type="submit" class="btn btn-sm btn-outline-secondary mt-1">Save</button>
+          </noscript>
+        </form>
+        <div class="wm-toolbar mb-0">
           <form method="post" action="{% url 'pets:activate' club_slug pet.pk %}"
                 hx-post="{% url 'pets:activate' club_slug pet.pk %}" hx-swap="none" class="d-inline">
             {% csrf_token %}
@@ -30,22 +43,12 @@
             <summary class="btn btn-sm btn-outline-secondary">Rename</summary>
             <form method="post" action="{% url 'pets:rename' club_slug pet.pk %}" class="mt-2">
               {% csrf_token %}
-              <input type="text" name="name" value="{{ pet.name }}" maxlength="80"
+              <label class="form-label small" for="rename-{{ pet.pk }}">New name</label>
+              <input type="text" id="rename-{{ pet.pk }}" name="name" value="{{ pet.name }}" maxlength="80"
                      class="form-control form-control-sm d-inline-block">
-              <button type="submit" class="btn btn-sm btn-outline-secondary mt-1">Rename</button>
+              <button type="submit" class="btn btn-sm btn-outline-secondary mt-1">Save</button>
             </form>
           </details>
-          <form method="post" action="{% url 'pets:show' club_slug pet.pk %}"
-                hx-post="{% url 'pets:show' club_slug pet.pk %}" hx-swap="none"
-                hx-trigger="change from:#shown-{{ pet.pk }}" class="d-inline">
-            {% csrf_token %}
-            <input type="checkbox" name="shown" id="shown-{{ pet.pk }}" value="1" class="form-check-input"
-                   {% if pet.shown_to_others %}checked{% endif %}>
-            <label class="form-check-label small" for="shown-{{ pet.pk }}">Shown to others</label>
-            <noscript>
-              <button type="submit" class="btn btn-sm btn-outline-secondary mt-1">Save</button>
-            </noscript>
-          </form>
           {% if pet.quote.can_sell %}
             <a href="{% url 'pets:sell' club_slug pet.pk %}"
                hx-get="{% url 'pets:sell' club_slug pet.pk %}"
@@ -53,9 +56,11 @@
                class="btn btn-sm btn-outline-secondary">Sell</a>
           {% else %}
             <button class="btn btn-sm btn-outline-secondary" disabled>Sell</button>
-            <div class="text-danger small">{{ pet.quote.reason }}</div>
           {% endif %}
         </div>
+        {% if not pet.quote.can_sell %}
+          <div class="text-danger small">{{ pet.quote.reason }}</div>
+        {% endif %}
       {% elif can_manage %}
         <a href="{% url 'pets:detail' club_slug pet.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
       {% endif %}

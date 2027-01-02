@@ -323,6 +323,8 @@ def test_manage_lists_every_pet_in_the_club(club, game_master, player, character
     Pet.objects.create(character=c2, name="Pip", kind="cat", symbol="@", status=Pet.Status.REMOVED)
     client = login(game_master)
     content = coin_plain(client.get(reverse("pets:manage", args=[club.slug])).content.decode())
+    assert 'btn-outline-secondary" type="submit">Filter' in content
+    assert "<strong>Player:</strong>" in content
     assert "Nutkin" in content and "Pip" in content
     assert "@" in content
     assert "squirrel" in content and "cat" in content
