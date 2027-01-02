@@ -234,3 +234,35 @@ def test_query_count_is_fixed(
         states.states_for(club, pairs[:1])
     with django_assert_max_num_queries(limit):
         assert len(states.states_for(club, pairs)) == 20
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Starting equipment",
+        "Starting equipment (gold instead of class kit)",
+        "Starting equipment: Rope",
+        "Magic starting item",
+    ],
+)
+def test_starting_gear_only_does_not_count(club, character, played_session, note):
+    day = played_session.starts_at.date()
+    award_entry(club, character, date=day, note=note)
+    assert get(club, character, played_session).loot.state == states.OPEN
+
+
+def test_starting_gear_plus_hand_award_on_same_day_is_awarded(club, character, played_session):
+    day = played_session.starts_at.date()
+    award_entry(club, character, date=day, note="Starting equipment")
+    award_entry(club, character, date=day, note="Goblin hoard")
+    assert get(club, character, played_session).loot.state == states.AWARDED
+
+
+def test_starting_gear_plus_wrapup_loot_on_same_day_is_awarded(
+    club, character, played_session, game_master
+):
+    day = played_session.starts_at.date()
+    award_entry(club, character, date=day, note="Magic starting item")
+    w = wrapup(played_session, game_master)
+    w.ledger_entries.add(award_entry(club, character, date=day))
+    assert get(club, character, played_session).loot.state == states.AWARDED
