@@ -6,7 +6,7 @@ import pkgutil
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from django.utils import timezone
+from play_sessions.core import club_today as club_today
 
 GROUPS = (
     ("sessions", "Sessions"),
@@ -81,12 +81,6 @@ def all_rules():
 def get_rule(key):
     load_rules()
     return _RULES.get(key)
-
-
-def club_today(club):
-    from play_sessions.core import to_club_local
-
-    return to_club_local(club, timezone.now()).date()
 
 
 def count_rule(rows, count, to_date, *, order_by=()):
