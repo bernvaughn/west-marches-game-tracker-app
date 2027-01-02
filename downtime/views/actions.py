@@ -10,7 +10,6 @@ from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.shortcuts import redirect, render
 from django.urls import path
-from django.utils import timezone
 
 from accounts.permissions import club_admin_required
 from accounts.plan_limits import LimitReached, can_add, plan_allows, require_room
@@ -18,11 +17,12 @@ from accounts.scoping import club_get_object_or_404
 from downtime.forms import BaseEntryFormSet, DowntimeActionForm, EntryFormSet
 from downtime.models import AdventureOutcome, DowntimeAction
 from downtime.views.adventure_builder import adventure_builder
+from play_sessions.core import club_today
 
 
 @club_admin_required
 def actions(request, club_slug):
-    today = timezone.localdate()
+    today = club_today(request.club)
     outcomes = (
         AdventureOutcome.objects.filter(action=OuterRef("pk"))
         .order_by()
