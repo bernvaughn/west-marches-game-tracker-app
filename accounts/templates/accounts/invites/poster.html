@@ -11,6 +11,9 @@
     {% include "components/print_button.html" %}
   </div>
   {% include "components/form_layout.html" with form=form submit_label="Save" %}
+  {% for note in example_warnings %}
+  {% include "components/alert.html" with level="warning" text=note %}
+  {% endfor %}
   {% if warning %}
   {% include "components/alert.html" with level="warning" text=warning %}
   {% endif %}

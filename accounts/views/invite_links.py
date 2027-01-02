@@ -220,6 +220,12 @@ def link_poster(request, club_slug, pk):
             today=today,
         )
     sheet = join_sheet.build(club, link, now)
+    example_warnings = []
+    for cell in sheet.cells:
+        if end := cell.ends_before_game:
+            example_warnings.append(
+                f"{cell.example} ends on {end:%B} {end.day}, {end.year}, before the next game."
+            )
     chosen = poster.chosen_keys(club)
     warning = None
     if sheet.link_expires_first:
@@ -240,6 +246,7 @@ def link_poster(request, club_slug, pk):
             "form": form,
             "sheet": sheet,
             "warning": warning,
+            "example_warnings": example_warnings,
             "numbers": poster.poster_numbers(club, chosen),
             "as_of": today,
             "long_name": len(name) > 28,
