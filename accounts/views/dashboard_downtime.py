@@ -3,7 +3,6 @@
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect
-from django.utils import timezone
 from django.utils.decorators import method_decorator
 
 from accounts.features import feature_required
@@ -12,6 +11,7 @@ from accounts.views.dashboard_base import DashboardHTMXView
 from downtime import services
 from downtime.models import DowntimeAction
 from downtime.views.play import _back_to_play, _result_context
+from play_sessions.core import club_today
 
 
 class DowntimeSpendView(DashboardHTMXView):
@@ -31,7 +31,7 @@ class DowntimeSpendView(DashboardHTMXView):
         self.action = self.get_club_object_or_404(request, DowntimeAction, pk=kwargs["action_pk"])
 
         # Check if action is live
-        today = timezone.localdate()
+        today = club_today(self.club)
         if not self.action.is_live_on(today):
             raise Http404("Action not available today.")
 
