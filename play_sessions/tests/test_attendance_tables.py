@@ -18,12 +18,14 @@ from play_sessions.models import (
 )
 from player_characters.models import Character
 
+
 # Fixture for table_for that's needed by tests using table_for
-@pytest.mark.story("U1071")
+@pytest.fixture(params=["default", "extra"])
 def table_for(request, session, gm2):
     if request.param == "default":
         return None
     return SessionTable.objects.create(session=session, gm=gm2)
+
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U1000")]
 
@@ -108,7 +110,7 @@ def test_seat_taken_race_shows_error_and_saves_nothing(club, session, game_maste
     assert SessionAttendance.objects.get(character=a).table == table
 
 
-def test mark_all_ticks_the_right_boxes_and_saves_nothing(club, session, game_master, login):
+def test_mark_all_ticks_the_right_boxes_and_saves_nothing(club, session, game_master, login):
     _player(club, session, "a@example.com", "Solo")
     _, (h1, h2) = _player(club, session, "b@example.com", "Hinted", "Other")
     _player(club, session, "c@example.com", "Many1", "Many2")
@@ -121,33 +123,11 @@ def test mark_all_ticks_the_right_boxes_and_saves_nothing(club, session, game_ma
     assert not SessionAttendance.objects.exists()
 
 
-def test_character_at_another_table_shows_gm_and_has_no_box(club, session, gm2, login):
-    table = SessionTable.objects.create(session=session, gm=gm2)
-    member, (a,) = _player(club, session, "a@example.com", "Aria")
-    SessionAttendance.objects.create(
-        session=session, character=a, played=True, table=tables.default_table(session)
-    )
-    html = login(gm2).get(_url(club, session, table)).content.decode()
-    assert "Plays at the club table" in html
-    assert f'value="members-{member.pk}"' not in html
-    login(gm2).post(_url(club, session, table), {"table": table.pk, f"members-{member.pk}": a.pk})
-    assert SessionAttendance.objects.get(character=a).table == tables.default_table(session)
+def _info(response):
+    return [str(m) for m in response.context["messages"]]
 
 
-def test_seat_taken_race_shows_error_and_saves_nothing(club, session, game_master, gm2, login):
-    table = SessionTable.objects.create(session=session, gm=gm2)
-    member, (a, b) = _player(club, session, "a@example.com", "Aria", "Bram")
-    SessionAttendance.objects.create(session=session, character=a, played=True, table=table)
-    response = login(game_master).post(
-        _url(club, session),
-        {"table": tables.default_table(session).pk, f"members-{member.pk}": [a.pk, b.pk]},
-    )
-    assert response.status_code == 200
-    assert not SessionAttendance.objects.filter(character=b).exists()
-    assert SessionAttendance.objects.get(character=a).table == table
-
-
-def test mark_all_message_singular(club, session, game_master, login):
+def test_mark_all_message_singular(club, session, game_master, login):
     _, (h1,) = _player(club, session, "b@example.com", "Hinted")
     _, (m1, m2) = _player(club, session, "c@example.com", "Many1", "Many2")
     AttendanceHint.objects.create(session=session, character=h1)
@@ -157,7 +137,7 @@ def test mark_all_message_singular(club, session, game_master, login):
     )
 
 
-def test mark_all_message_plural(club, session, game_master, login):
+def test_mark_all_message_plural(club, session, game_master, login):
     for email, name in (("a@example.com", "A"), ("b@example.com", "B")):
         _, (c,) = _player(club, session, email, name)
         AttendanceHint.objects.create(session=session, character=c)
@@ -169,9 +149,9 @@ def test mark_all_message_plural(club, session, game_master, login):
     )
 
 
-@pytest_mark.story("U1062")
-@pytest_mark.parametrize("extra_table", [False, True])
-@pytest_mark.parametrize("hinted", [False, True])
+@pytest.mark.story("U1062")
+@pytest.mark.parametrize("extra_table", [False, True])
+@pytest.mark.parametrize("hinted", [False, True])
 def test_no_form_inside_the_attendance_form(club, session, game_master, login, extra_table, hinted):
     _, (a, _b) = _player(club, session, "a@example.com", "Aria", "Bram")
     _player(club, session, "b@example.com", "Cass")
@@ -189,34 +169,8 @@ def test_no_form_inside_the_attendance_form(club, session, game_master, login, e
     assert {"add_member", "add"} <= parser.controls
 
 
-def _info(response):
-    return [str(m) for m in response.context["messages"]]
-
-
-def test mark_all_message_singular(club, session, game_master, login):
-    _, (h1,) = _player(club, session, "b@example.com", "Hinted")
-    _, (m1, m2) = _player(club, session, "c@example.com", "Many1", "Many2")
-    AttendanceHint.objects.create(session=session, character=h1)
-    response = login(game_master).post(_url(club, session), {"mark_all": "1"})
-    assert _info(response)[0].startswith(
-        "Ticked 1 character. 1 player named no character: pick theirs below."
-    )
-
-
-def test mark_all_message_plural(club, session, game_master, login):
-    for email, name in (("a@example.com", "A"), ("b@example.com", "B")):
-        _, (c,) = _player(club, session, email, name)
-        AttendanceHint.objects.create(session=session, character=c)
-    for email, a, b in (("c@example.com", "C1", "C2"), ("d@example.com", "D1", "D2")):
-        _player(club, session, email, a, b)
-    response = login(game_master).post(_url(club, session), {"mark_all": "1"})
-    assert _info(response)[0].startswith(
-        "Ticked 2 characters. 2 players named no character: pick theirs below."
-    )
-
-
-@pytest_mark.story("U1071")
-def test mark_all_ticks_six_single_character_players(club, session, gm2, login, table_for):
+@pytest.mark.story("U1071")
+def test_mark_all_ticks_six_single_character_players(club, session, gm2, login, table_for):
     pks = set()
     for i in range(6):
         _, (c,) = _player(club, session, f"p{i}@example.com", f"Hero{i}")
@@ -227,8 +181,8 @@ def test mark_all_ticks_six_single_character_players(club, session, gm2, login, 
     assert not SessionAttendance.objects.exists()
 
 
-@pytest_mark.story("U1071")
-def test mark_all_skips_two_characters_and_other_table(club, session, game_master, gm2, login):
+@pytest.mark.story("U1071")
+def test_mark_all_skips_two_characters_and_other_table(club, session, game_master, gm2, login):
     other = SessionTable.objects.create(session=session, gm=gm2)
     _player(club, session, "a@example.com", "Many1", "Many2")
     _, (away,) = _player(club, session, "b@example.com", "Away")
@@ -238,8 +192,8 @@ def test mark_all_skips_two_characters_and_other_table(club, session, game_maste
     assert response.content.decode().count("No character named") == 1
 
 
-@pytest_mark.story("U1071")
-def test mark_all_ticks_the_living_character(club, session, game_master, login):
+@pytest.mark.story("U1071")
+def test_mark_all_ticks_the_living_character(club, session, game_master, login):
     _, (alive, dead) = _player(club, session, "a@example.com", "Alive", "Dead")
     dead.died_on = timezone.now().date()
     dead.save()
@@ -247,8 +201,8 @@ def test mark_all_ticks_the_living_character(club, session, game_master, login):
     assert _ticked(response) == {str(alive.pk)}
 
 
-@pytest_mark.story("U1071")
-def test empty_save_asks_then_confirm_saves(club, session, gm2, login, table_for):
+@pytest.mark.story("U1071")
+def test_empty_save_asks_then_confirm_saves(club, session, gm2, login, table_for):
     _, (c,) = _player(club, session, "a@example.com", "Solo")
     client = login(gm2)
     url = _url(club, session, table_for)
@@ -261,7 +215,7 @@ def test empty_save_asks_then_confirm_saves(club, session, gm2, login, table_for
     assert SessionAttendance.objects.filter(character=c, played=False).exists()
 
 
-@pytest_mark.story("U1071")
+@pytest.mark.story("U1071")
 def test_clearing_saved_players_does_not_ask(club, session, game_master, login):
     member, (c,) = _player(club, session, "a@example.com", "Solo")
     client = login(game_master)
@@ -270,7 +224,7 @@ def test_clearing_saved_players_does_not_ask(club, session, game_master, login):
     assert client.post(url, {}).status_code == 302
 
 
-@pytest_mark.story("U2515")
+@pytest.mark.story("U2515")
 def test_add_keeps_ticks_and_unticks_on_refresh(club, session, game_master, login):
     session.starts_at = timezone.now() + timedelta(hours=1)
     session.save()
@@ -292,8 +246,8 @@ def test_add_keeps_ticks_and_unticks_on_refresh(club, session, game_master, logi
         assert DowntimePointEntry.objects.filter(character__owner=walk_in).count() == 1
 
 
-@pytest_mark.story("U2515")
-@pytest_mark.parametrize("duplicate", [True, False])
+@pytest.mark.story("U2515")
+@pytest.mark.parametrize("duplicate", [True, False])
 def test_failed_add_keeps_mark_all_ticks(club, session, game_master, login, duplicate):
     member, (a,) = _player(club, session, "a@example.com", "Aria")
     client = login(game_master)
@@ -309,7 +263,7 @@ def test_failed_add_keeps_mark_all_ticks(club, session, game_master, login, dupl
     assert not SessionAttendance.objects.exists()
 
 
-@pytest_mark.story("U2515")
+@pytest.mark.story("U2515")
 def test_add_rechecks_other_seats_and_guest_gm(club, session, club_admin, login):
     guest, (own,) = _player(club, session, "guest@example.com", "Mine")
     table = SessionTable.objects.create(session=session, gm=guest.user, gm_is_guest=True)
@@ -331,15 +285,65 @@ def test_add_rechecks_other_seats_and_guest_gm(club, session, club_admin, login)
     assert SessionAttendance.objects.get().character == away
 
 
-@pytest_mark.story("U2515")
+@pytest.mark.story("U2515")
 def test_empty_choice_shows_choose_a_member_first(club, session, game_master, login):
     member, (a,) = _player(club, session, "a@example.com", "Aria")
     client = login(game_master)
     url = _url(club, session)
-    response = client.post(url, {"add": "1", "add_member": "", f"members-{member.pk}": a.pk}, follow=True)
+    response = client.post(
+        url, {"add": "1", "add_member": "", f"members-{member.pk}": a.pk}, follow=True
+    )
     assert response.status_code == 200
     assert "Choose a member first." in response.content.decode()
     assert _ticked(response) == {str(a.pk)}
     # RSVP rows unchanged
     # No SessionAttendance rows
     assert not SessionAttendance.objects.filter(session=session, character=a, played=True).exists()
+
+
+@pytest.mark.story("U2515")
+def test_other_club_member_shows_not_in_this_club(club, session, game_master, login):
+    """A member from another club cannot be added; ticks and RSVP are preserved."""
+    other_club = club.__class__.objects.create(name="Other Club", slug="other")
+    other_user = _user("other@example.com", "Other")
+    other_member = Membership.objects.create(user=other_user, club=other_club)
+    member, (a,) = _player(club, session, "a@example.com", "Aria")
+    client = login(game_master)
+    url = _url(club, session)
+    # Pre-tick the character
+    response = client.post(url, {"mark_all": "1"})
+    assert _ticked(response) == {str(a.pk)}
+    # Try to add the other-club member
+    response = client.post(
+        url, {"add": "1", "add_member": other_member.pk, f"members-{member.pk}": a.pk}, follow=True
+    )
+    assert response.status_code == 200
+    assert "That member is not in this club." in response.content.decode()
+    # Ticks preserved
+    assert _ticked(response) == {str(a.pk)}
+    # RSVP unchanged
+    rsvp = PlayerRSVP.objects.get(session=session, member=member)
+    assert rsvp.answer == PlayerRSVP.Answer.YES
+    # No SessionAttendance rows created
+    assert not SessionAttendance.objects.filter(session=session).exists()
+
+
+class _FormNesting(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.nested = 0
+        self.save_inside = False
+        self.controls = set()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form":
+            self.nested += 1
+            if attrs.get("id") == "attendance-form":
+                self.save_inside = True
+        elif tag in ("input", "select", "button") and self.nested == 1 and self.save_inside:
+            self.controls.add(attrs.get("name", ""))
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.nested -= 1
