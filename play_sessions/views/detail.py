@@ -9,7 +9,6 @@ from accounts.scoping import club_get_object_or_404
 from .. import core
 from ..hooks_wrapup import wrapup_button
 from ..models import PlaySession
-from ..services import can_cancel
 
 
 @club_member_required
@@ -50,9 +49,9 @@ def session_detail(request, club_slug, pk):
         "ends_local": ends_local,
         "zone_name": zone.key,
         "sections": sections_html,
-        "cancel_confirm_url": (
-            reverse("play_sessions:session_cancel_confirm", args=[club.slug, session.pk])
-            if can_manage and can_cancel(session)
+        "edit_url": (
+            reverse("play_sessions:session_edit", args=[club.slug, session.pk])
+            if can_manage
             else None
         ),
         "wrapup_button": (

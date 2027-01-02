@@ -72,7 +72,9 @@ def test_session_form_names_club_clock(club, game_master, login):
     club.timezone = "America/New_York"
     club.save()
     r = login(game_master).get(reverse("play_sessions:session_create", args=[club.slug]))
-    assert "Club time: America/New_York" in r.content.decode()
+    html = r.content.decode()
+    assert "Times are in America/New_York." in html
+    assert html.count("America/New_York") == 1
 
 
 @pytest.mark.browser
