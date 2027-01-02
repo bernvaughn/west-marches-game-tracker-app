@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load static character_tags coins loot_tags once accounts_tags %}
-{% block title %}Award Loot to Party{% endblock %}
+{% block title %}Award loot to party{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Award Loot to Party" %}
+{% include "components/page_header.html" with title="Award loot to party" %}
 {% if prefill_session %}
   <div class="alert alert-info mb-3" role="alert">
     Prefilled from {{ prefill_session.title }}: characters who played are ticked.
@@ -41,7 +41,7 @@
     }
   </script>
 
-  <h2 class="h6">Characters</h2>
+  <h2 class="h6 mt-4">Characters</h2>
   {{ form.characters.errors }}
   {% if character_data %}
   <div class="mb-2 no-print">
@@ -140,7 +140,7 @@
 
 {% include "components/save_bar_open.html" %}
   <div class="wm-form-actions">
-    <button class="btn btn-primary" type="submit" data-wm-tooltip title="Award the coins and items to every ticked character.">Award Loot</button>
+    <button class="btn btn-primary" type="submit" data-wm-tooltip title="Award the coins and items to every ticked character.">Award loot</button>
     <a class="btn btn-outline-secondary" href="{% url 'characters:index' club_slug=club.slug %}">Cancel</a>
   </div>
 {% include "components/save_bar_close.html" %}

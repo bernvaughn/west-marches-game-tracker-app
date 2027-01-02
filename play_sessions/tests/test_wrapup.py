@@ -352,7 +352,7 @@ def test_session_desk_award_loot_plain_when_no_wrapup_session(client):
     content = response.content.decode()
     # Should not have session param
     assert "?session=" not in content
-    assert "Award Loot to Party" in content
+    assert "Award loot to party" in content
 
 
 def test_session_desk_award_loot_plain_when_session_over_14_days(client):

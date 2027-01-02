@@ -20,7 +20,7 @@ from scripts.flow_check_lib import fresh_demo_db, launch_browser, login, run_ser
 # Pages to test as GM (who is also club admin for settings/reminders/whitelist)
 # All URLs relative to the club demo base.
 GM_PAGES = (
-    "/c/demo/characters/bulk-award/",  # Award Loot to Party
+    "/c/demo/characters/bulk-award/",  # Award loot to party
     "/c/demo/downtime/points/",  # Award downtime points
     "/c/demo/characters/slips/",  # Print slips
     "/c/demo/accounts/messages/",  # Inbox
@@ -249,7 +249,7 @@ def test_checkbox_size_at_1280px():
                     page = context.new_page()
                     try:
                         login(page, server.base_url, "gm", env.get("DEMO_PASSWORD"))
-                        # Spot-check the Award Loot page
+                        # Spot-check the Award loot page
                         page.goto(
                             f"{server.base_url}/c/demo/characters/bulk-award/",
                             wait_until="networkidle",

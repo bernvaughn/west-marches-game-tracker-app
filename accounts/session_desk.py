@@ -189,7 +189,7 @@ def build_session_desk(request):
         bulk_award_url = wrapup["bulk_award_url"]
         downtime_url = wrapup["downtime_url"]
 
-    after = [("Award Loot to Party", bulk_award_url)]
+    after = [("Award loot to party", bulk_award_url)]
     if feature_enabled(club, "downtime"):
         after.append(("Downtime points", downtime_url))
     if feature_enabled(club, "map"):

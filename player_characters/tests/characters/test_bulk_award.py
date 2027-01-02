@@ -1,12 +1,13 @@
 import datetime
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from items.models import Item
 from items.tests.factories import make_enchantment, make_generated_item
 from ledger.coins import split_copper
-from ledger.models import LedgerEntry
+from ledger.models import LedgerEntry, LootParcel
 from ledger.services import coin_balance, item_quantities
 
 pytestmark = pytest.mark.django_db
@@ -80,9 +81,32 @@ def test_bulk_award_get(login, game_master, club, character, second_character, i
     c = login(game_master)
     r = c.get(bulk_award_url(club))
     assert r.status_code == 200
-    assert "Award Loot to Party" in r.content.decode()
+    assert "Award loot to party" in r.content.decode()
     assert character.name in r.content.decode()
     assert second_character.name in r.content.decode()
+
+
+@pytest.mark.story("U567")
+def test_award_loot_is_the_only_primary_action_with_a_parcel(login, game_master, club, character):
+    LootParcel.objects.create(club=club, name="Goblin hoard", coins=50)
+    response = login(game_master).get(bulk_award_url(club))
+    main = BeautifulSoup(response.content, "html.parser").main
+
+    assert [button.get_text(strip=True) for button in main.select(".btn-primary")] == ["Award loot"]
+    assert main.select_one("button.btn-outline-secondary", string="Fill from parcel")
+    assert main.select_one("h2.mt-4", string="Characters")
+
+
+@pytest.mark.story("U567")
+def test_bulk_award_enchanted_item_buttons_are_secondary(login, game_master, club, character):
+    response = login(game_master).get(bulk_award_url(club))
+    buttons = BeautifulSoup(response.content, "html.parser").select(
+        ".wm-item-picker-enchanted-open"
+    )
+    assert buttons
+    for button in buttons:
+        assert "btn-outline-secondary" in button["class"]
+        assert "btn-outline-primary" not in button["class"]
 
 
 @pytest.mark.story("S8")
