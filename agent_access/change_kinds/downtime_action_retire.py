@@ -1,6 +1,6 @@
 """The downtime_action_retire change kind."""
 
-from django.utils import timezone
+from play_sessions.core import club_today
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, reject_unknown
@@ -39,7 +39,7 @@ def validate(club, raw: dict) -> dict:
 
     end_date = _parse_date(raw.get("end_date"))
     if end_date is None:
-        end_date = timezone.localdate()
+        end_date = club_today(club)
     if action.start_date and end_date < action.start_date:
         raise ChangeInvalid(
             "The end date must not be before the start date.",

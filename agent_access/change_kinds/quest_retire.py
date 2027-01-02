@@ -1,6 +1,6 @@
 """The quest_retire change kind."""
 
-from django.utils import timezone
+from play_sessions.core import club_today
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value, note_unknown
@@ -53,7 +53,7 @@ def validate(club, raw: dict) -> dict:
         except ChangeInvalid as exc:
             errors["end_date"] = str(exc)
     if end_date is None:
-        end_date = timezone.localdate()
+        end_date = club_today(club)
 
     if quest and quest.start_date and end_date < quest.start_date:
         errors["end_date"] = "The end date must not be before the start date."

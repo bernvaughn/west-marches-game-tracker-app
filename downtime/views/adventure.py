@@ -5,7 +5,6 @@ from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.http import require_POST
@@ -18,6 +17,7 @@ from downtime.adventure.awards import action_awards, choice_awards, loot_hints
 from downtime.adventure.gates import HIDDEN, gate_state
 from downtime.models import AdventureChoice, AdventureRun, DowntimeAction
 from ledger.services import item_quantities
+from play_sessions.core import club_today
 from player_characters import life
 from player_characters.models import Character
 
@@ -49,7 +49,7 @@ class StartAdventureView(ClubContextMixin, CharacterContextMixin, View):
             messages.error(request, "You have no character to start an adventure with.")
             return HttpResponseRedirect(reverse("downtime:play", args=[request.club.slug]))
         # Check that the action is live
-        today = timezone.localdate()
+        today = club_today(request.club)
         if not action.is_live_on(today):
             messages.error(request, f"{action.name} is not available today.")
             return HttpResponseRedirect(reverse("downtime:play", args=[request.club.slug]))
@@ -81,7 +81,7 @@ class StartAdventureView(ClubContextMixin, CharacterContextMixin, View):
             "action": action,
             "cost": cost,
             "saving": goal is not None and goal.action_id == action.pk,
-            "can_save": saving.can_save_for(character, action),
+            "can_save": saving.can_save_for(character, action, today),
             "awards_summary": awards_summary,
             "character": character,
         }
@@ -117,7 +117,9 @@ class StartAdventureView(ClubContextMixin, CharacterContextMixin, View):
             with transaction.atomic():
                 locked = Character.objects.select_for_update().get(pk=character.pk)
                 life.require_can_act(locked)
-                run = services.start_run(character, action, request.user)
+                run = services.start_run(
+                    character, action, request.user, today=club_today(request.club)
+                )
                 # Redirect to the continue page for this run
                 return HttpResponseRedirect(
                     reverse("downtime:adventure_continue", args=[request.club.slug, run.pk])
