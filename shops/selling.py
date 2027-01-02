@@ -1,9 +1,9 @@
 from django.db import transaction
-from django.utils import timezone
 
 from accounts.features import feature_enabled
 from items.services import StackedPricingService
 from ledger.services import LedgerError, Line, record
+from play_sessions.core import club_today
 from player_characters.life import require_can_sell
 from shops.buy_rules import buy_percent_for, shop_buys
 from shops.services import ShopClosed, ShopError, is_open, percent_price
@@ -25,7 +25,7 @@ def sell(character, shop, item, quantity=1, actor=None, today=None):
     require_can_sell(character)
     if not feature_enabled(shop.club, "shops"):
         raise ShopsOff("Shops are turned off for this club.")
-    today = today or timezone.localdate()
+    today = today or club_today(shop.club)
     if quantity < 1:
         raise ShopError("Quantity must be at least 1.")
     if shop.club_id != character.club_id:

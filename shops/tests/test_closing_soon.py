@@ -41,7 +41,7 @@ def open_shop(club, name, open_date, close_date=None, **kw):
 
 
 def test_leave_notice_none_when_no_leave_date():
-    assert leave_notice(None) is None
+    assert leave_notice(None, date(2030, 12, 10)) is None
 
 
 def test_leave_notice_none_when_leave_date_in_past():
