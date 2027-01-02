@@ -30,13 +30,6 @@ PENDING = {
     "player_characters/life.py": 5,
     "player_items/resolve.py": 1,
     "rewards/grant.py": 1,
-    "shops/views/browse.py": 3,
-    "shops/views/buy.py": 1,
-    "shops/views/disenchant.py": 1,
-    "shops/views/enchant.py": 1,
-    "shops/views/manage.py": 2,
-    "shops/views/rotations.py": 1,
-    "shops/views/sell.py": 2,
 }
 
 
