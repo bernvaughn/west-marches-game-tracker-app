@@ -53,8 +53,9 @@
 - The line stays the same for a day. It updates after a sale made through htmx.
 - With no acting character, the banner shows a first-visit line and records nothing.
 
-**U529 GMs write shopkeeper lines.** As a game master, I want to write what a shopkeeper says, so that each shop has its own voice. *(shops)*
-- Each shop has four lists of lines: first visit, return visit, after a sale and low stock. Each takes up to 10 lines of up to 120 characters, one per row.
-- Game masters and club admins edit them on a "Shopkeeper lines" page. An "Edit lines" link in the banner opens it. The full shop form stays club admin only.
-- An empty list uses built-in lines that name the keeper.
+**U529 Club admins write shopkeeper lines.** As a club admin, I want to write what a shopkeeper says, so that each shop has its own voice. *(shops)*
+- Each shop has four lists of lines: after a sale, low stock, return visit and first visit. Each takes up to 10 lines of up to 120 characters, one per row.
+- Club admins and site admins edit them from the Shopkeeper lines section of the Edit shop page. The shop page has no edit link. GMs and players get a 403.
+- The page shows the limits, when each list shows, and the built-in lines. An empty list uses the built-in lines.
+- Write {keeper} in a custom line to show the shopkeeper's name.
 - Another club's shop returns 404.

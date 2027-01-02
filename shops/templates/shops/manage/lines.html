@@ -2,6 +2,21 @@
 {% block title %}Shopkeeper lines: {{ shop.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Shopkeeper lines: "|add:shop.name back_url=back_url back_label=back_label %}
-<p>Write what {{ shop.keeper_name|default:"the shopkeeper" }} says to players.</p>
-{% include "components/form_layout.html" with form=form cancel_url=back_url %}
+<p>Write what {{ keeper }} says to players. The shop page shows one line a day. It picks the first kind that fits, in this order: after a sale, low stock, return visit, first visit.</p>
+<p>Write {% templatetag openbrace %}keeper{% templatetag closebrace %} in a line to show the shopkeeper's name ({{ keeper }}).</p>
+<form method="post" class="wm-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for case in cases %}
+  {% include "forms/field.html" with field=case.field %}
+  <details class="mb-3">
+    <summary>Built-in lines</summary>
+    <ul>{% for line in case.built_in %}<li>{{ line }}</li>{% endfor %}</ul>
+  </details>
+  {% endfor %}
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancel</a>
+  </div>
+</form>
 {% endblock %}

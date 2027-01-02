@@ -110,10 +110,11 @@ class TestLines:
         }
         assert others - {first}
 
-    def test_gm_text_is_escaped_and_not_formatted(self, client, club, shop, character):
-        set_lines(shop, first="<b>{keeper}</b>")
+    def test_custom_text_is_escaped_and_keeper_replaced(self, client, club, shop, character):
+        shop.keeper_name = "Marta"
+        set_lines(shop, first="<b>{keeper}</b> {x}")
         body = greet(client, club, shop, character)
-        assert "&lt;b&gt;{keeper}&lt;/b&gt;" in body
+        assert "&lt;b&gt;Marta&lt;/b&gt; {x}" in body
 
 
 class TestSaleFlag:
@@ -179,11 +180,27 @@ class TestScopeAndPage:
         assert 'hx-trigger="shopStockChanged from:body"' in body
         assert "wm-shop-greeting-bubble" in body
 
-    def test_edit_lines_link(
-        self, club, shop, always_open, character, player, game_master, club_admin, login
+    def test_no_edit_lines_link(
+        self, club, shop, always_open, character, player, game_master, club_admin, site_admin, login
     ):
         lines = reverse("shops:shop_lines", args=[club.slug, shop.pk])
-        assert f'href="{lines}"' not in login(player).get(detail(club, shop)).content.decode()
-        for user in (game_master, club_admin):
+        for user in (player, game_master, club_admin, site_admin):
             body = login(user).get(detail(club, shop)).content.decode()
-            assert f'href="{lines}"' in body
+            assert f'href="{lines}"' not in body
+            assert "Edit lines" not in body
+
+    @pytest.mark.parametrize(
+        ("name", "text", "shown"),
+        [
+            ("Marta", "Hi. {keeper} waits.", "Hi. Marta waits."),
+            ("", "Hi. {keeper} waits.", "Hi. the shopkeeper waits."),
+            ("Marta", "{x} {0} {", "{x} {0} {"),
+            ("Marta", "<b>{keeper}</b>", "&lt;b&gt;Marta&lt;/b&gt;"),
+        ],
+    )
+    def test_custom_line_keeper(self, club, shop, client, name, text, shown):
+        shop.keeper_name = name
+        shop.lines_first = text
+        shop.lines_return = text
+        shop.save()
+        assert shown in client.get(detail(club, shop)).content.decode()

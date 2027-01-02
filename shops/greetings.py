@@ -92,7 +92,8 @@ def pick_line(shop, case, character, today):
     rows = [ln.strip() for ln in getattr(shop, FIELDS[case]).splitlines() if ln.strip()]
     keeper = shop.keeper_name or "the shopkeeper"
     if not rows:
-        rows = [ln.replace(KEEPER, keeper) for ln in BUILT_IN[case]]
+        rows = list(BUILT_IN[case])
+    rows = [row.replace(KEEPER, keeper) for row in rows]
     seed = f"{shop.pk}:{character.pk if character else 0}:{today.isoformat()}:{case}"
     return random.Random(seed).choice(rows)
 
