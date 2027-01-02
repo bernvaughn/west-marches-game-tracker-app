@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from accounts.models import Message
 from character_options.models import CharacterClass
+from character_options.services import seed_default_options
 from downtime.models import DowntimePointEntry
 from items.models import Item
 from ledger.models import LedgerEntry
@@ -276,10 +277,8 @@ def test_starting_gear_plus_wrapup_loot_on_same_day_is_awarded(
     assert get(club, character, played_session).loot.state == states.AWARDED
 
 
-def test_real_claim_starting_equipment_does_not_count(club, character, played_session):
+def test_real_claim_starting_equipment_does_not_count(club, character, game_master):
     """Real claim_starting_equipment grants should not mark session loot as awarded."""
-    from character_options.services import seed_default_options
-
     seed_default_options(club)
     template = StartingEquipmentTemplate.objects.create(
         club=club, name="Test Template", is_active=True, description="Test"
@@ -300,8 +299,24 @@ def test_real_claim_starting_equipment_does_not_count(club, character, played_se
     character.class_option = fighter_class
     character.save()
 
-    claim_starting_equipment(character, template, None)
-    assert get(club, character, played_session).loot.state == states.OPEN
+    # Create a session that starts today (same club day as the claim)
+    session = PlaySession.objects.create(club=club, title="Test Session", starts_at=timezone.now())
+    SessionAttendance.objects.create(session=session, character=character, played=True)
 
-    award_entry(club, character, date=played_session.starts_at.date(), note="Goblin hoard")
-    assert get(club, character, played_session).loot.state == states.AWARDED
+    seed_default_options(club)
+    claim_starting_equipment(character, template, None)
+    assert get(club, character, session).loot.state == states.OPEN
+
+    # Verify the claim wrote a ledger entry on the session's club day
+    club_day = session.starts_at.date()
+    ledger_entries = LedgerEntry.objects.filter(
+        club=club,
+        character=character,
+        kind=LedgerEntry.Kind.AWARD,
+        date=club_day,
+    )
+    assert ledger_entries.exists()
+    assert ledger_entries.first().date == club_day
+
+    award_entry(club, character, date=club_day, note="Goblin hoard")
+    assert get(club, character, session).loot.state == states.AWARDED
