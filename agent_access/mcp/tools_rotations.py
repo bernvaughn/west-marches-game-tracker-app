@@ -7,9 +7,9 @@ from functools import partial
 from typing import Any
 
 from django.db.models import Q
-from django.utils import timezone
 from mcp.server.mcpserver import Context
 
+from play_sessions.core import club_today
 from shops.models import Rotation
 from shops.services._core import open_shops
 
@@ -42,7 +42,7 @@ def list_rotations(ctx, only_current: bool = False) -> dict[str, Any]:
 
     Rows are ordered by start date descending, then id.
     """
-    today = timezone.localdate()
+    today = club_today(ctx.club)
     open_today_ids = set(open_shops(ctx.club, today).values_list("id", flat=True))
 
     qs = Rotation.objects.for_club(ctx.club).prefetch_related("shops").order_by("-open_date", "id")

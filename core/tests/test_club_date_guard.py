@@ -10,14 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATE_USE = re.compile(r"\b(?:timezone\.localdate\b|date\.today\(\)|timezone\.now\(\)\.date\(\))")
 
 # Remove entries as each area switches to club dates. Never raise a count.
-PENDING = {
-    "agent_access/change_kinds/goal.py": 2,
-    "agent_access/change_kinds/rotation_retire.py": 1,
-    "agent_access/mcp/tools_batches.py": 1,
-    "agent_access/mcp/tools_downtime.py": 1,
-    "agent_access/mcp/tools_lookup.py": 3,
-    "agent_access/mcp/tools_rotations.py": 1,
-}
+PENDING = {}
 
 
 def date_uses(source):

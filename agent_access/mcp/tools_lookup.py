@@ -6,7 +6,6 @@ from typing import Any
 
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Value
 from django.db.models.functions import Replace
-from django.utils import timezone
 
 from accounts.permissions import can_see_gm_details
 from items import armor
@@ -21,6 +20,7 @@ from items.models import (
 )
 from items.weights import format_item_weight
 from ledger.coins import format_coins
+from play_sessions.core import club_today
 from player_characters.classes import class_summary_with_subclass, prefetch_classes
 from player_characters.models import Character
 from quests.models import Quest
@@ -387,7 +387,7 @@ def list_quests(
     `max_per_character`, and `completions_count`. A quest that waits for a
     club goal has status "held"; only GMs and club admins see held quests.
     """
-    today = timezone.localdate()
+    today = club_today(ctx.club)
     qs = Quest.objects.for_club(ctx.club).annotate(completions_count=Count("completions"))
     search = (search or "").strip()
     if search:
@@ -442,7 +442,7 @@ def get_quest(ctx, quest_id: int) -> dict[str, Any]:
         raise ToolError(f"No quest with id {quest_id} in this club.") from None
     if quest.held_by_goal and not _can_see_gm(ctx):
         raise ToolError(f"No quest with id {quest_id} in this club.")
-    today = timezone.localdate()
+    today = club_today(ctx.club)
     character_completions = {
         str(row["character_id"]): row["count"]
         for row in quest.completions.values("character_id")
@@ -496,7 +496,7 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
     action = DowntimeAction.objects.for_club(ctx.club).filter(pk=action_id).first()
     if not action or (action.held_by_goal and not _can_see_gm(ctx)):
         raise ToolError(f"No downtime action with id {action_id} in this club.")
-    today = timezone.localdate()
+    today = club_today(ctx.club)
 
     entries_qs = action.plain_entries().prefetch_related("items__item").order_by("order", "id")
     entries = list(entries_qs)
