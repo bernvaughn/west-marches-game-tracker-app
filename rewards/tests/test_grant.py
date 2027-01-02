@@ -141,7 +141,7 @@ def test_undo_and_regrant_notice_count(reward_request, game_master):
     assert granted.count() == 1
 
 
-@pytest.mark.story("U705")
+@pytest.mark.story("U2506")
 def test_undo_uses_club_date(reward_request, game_master, club):
     club.timezone = "America/New_York"
     club.save(update_fields=["timezone"])

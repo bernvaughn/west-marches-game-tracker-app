@@ -12,7 +12,7 @@ from player_characters import life
 from player_items.models import PlayerItem
 from player_items.resolve import Target, resolve
 
-pytestmark = pytest.mark.story("U135")
+pytestmark = pytest.mark.story("U2506")
 
 
 @pytest.mark.parametrize(
