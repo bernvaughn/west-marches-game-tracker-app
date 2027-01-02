@@ -372,3 +372,53 @@ def test_save_with_member_selected_only_saves_attendance(club, session, game_mas
     assert response.status_code == 302
     assert SessionAttendance.objects.get(character=a).played
     assert not PlayerRSVP.objects.filter(member=walk_in).exists()
+
+
+@pytest.mark.story("U2515")
+def test_empty_choice_shows_choose_a_member_first(club, session, game_master, login):
+    member, (a,) = _player(club, session, "a@example.com", "Aria")
+    client = login(game_master)
+    url = _url(club, session)
+    # Pre-tick the character
+    response = client.post(url, {"mark_all": "1"})
+    assert _ticked(response) == {str(a.pk)}
+    # Try to add with empty member choice
+    response = client.post(
+        url, {"add": "1", "add_member": "", f"members-{member.pk}": a.pk}, follow=True
+    )
+    assert response.status_code == 200
+    assert "Choose a member first." in response.content.decode()
+    # Ticks preserved
+    assert _ticked(response) == {str(a.pk)}
+    # RSVP unchanged
+    rsvp = PlayerRSVP.objects.get(session=session, member=member)
+    assert rsvp.answer == PlayerRSVP.Answer.YES
+    # No SessionAttendance rows created
+    assert not SessionAttendance.objects.filter(session=session).exists()
+
+
+@pytest.mark.story("U2515")
+def test_other_club_member_shows_not_in_this_club(club, session, game_master, login):
+    """A member from another club cannot be added; ticks and RSVP are preserved."""
+    other_club = club.__class__.objects.create(name="Other Club", slug="other")
+    other_user = _user("other@example.com", "Other")
+    other_member = Membership.objects.create(user=other_user, club=other_club)
+    member, (a,) = _player(club, session, "a@example.com", "Aria")
+    client = login(game_master)
+    url = _url(club, session)
+    # Pre-tick the character
+    response = client.post(url, {"mark_all": "1"})
+    assert _ticked(response) == {str(a.pk)}
+    # Try to add the other-club member
+    response = client.post(
+        url, {"add": "1", "add_member": other_member.pk, f"members-{member.pk}": a.pk}, follow=True
+    )
+    assert response.status_code == 200
+    assert "That member is not in this club." in response.content.decode()
+    # Ticks preserved
+    assert _ticked(response) == {str(a.pk)}
+    # RSVP unchanged
+    rsvp = PlayerRSVP.objects.get(session=session, member=member)
+    assert rsvp.answer == PlayerRSVP.Answer.YES
+    # No SessionAttendance rows created
+    assert not SessionAttendance.objects.filter(session=session).exists()
