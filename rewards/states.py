@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from accounts.features import feature_enabled
 from accounts.models import Message
+from achievements.sources import STARTING_NOTES
 from ledger.models import LedgerEntry
 from play_sessions.core import to_club_local
 from play_sessions.models import (
@@ -135,12 +136,16 @@ def _evidence(club, pairs, sessions):
     days = {}
     for session in sessions.values():
         days.setdefault(to_club_local(club, session.starts_at).date(), []).append(session.pk)
-    awards = LedgerEntry.objects.filter(
-        club=club,
-        kind=LedgerEntry.Kind.AWARD,
-        character_id__in=character_ids,
-        date__in=list(days),
-    ).values_list("character_id", "date")
+    awards = (
+        LedgerEntry.objects.filter(
+            club=club,
+            kind=LedgerEntry.Kind.AWARD,
+            character_id__in=character_ids,
+            date__in=list(days),
+        )
+        .exclude(STARTING_NOTES)
+        .values_list("character_id", "date")
+    )
     for cid, day in awards:
         loot.update((cid, sid) for sid in days[day])
 
