@@ -1,0 +1,3 @@
+summary = "When you sell an item, Coins after now includes the coins the shop will pay you."
+audience = "everyone"
+stories = ["U45"]

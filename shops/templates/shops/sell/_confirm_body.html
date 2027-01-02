@@ -9,6 +9,8 @@
   <dt>Price each</dt><dd>{{ price|coins }}</dd>
   <dt>Total</dt><dd>{{ total|coins }}</dd>
   {% endif %}
+  <dt>Coins before</dt><dd>{{ before|coins }}</dd>
+  <dt>Coins after</dt><dd>{{ after|coins }}</dd>
 </dl>
 <p>Selling as <strong>{{ character.name }}</strong></p>
 {% quest_needs character as needs %}
