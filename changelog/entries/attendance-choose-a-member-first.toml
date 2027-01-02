@@ -1,0 +1,3 @@
+summary = "If you press Add member on the attendance page without choosing anyone, the page now asks you to choose a member first."
+audience = "gm"
+stories = ["U2515"]
