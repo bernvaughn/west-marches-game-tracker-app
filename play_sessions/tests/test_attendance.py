@@ -482,7 +482,7 @@ def test_attendance_post_adds_unanswered_or_no_member(client, answer):
     client.force_login(gm.user)
     url = reverse("play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk})
     response = client.post(url, {"add_member": player.pk})
-    assert response.status_code == 302
+    assert response.status_code == 200
 
     # The member is now recorded as attending (yes RSVP) by the GM
     rsvp = PlayerRSVP.objects.get(session=session, member=player)
@@ -781,7 +781,7 @@ def test_yes_member_never_offered_twice(client):
 
     rsvp_count_before = PlayerRSVP.objects.count()
     response = client.post(url, {"add_member": player.pk})
-    assert response.status_code == 302
+    assert response.status_code == 200
     assert PlayerRSVP.objects.count() == rsvp_count_before
     assert not session.attendance.exists()
 
@@ -800,7 +800,7 @@ def test_attendance_post_refuses_other_club_member(client):
     client.force_login(gm.user)
     url = reverse("play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk})
     response = client.post(url, {"add_member": other.pk})
-    assert response.status_code == 302
+    assert response.status_code == 200
     assert not PlayerRSVP.objects.filter(session=session).exists()
     assert not session.attendance.exists()
 

@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Membership, User
+from downtime.models import DowntimePointEntry
 from play_sessions import tables
 from play_sessions.models import (
     AttendanceHint,
@@ -172,14 +173,15 @@ class _FormNesting(HTMLParser):
         self.stack = []
         self.nested = 0
         self.save_inside = False
+        self.controls = set()
 
     def handle_starttag(self, tag, attrs):
         if tag == "form":
             if self.stack:
                 self.nested += 1
             self.stack.append(dict(attrs).get("id"))
-        elif tag == "button" and self.stack:
-            pass
+        elif tag in ("select", "button") and "attendance-form" in self.stack:
+            self.controls.add(dict(attrs).get("name"))
 
     def handle_endtag(self, tag):
         if tag == "form" and self.stack:
@@ -207,6 +209,7 @@ def test_no_form_inside_the_attendance_form(club, session, game_master, login, e
     parser.feed(html)
     assert parser.nested == 0
     assert parser.save_inside
+    assert {"add_member", "add"} <= parser.controls
 
 
 def _info(response):
@@ -295,3 +298,77 @@ def test_clearing_saved_players_does_not_ask(club, session, game_master, login):
     url = _url(club, session)
     assert client.post(url, {f"members-{member.pk}": [c.pk]}).status_code == 302
     assert client.post(url, {}).status_code == 302
+
+
+@pytest.mark.story("U2515")
+def test_add_keeps_ticks_and_unticks_on_refresh(club, session, game_master, login):
+    session.starts_at = timezone.now() + timedelta(hours=1)
+    session.save()
+    member, (a, b) = _player(club, session, "a@example.com", "Aria", "Bram")
+    _, (c,) = _player(club, session, "c@example.com", "Cass")
+    AttendanceHint.objects.create(session=session, character=c)
+    walk_in = Membership.objects.create(club=club, user=_user("d@example.com", "Dee"))
+    Character.objects.create(club=club, owner=walk_in, name="Dawn")
+    client = login(game_master)
+    url = _url(club, session)
+    assert _ticked(client.get(url)) == {str(c.pk)}
+    data = {"add": "1", "add_member": walk_in.pk, f"members-{member.pk}": [a.pk, b.pk]}
+    for _ in range(2):
+        response = client.post(url, data, follow=True)
+        assert _ticked(response) == {str(a.pk), str(b.pk)}
+        assert "Dawn played" in response.content.decode()
+        assert not SessionAttendance.objects.exists()
+        assert PlayerRSVP.objects.get(session=session, member=walk_in).points_paid_at
+        assert DowntimePointEntry.objects.filter(character__owner=walk_in).count() == 1
+
+
+@pytest.mark.story("U2515")
+@pytest.mark.parametrize("duplicate", [True, False])
+def test_failed_add_keeps_mark_all_ticks(club, session, game_master, login, duplicate):
+    member, (a,) = _player(club, session, "a@example.com", "Aria")
+    client = login(game_master)
+    url = _url(club, session)
+    marked = client.post(url, {"mark_all": "1"})
+    assert _ticked(marked) == {str(a.pk)}
+    response = client.post(
+        url,
+        {"add": "1", "add_member": member.pk if duplicate else "bad", f"members-{member.pk}": a.pk},
+        follow=True,
+    )
+    assert _ticked(response) == _ticked(marked)
+    assert not SessionAttendance.objects.exists()
+
+
+@pytest.mark.story("U2515")
+def test_add_rechecks_other_seats_and_guest_gm(club, session, club_admin, login):
+    guest, (own,) = _player(club, session, "guest@example.com", "Mine")
+    table = SessionTable.objects.create(session=session, gm=guest.user, gm_is_guest=True)
+    member, (here, away) = _player(club, session, "a@example.com", "Aria", "Bram")
+    SessionAttendance.objects.create(
+        session=session, character=away, played=True, table=tables.default_table(session)
+    )
+    walk_in = Membership.objects.create(club=club, user=_user("d@example.com", "Dee"))
+    response = login(club_admin).post(
+        _url(club, session, table),
+        {
+            "add": "1",
+            "add_member": walk_in.pk,
+            f"members-{guest.pk}": own.pk,
+            f"members-{member.pk}": [here.pk, away.pk],
+        },
+    )
+    assert _ticked(response) == {str(here.pk)}
+    assert SessionAttendance.objects.get().character == away
+
+
+@pytest.mark.story("U2515")
+def test_save_with_member_selected_only_saves_attendance(club, session, game_master, login):
+    member, (a,) = _player(club, session, "a@example.com", "Aria")
+    walk_in = Membership.objects.create(club=club, user=_user("d@example.com", "Dee"))
+    response = login(game_master).post(
+        _url(club, session),
+        {"save": "1", "add_member": walk_in.pk, f"members-{member.pk}": a.pk},
+    )
+    assert response.status_code == 302
+    assert SessionAttendance.objects.get(character=a).played
+    assert not PlayerRSVP.objects.filter(member=walk_in).exists()
