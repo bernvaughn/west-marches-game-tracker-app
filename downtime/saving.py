@@ -5,6 +5,7 @@ from django.utils import timezone
 from accounts.plan_limits import plan_allows
 from downtime import services
 from downtime.models import SavingGoal
+from play_sessions.core import club_today
 from player_characters import life
 
 
@@ -14,7 +15,7 @@ def can_save_for(character, action, today=None):
         return False
     if not life.can_act(character):
         return False
-    today = today or timezone.localdate()
+    today = today or club_today(action.club)
     if not action.is_live_on(today):
         return False
     is_adventure = action.is_adventure
@@ -41,7 +42,7 @@ def stop(character):
 
 def current_goal(character):
     """The character's goal, or None. A goal that no longer applies is deleted."""
-    goal = SavingGoal.objects.filter(character=character).select_related("action").first()
+    goal = SavingGoal.objects.filter(character=character).select_related("action__club").first()
     if goal is None:
         return None
     if not can_save_for(character, goal.action):

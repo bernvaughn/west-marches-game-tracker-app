@@ -11,6 +11,7 @@ from accounts.features import feature_enabled
 from accounts.plan_limits import plan_allows
 from downtime import saving, services
 from downtime.models import DowntimeAction
+from play_sessions.core import club_today
 from player_characters import life
 
 POINTS_LINE_KEY = "downtime:points_line"
@@ -21,9 +22,7 @@ def _costliest_startable_cost(character, club):
     """Highest cost among live actions the character may start now, or None."""
     if not life.can_act(character):
         return None
-    actions = (
-        DowntimeAction.objects.filter(club=club).live_on(timezone.localdate()).with_play_flags()
-    )
+    actions = DowntimeAction.objects.filter(club=club).live_on(club_today(club)).with_play_flags()
     adventures_ok = plan_allows(club, "adventures")
     startable = [
         a
