@@ -24,8 +24,17 @@ def _item(club, name):
 
 
 @pytest.mark.story("U135")
+@pytest.mark.story("U2511")
 @pytest.mark.django_db
-@pytest.mark.parametrize("points, expected", [(1, "+1 downtime point"), (2, "+2 downtime points")])
+@pytest.mark.parametrize(
+    "points, expected",
+    [
+        (1, "+1 downtime point"),
+        (-1, "-1 downtime point"),
+        (2, "+2 downtime points"),
+        (-2, "-2 downtime points"),
+    ],
+)
 def test_downtime_point_wording(club, player, character, login, points, expected):
     DowntimePointEntry.objects.create(
         character=character, kind=DowntimePointEntry.Kind.AWARD, delta=points
