@@ -130,7 +130,7 @@ def adjust(request, club_slug, pk):
     line_initial = (
         [{"item": item.pk, "quantity": qty} for item, qty in prefill["lines"]] if prefill else None
     )
-    form = AdjustForm(request.POST if post else None, initial=form_initial)
+    form = AdjustForm(request.POST if post else None, club=request.club, initial=form_initial)
     formset = item_line_formset(
         items,
         request.POST if post else None,
@@ -176,7 +176,7 @@ def consume(request, club_slug, pk):
         pk__in=[i for i, q in avail.items() if q > 0]
     )
     post = request.method == "POST"
-    form = ConsumeForm(request.POST if post else None)
+    form = ConsumeForm(request.POST if post else None, club=request.club)
     formset = consume_line_formset(items, avail, request.POST if post else None, club=request.club)
     if post:
         try:

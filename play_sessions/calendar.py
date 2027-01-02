@@ -5,7 +5,6 @@ from datetime import date, datetime, time
 
 from django.db.models import Count, Q
 from django.urls import reverse
-from django.utils import timezone
 
 from . import core
 from .models import PlaySession
@@ -19,7 +18,6 @@ def parse_month(value, today):
 
     Returns a ``(year, month)`` tuple.
     """
-    today = today or timezone.localdate()
     try:
         year, month = (int(part) for part in str(value).split("-"))
     except (AttributeError, ValueError, TypeError):
@@ -36,7 +34,7 @@ def month_grid(club, year, month, today):
     One query covers the grid's UTC range. Sessions group by their
     club-local start date. Returns ``{"weeks", "prev_month", "next_month"}``.
     """
-    today = today or timezone.localdate()
+    today = today or core.club_today(club)
     month_cal = cal_module.Calendar(firstweekday=6)  # Sunday first
     all_dates = []
     weeks = []
@@ -97,7 +95,7 @@ def upcoming_list(club, year, month, today, exclude_ids=None):
     duplicating the "Upcoming sessions" block on phones).
     Returns a list of ``{"date", "sessions"}``.
     """
-    today = today or timezone.localdate()
+    today = today or core.club_today(club)
     exclude_ids = exclude_ids or set()
     first = date(year, month, 1)
     last_day = cal_module.monthrange(year, month)[1]

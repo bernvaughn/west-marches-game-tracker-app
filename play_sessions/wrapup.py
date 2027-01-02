@@ -13,7 +13,7 @@ from ledger.models import LootParcel
 from ledger.services import LedgerError, Line, record_many
 from map.models import HexMap, Location, LocationCredit
 from map.services import add_to_credit, record_visits
-from play_sessions.core import to_club_local
+from play_sessions.core import club_day, club_today
 from play_sessions.models import PlaySession, SessionTable, SessionWrapup, WrapupXP
 from play_sessions.services_attendance import (
     SeatTaken,
@@ -180,7 +180,7 @@ def save_wrapup(session: PlaySession, by, data: WrapupData, table=None) -> Sessi
                     session.save(update_fields=["recap", "updated"])
 
             # Day and note
-            day = to_club_local(club, session.starts_at).date()
+            day = club_day(club, session.starts_at)
             note = f"Wrap-up: {session.title}"
 
             # Loot: record_many with one AWARD spec per character
@@ -265,6 +265,7 @@ def undo_wrapup(wrapup: SessionWrapup, by) -> SessionWrapup:
         # We'll reuse ledger.services.record_many with REVERSAL kind.
         # Prefetch ledger entries with lines
         ledger_entries = list(wrapup.ledger_entries.prefetch_related("lines__item").order_by("id"))
+        reversal_date = club_today(club)
         reversal_specs = []
         for entry in ledger_entries:
             reversal_lines = []
@@ -277,7 +278,7 @@ def undo_wrapup(wrapup: SessionWrapup, by) -> SessionWrapup:
                 reversal_specs.append(
                     {
                         "kind": "reversal",
-                        "date": timezone.now().date(),
+                        "date": reversal_date,
                         "actor": by,
                         "club": club,
                         "character": entry.character,

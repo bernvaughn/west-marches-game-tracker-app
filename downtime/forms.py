@@ -1,12 +1,12 @@
 from django import forms
 from django.db.models import Q
 from django.forms import BaseInlineFormSet, inlineformset_factory
-from django.utils import timezone
 
 from accounts import activity
 from items.models import Item
 from items.widgets import ItemPickerWidget
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP, display_parts
+from play_sessions.core import club_today
 from player_characters.models import Character
 from shops.buildings import Building
 from shops.widgets import BuildingSelect
@@ -23,12 +23,11 @@ class PointsForm(forms.Form):
     direction = forms.ChoiceField(choices=DIRECTIONS, widget=forms.RadioSelect, initial="give")
     points = forms.IntegerField(min_value=1)
     note = forms.CharField(max_length=500)
-    date = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
-    )
+    date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
 
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["date"].initial = club_today(club)
         self.fields["characters"].queryset = activity.rank_queryset(
             Character.objects.for_club(club).not_archived().present().order_by("name", "id"),
             activity.club_statuses(club),
