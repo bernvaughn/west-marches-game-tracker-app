@@ -216,7 +216,7 @@ def test_save_choices_new_row(club):
     assert join_sheet.choice(club, "downtime") == "hide"
 
 
-@pytest.mark.story("U2468")
+@pytest.mark.story("U2513")
 def test_auto_pick_skips_examples_that_end_before_next_game(club, link):
     PlaySession.objects.create(club=club, title="Game", starts_at=NOW + timedelta(days=7))
     Quest.objects.create(club=club, name="Short", end_date=date(2027, 1, 3))
@@ -229,7 +229,7 @@ def test_auto_pick_skips_examples_that_end_before_next_game(club, link):
     assert cells["downtime"].example == "Hike"
 
 
-@pytest.mark.story("U2468")
+@pytest.mark.story("U2513")
 def test_game_day_is_inclusive_in_club_time(club, link):
     club.timezone = "America/New_York"
     # January 9 UTC is still January 8 at the club.
@@ -240,7 +240,7 @@ def test_game_day_is_inclusive_in_club_time(club, link):
     assert cell_map(join_sheet.build(club, link, NOW))["quests"].example == "Last chance"
 
 
-@pytest.mark.story("U2468")
+@pytest.mark.story("U2513")
 def test_cancelled_game_does_not_set_cutoff(club, link):
     action(club, "Fish", end_date=date(2027, 1, 3))
     action(club, "Hike")
@@ -253,7 +253,7 @@ def test_cancelled_game_does_not_set_cutoff(club, link):
     assert cell_map(join_sheet.build(club, link, NOW))["downtime"].example == "Hike"
 
 
-@pytest.mark.story("U2468")
+@pytest.mark.story("U2513")
 def test_omit_when_nothing_live_today_lasts_until_game(club, link):
     PlaySession.objects.create(club=club, title="Game", starts_at=NOW + timedelta(days=7))
     Quest.objects.create(club=club, name="Short", end_date=date(2027, 1, 3))

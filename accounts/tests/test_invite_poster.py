@@ -231,7 +231,7 @@ def test_warning_only_when_link_expires_first(club, club_admin, login, link):
     assert "This link stops working" not in html
 
 
-@pytest.mark.story("U2473")
+@pytest.mark.story("U2513")
 def test_early_admin_pick_warns_only_in_settings(club, club_admin, login, link):
     now = timezone.now()
     end = now.date() + timedelta(days=2)
