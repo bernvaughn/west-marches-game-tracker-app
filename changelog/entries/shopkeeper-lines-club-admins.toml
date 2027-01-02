@@ -1,0 +1,3 @@
+summary = "Club admins now edit shopkeeper lines from the Edit shop page, and the page explains when each line shows. Write {keeper} in any line to show the shopkeeper's name."
+audience = "gm"
+stories = ["U529"]

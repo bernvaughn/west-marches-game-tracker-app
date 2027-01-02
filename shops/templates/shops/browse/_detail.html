@@ -14,7 +14,6 @@
   {% if greeting %}
   <div class="wm-shop-greeting">
     <div id="shop-greeting" class="wm-shop-greeting-bubble" aria-live="polite" hx-get="{% url 'shops:greeting_fragment' club.slug shop.id %}" hx-trigger="shopStockChanged from:body" hx-swap="innerHTML">{% include "shops/browse/_greeting.html" %}</div>
-    {% if can_edit_lines %}<a class="wm-shop-greeting-edit" href="{% url 'shops:shop_lines' club.slug shop.id %}">Edit lines</a>{% endif %}
   </div>
   {% endif %}
   {% if shop.description or shop.keeper_description %}

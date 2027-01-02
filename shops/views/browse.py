@@ -576,7 +576,6 @@ class ShopDetailView(
         # An htmx GET (the inventory refresh) must not eat the sale flag
         # before the greeting fragment reads it.
         context["greeting"] = greeting_for(request, shop, character, consume=not is_htmx(request))
-        context["can_edit_lines"] = is_admin or self.is_game_master(request.user, self.club)
         record_visit(shop, character)
         response = render_modal_or_page(
             request, "shops/browse/_detail_fragment.html", "shops/browse/detail.html", context
