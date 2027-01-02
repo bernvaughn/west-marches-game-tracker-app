@@ -3,12 +3,12 @@
 from dataclasses import dataclass
 
 from django.db import transaction
-from django.utils import timezone
 
 from accounts.features import feature_enabled
 from items.models import Item
 from items.services import StackedPricingService
 from ledger.services import Line, available_items, record
+from play_sessions.core import club_today
 from player_characters.life import require_can_buy
 from player_characters.models import Character
 
@@ -68,7 +68,7 @@ def remove_enchantment(
         raise ShopError(_refusal(item))
     if units < 1 or (not item.is_stacked and units != 1):
         raise ShopError("Quantity must be at least 1." if units < 1 else "Remove one at a time.")
-    today = today or timezone.localdate()
+    today = today or club_today(shop.club)
     with transaction.atomic():
         Character.objects.select_for_update().get(pk=character.pk)
         if not is_open(shop, today):

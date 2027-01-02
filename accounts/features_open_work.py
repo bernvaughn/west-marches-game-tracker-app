@@ -4,7 +4,7 @@ Provides club-scoped counts of open work per feature, used when an admin
 tries to turn a feature off. Pure read queries, no writes.
 """
 
-from django.utils import timezone
+from play_sessions.core import club_today
 
 
 def open_work_counts(club, key: str) -> list[tuple[str, int]]:
@@ -67,7 +67,7 @@ def _shops_open_work(club) -> list[tuple[str, int]]:
     from accounts.models import Message
     from shops.services._core import open_shops
 
-    today = timezone.localdate()
+    today = club_today(club)
     open_shops_qs = open_shops(club, today)
     open_shops_count = open_shops_qs.count()
 
@@ -90,7 +90,7 @@ def _quests_open_work(club) -> list[tuple[str, int]]:
     """Open (live) quests."""
     from quests.models import Quest
 
-    today = timezone.localdate()
+    today = club_today(club)
     live_quests_count = Quest.objects.for_club(club).live_on(today).count()
 
     return [

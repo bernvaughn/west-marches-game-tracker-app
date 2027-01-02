@@ -3,12 +3,12 @@
 from django.contrib import messages
 from django.http import Http404
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.features import feature_required
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
+from play_sessions.core import club_today
 from player_characters.junk import junk_rows
 from player_characters.selection import selected_character
 from shops.buying import buy as buy_service
@@ -35,7 +35,7 @@ def quick_action_sell_junk(request, club_slug):
         raise Http404("No character selected.")
 
     # Find the best open shop for selling junk (highest buy percent, first by street order)
-    today = timezone.localdate()
+    today = club_today(club)
     open_shop_qs = open_shops(club, today).order_by(
         "-buy_percent", "street_position", "name", "keeper_name", "id"
     )
@@ -90,7 +90,7 @@ def quick_action_buy_potions(request, club_slug):
     if character is None:
         raise Http404("No character selected.")
 
-    today = timezone.localdate()
+    today = club_today(club)
 
     # Get all healing potions from open shops with stock > 0
     stock_qs = get_healing_potion_stock(club, today)
