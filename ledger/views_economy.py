@@ -1,7 +1,7 @@
 from django.shortcuts import render
-from django.utils import timezone
 
 from accounts.permissions import admin_or_gm_required
+from play_sessions.core import club_today
 
 from .economy import (
     DEFAULT_WEEKS,
@@ -21,7 +21,7 @@ def index(request, club_slug):
         weeks = DEFAULT_WEEKS
     if weeks not in RANGES:
         weeks = DEFAULT_WEEKS
-    today = timezone.localdate()
+    today = club_today(request.club)
     context = {
         "club": request.club,
         "flows": weekly_flows(request.club, weeks, today=today),

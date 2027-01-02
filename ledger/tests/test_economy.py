@@ -1,7 +1,6 @@
 """Tests for the economy page (U602)."""
 
-from datetime import UTC, date, datetime, timedelta
-from types import SimpleNamespace
+from datetime import UTC, date, datetime, time, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -307,7 +306,7 @@ def test_page_shows_lines_and_links(login, club, club_admin, character, monkeypa
         )
         action = DowntimeAction.objects.create(club=club, name=f"W{weeks_ago}", cost=1)
         DowntimeResult.objects.create(character=character, action=action, ledger_entry=e)
-    monkeypatch.setattr("ledger.views_economy.timezone", SimpleNamespace(localdate=lambda: TODAY))
+    monkeypatch.setattr(timezone, "now", lambda: datetime.combine(TODAY, time(12), tzinfo=UTC))
     text = login(club_admin).get(url(club)).content.decode()
     assert "Downtime paid 80 gp per player" in text
     assert "Players spent 0% of what they earned" in text

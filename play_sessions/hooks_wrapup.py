@@ -99,7 +99,7 @@ def wrapup_status(club, session):
 
     recap_done = bool(session.recap.strip())
 
-    session_day = core.to_club_local(club, session.starts_at).date()
+    session_day = core.club_day(club, session.starts_at)
     from rewards import states
 
     named, wrapped, seated, remaining = _table_progress(session)
@@ -328,10 +328,10 @@ def next_session_block(club, now):
     yes_count = counts["yes"]
     not_answered_count = counts["not_answered"]
 
-    today = timezone.localdate()
+    today = core.club_today(club)
     open_shop_list = list(open_shops(club, today))
     leaves = leave_dates(open_shop_list, today)
-    session_day = core.to_club_local(club, session.starts_at).date()
+    session_day = core.club_day(club, session.starts_at)
     leaving_shops = []
     for shop in open_shop_list:
         leaves_on = leaves.get(shop.pk)

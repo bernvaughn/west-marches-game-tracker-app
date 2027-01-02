@@ -38,7 +38,7 @@ def death(request, club_slug, pk):
             return htmx_or_redirect(request, sheet_url)
         # For HTMX GET, show modal with error
         if is_htmx(request):
-            form = DeathForm({})
+            form = DeathForm({}, club=request.club)
             form.add_error(None, f"{character.name} is already dead.")
             return render(
                 request,
@@ -50,7 +50,7 @@ def death(request, club_slug, pk):
         return redirect(sheet_url)
 
     if request.method == "POST":
-        form = DeathForm(request.POST)
+        form = DeathForm(request.POST, club=request.club)
         if form.is_valid():
             try:
                 mark_dead(
@@ -76,7 +76,7 @@ def death(request, club_slug, pk):
         return redirect(sheet_url)
 
     # GET - show modal for HTMX, redirect for non-HTMX
-    form = DeathForm()
+    form = DeathForm(club=request.club)
     if is_htmx(request):
         return render(
             request,

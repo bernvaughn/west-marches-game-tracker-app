@@ -1,7 +1,7 @@
 from django import forms
-from django.utils import timezone
 
 from ledger.coins import CoinsField
+from play_sessions.core import club_day, club_today
 from player_characters.forms import BaseItemLineFormSet, ItemLineForm
 
 # Safety cap for item rows per character in bulk award.
@@ -35,9 +35,11 @@ def bulk_item_line_formset(items, data=None, *, prefix, club=None, allow_enchant
 
 
 class _DateNoteMixin(forms.Form):
-    date = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
-    )
+    date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
+
+    def __init__(self, *args, club, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["date"].initial = club_today(club)
 
 
 class BulkAwardForm(forms.Form):
@@ -47,12 +49,11 @@ class BulkAwardForm(forms.Form):
         queryset=None, widget=forms.CheckboxSelectMultiple, required=True
     )
     note = forms.CharField(max_length=500, required=False)
-    date = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
-    )
+    date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
 
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["date"].initial = club_today(club)
         from player_characters.models import Character
 
         self.fields["characters"].queryset = (
@@ -155,9 +156,7 @@ def prefill_from_session(club, raw_id):
     )
 
     # Build initial data
-    from play_sessions.core import to_club_local
-
-    date_local = to_club_local(club, session.starts_at).date()
+    date_local = club_day(club, session.starts_at)
     initial = {
         "note": session.title,
         "date": date_local,
