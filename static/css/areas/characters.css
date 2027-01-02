@@ -245,6 +245,8 @@
 .wm-credit { color: var(--wm-success); }
 .wm-debit { color: var(--wm-danger); }
 .wm-ledger-lines { list-style: none; margin: 0; padding: 0; }
+.wm-history-item { display: inline-flex; align-items: center; max-width: 100%; gap: var(--wm-space-1); overflow-wrap: anywhere; }
+.wm-history-item .wm-item-info { flex-shrink: 0; margin-left: 0; }
 .wm-history-pager { display: flex; gap: var(--wm-space-2); align-items: center; }
 /* History group: the opened rows must wrap inside the Note cell, not widen the table. */
 .wm-history-group-rows { list-style: none; margin: var(--wm-space-2) 0 0; padding: 0; }
