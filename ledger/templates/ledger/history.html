@@ -7,40 +7,48 @@
 {% include "components/tab_nav.html" with tabs=filters label="Show" %}
 {% if entries %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Date</th><th>Kind</th><th>Note</th><th>Lines</th><th class="wm-col-optional">By</th></tr></thead>
+  <thead><tr>
+    <th class="d-sm-none">Entry</th>
+    <th class="wm-col-optional">Date</th>
+    <th class="wm-col-optional">Kind</th>
+    <th class="wm-col-optional">Note</th>
+    <th class="wm-col-optional">Lines</th>
+    <th class="wm-col-optional">By</th>
+  </tr></thead>
   <tbody>
   {% for row in entries %}
-  {% if row.kind == "group" %}
   <tr>
-    <td class="wm-date">{{ row.date|date }}</td>
-    <td>Downtime</td>
-    <td>
-      <details class="wm-history-group">
-        <summary>{{ row.action.name }} x{{ row.count }}{% if row.total_coins or row.total_items %}: {% if row.total_coins %}{{ row.total_coins|coins_text }}{% endif %}{% if row.total_coins and row.total_items %} and {% endif %}{% if row.total_items %}{{ row.total_items }} item{{ row.total_items|pluralize }}{% endif %}{% endif %}</summary>
-        <ul class="wm-history-group-rows">
-          {% for row in row.rows %}
-          <li>
-            <span class="wm-date">{{ row.date|date }}</span>{% if row.kind == "ledger" %} #{{ row.id }}{% endif %}
-            {% if row.kind == "result" %}
-              <ol class="wm-path">{% for step in row.path %}<li>{{ step.prompt_text }} – {{ step.choice_label }}</li>{% endfor %}</ol>
-            {% else %}
-              {% include "ledger/_note.html" with e=row.entry %}
-            {% endif %}
-            {% include "ledger/_history_lines.html" %}
-          </li>
-          {% endfor %}
-        </ul>
-      </details>
-    </td>
-    <td>{% if row.total_coins %}{{ row.total_coins|coins }}{% endif %}</td>
-    <td class="wm-col-optional"></td>
-  </tr>
-  {% else %}
-  <tr>
-    <td class="wm-date">{{ row.date|date }}</td>
-    <td>{{ row.kind_display }} (#{{ row.id }}){% if row.reverses_id %} <span class="wm-badge wm-badge--neutral">reverses #{{ row.reverses_id }}</span>{% endif %}</td>
-    <td>
-      {% if row.kind == "result" %}
+    <td class="d-sm-none wm-req-summary">
+      <div class="wm-date">{{ row.date|date }}</div>
+      <div>
+        {% partialdef history_kind inline %}
+        {% if row.kind == "group" %}
+          Downtime
+        {% else %}
+          {{ row.kind_display }} (#{{ row.id }})
+          {% if row.reverses_id %}<span class="wm-badge wm-badge--neutral">reverses #{{ row.reverses_id }}</span>{% endif %}
+        {% endif %}
+        {% endpartialdef %}
+      </div>
+      {% partialdef history_note inline %}
+      {% if row.kind == "group" %}
+        <details class="wm-history-group">
+          <summary>{{ row.action.name }} x{{ row.count }}{% if row.total_coins or row.total_items %}: {% if row.total_coins %}{{ row.total_coins|coins_text }}{% endif %}{% if row.total_coins and row.total_items %} and {% endif %}{% if row.total_items %}{{ row.total_items }} item{{ row.total_items|pluralize }}{% endif %}{% endif %}</summary>
+          <ul class="wm-history-group-rows">
+            {% for row in row.rows %}
+            <li>
+              <span class="wm-date">{{ row.date|date }}</span>{% if row.kind == "ledger" %} #{{ row.id }}{% endif %}
+              {% if row.kind == "result" %}
+                <ol class="wm-path">{% for step in row.path %}<li>{{ step.prompt_text }} – {{ step.choice_label }}</li>{% endfor %}</ol>
+              {% else %}
+                {% include "ledger/_note.html" with e=row.entry %}
+              {% endif %}
+              {% include "ledger/_history_lines.html" %}
+            </li>
+            {% endfor %}
+          </ul>
+        </details>
+      {% elif row.kind == "result" %}
         <ol class="wm-path">
           {% for step in row.path %}
           <li>{{ step.prompt_text }} – {{ step.choice_label }}</li>
@@ -49,13 +57,25 @@
       {% else %}
         {% include "ledger/_note.html" with e=row.entry %}
       {% endif %}
+      {% endpartialdef %}
+      {% partialdef history_lines inline %}
+      {% if row.kind == "group" %}
+        {% if row.total_coins %}{{ row.total_coins|coins }}{% endif %}
+      {% else %}
+        {% include "ledger/_history_lines.html" %}
+      {% endif %}
+      {% endpartialdef %}
     </td>
-    <td>
-      {% include "ledger/_history_lines.html" %}
-    </td>
+    <td class="wm-col-optional wm-date">{{ row.date|date }}</td>
+    <td class="wm-col-optional">{% partial history_kind %}</td>
+    <td class="wm-col-optional">{% partial history_note %}</td>
+    <td class="wm-col-optional">{% partial history_lines %}</td>
+    {% if row.kind == "group" %}
+    <td class="wm-col-optional"></td>
+    {% else %}
     <td class="wm-col-optional">{% if row.created_by %}{% member_email row.created_by as by_email %}{% firstof row.created_by.display_name by_email row.created_by %}{% else %}System{% endif %}{% if row.via_agent %} {% include "components/badge.html" with text="agent" %}{% endif %}</td>
+    {% endif %}
   </tr>
-  {% endif %}
   {% endfor %}
   </tbody>
 </table></div>
