@@ -144,6 +144,10 @@ def test_closing_soon_on_window():
 
 
 def test_street_shows_open_until_when_10_days_out(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = open_shop(club, "Staying", date(2030, 12, 10), date(2030, 12, 20))
     body = login(player).get(street_url(club)).content.decode()
@@ -153,6 +157,10 @@ def test_street_shows_open_until_when_10_days_out(login, player, club, monkeypat
 
 
 def test_street_shows_days_left_in_closing_window(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = open_shop(club, "GoingSoon", date(2030, 12, 10), date(2030, 12, 12))
     body = login(player).get(street_url(club)).content.decode()
@@ -165,6 +173,10 @@ def test_street_shows_days_left_in_closing_window(login, player, club, monkeypat
 
 
 def test_street_shows_last_day_on_leave_date(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = open_shop(club, "LastDay", date(2030, 12, 10), date(2030, 12, 10))
     body = login(player).get(street_url(club)).content.decode()
@@ -175,6 +187,10 @@ def test_street_shows_last_day_on_leave_date(login, player, club, monkeypatch):
 
 
 def test_street_uses_latest_close_date_two_rotations(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = Shop.objects.create(club=club, name="TwoRotations")
     make_rotation(club, shop, date(2030, 12, 10), date(2030, 12, 12), "Soon")
@@ -186,6 +202,10 @@ def test_street_uses_latest_close_date_two_rotations(login, player, club, monkey
 
 
 def test_street_ribbon_shows_with_latest_of_1_and_3_days(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = Shop.objects.create(club=club, name="TwoSoon")
     make_rotation(club, shop, date(2030, 12, 10), date(2030, 12, 11), "VerySoon")
@@ -202,6 +222,10 @@ def test_street_ribbon_shows_with_latest_of_1_and_3_days(login, player, club, mo
 
 
 def test_street_hidden_when_closes_in_10_days(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = open_shop(club, "NotClosingSoon", date(2030, 12, 10), date(2030, 12, 20))
     body = login(player).get(street_url(club)).content.decode()
@@ -212,6 +236,10 @@ def test_street_hidden_when_closes_in_10_days(login, player, club, monkeypatch):
 
 
 def test_street_hidden_when_undated_rotation(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = open_shop(club, "AlwaysOpen", date(2030, 12, 10), close_date=None)
     body = login(player).get(street_url(club)).content.decode()
@@ -221,6 +249,10 @@ def test_street_hidden_when_undated_rotation(login, player, club, monkeypatch):
 
 
 def test_street_closed_shop_not_on_street_no_note(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = open_shop(club, "WasOpen", date(2030, 11, 30), date(2030, 12, 9))
     body = login(player).get(street_url(club)).content.decode()
@@ -230,6 +262,10 @@ def test_street_closed_shop_not_on_street_no_note(login, player, club, monkeypat
 
 
 def test_street_future_rotation_not_on_street_no_note(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = open_shop(club, "FutureShop", date(2030, 12, 15), date(2030, 12, 20))
     body = login(player).get(street_url(club)).content.decode()
@@ -239,6 +275,10 @@ def test_street_future_rotation_not_on_street_no_note(login, player, club, monke
 
 
 def test_street_player_stall_no_note_even_when_shop_has_one(login, player, club, item, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     # Club shop with a note
     open_shop(club, "ClubShop", date(2030, 12, 10), date(2030, 12, 12))
@@ -261,6 +301,10 @@ def test_street_player_stall_no_note_even_when_shop_has_one(login, player, club,
 
 
 def test_street_past_rotation_plus_undated_shows_no_note(login, player, club, monkeypatch):
+    monkeypatch.setattr("shops.views.browse.club_today", lambda club: date(2030, 12, 10))
+    # The "ending" badge would replace the note this test checks.
+    monkeypatch.setattr("shops.views.browse.IndexView._lot_badge", lambda *a, **k: None)
+    # shop_tags still reads the server date until its own task moves it.
     monkeypatch.setattr(timezone, "localdate", lambda *a, **k: date(2030, 12, 10))
     shop = Shop.objects.create(club=club, name="PastAndUndated")
     make_rotation(club, shop, date(2030, 11, 30), date(2030, 12, 9), "Past")
