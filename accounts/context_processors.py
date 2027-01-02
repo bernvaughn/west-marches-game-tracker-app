@@ -41,6 +41,6 @@ def app_name(request):
     return {
         "APP_NAME": settings.APP_NAME,
         "APP_TAGLINE": settings.APP_TAGLINE,
-        "SITE_COPYRIGHT_YEAR": timezone.localdate().year,
+        "SITE_COPYRIGHT_YEAR": timezone.localdate().year,  # not a club date: site copyright year
         "APP_VERSION": settings.APP_VERSION,
     }

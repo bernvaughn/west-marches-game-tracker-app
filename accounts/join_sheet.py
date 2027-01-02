@@ -4,9 +4,9 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from django.db.models import Count
-from django.utils import timezone
 
 from downtime.models import DowntimeAction
+from play_sessions.core import club_day
 from play_sessions.models import PlaySession
 from play_sessions.timefmt import to_club_local
 from quests.models import Quest
@@ -176,7 +176,7 @@ def build(club, link, now):
         else "Make your character when a club admin lets you in"
     )
     steps = ("Make an account", "Open the email we send you", third)
-    today = timezone.localdate()
+    today = club_day(club, now)
     cells = []
     for key, heading, text, lead in _CELLS:
         if not feature_enabled(club, key):

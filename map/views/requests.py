@@ -133,7 +133,9 @@ def visit_new(request, club_slug, map_id):
     gq, gr = int_or(request.GET.get("q")), int_or(request.GET.get("r"))
     fixed_tile = gq is not None and gr is not None
     if request.method == "POST":
-        form = VisitRequestForm(request.POST, characters_qs=chars, fixed_tile=fixed_tile)
+        form = VisitRequestForm(
+            request.POST, club=request.club, characters_qs=chars, fixed_tile=fixed_tile
+        )
         if form.is_valid():
             blocked = _blocked_picks(form.cleaned_data["characters"])
             if blocked:
@@ -157,6 +159,7 @@ def visit_new(request, club_slug, map_id):
                 return redirect("map:requests", club_slug=club_slug)
     else:
         form = VisitRequestForm(
+            club=request.club,
             characters_qs=chars,
             fixed_tile=fixed_tile,
             initial={
@@ -189,7 +192,7 @@ def credit_new(request, club_slug, location_id, kind):
     _need_membership(request)
     chars = own_characters(request)
     if request.method == "POST":
-        form = CreditRequestForm(request.POST, characters_qs=chars)
+        form = CreditRequestForm(request.POST, club=request.club, characters_qs=chars)
         if form.is_valid():
             blocked = _blocked_picks(form.cleaned_data["characters"])
             if blocked:
@@ -213,7 +216,9 @@ def credit_new(request, club_slug, location_id, kind):
                 messages.success(request, "Request sent.")
                 return redirect("map:requests", club_slug=club_slug)
     else:
-        form = CreditRequestForm(characters_qs=chars, initial=_default_character(request))
+        form = CreditRequestForm(
+            club=request.club, characters_qs=chars, initial=_default_character(request)
+        )
     if request.method == "POST":
         picked_ids = {int_or(v, 0) for v in request.POST.getlist("characters")}
     else:

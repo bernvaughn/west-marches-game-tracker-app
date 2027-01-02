@@ -113,7 +113,7 @@ def location_delete(request, club_slug, pk):
 @admin_or_gm_required
 def encounter_create(request, club_slug, pk):
     location = club_get_object_or_404(request, Location, pk=pk)
-    form = EncounterForm(request.POST or None)
+    form = EncounterForm(request.POST or None, club=request.club)
     if request.method == "POST" and form.is_valid():
         encounter = form.save(commit=False)
         encounter.location = location
@@ -133,7 +133,7 @@ def encounter_create(request, club_slug, pk):
 def encounter_edit(request, club_slug, pk):
     encounter = club_get_object_or_404(request, Encounter, pk=pk)
     tile = encounter.location.tile
-    form = EncounterForm(request.POST or None, instance=encounter)
+    form = EncounterForm(request.POST or None, club=request.club, instance=encounter)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Saved the encounter.")

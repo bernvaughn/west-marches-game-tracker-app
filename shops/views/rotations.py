@@ -4,12 +4,12 @@ from django.contrib import messages
 from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
+from play_sessions.core import club_today
 from shops.forms.rotations import CopyStockForm, RotationForm
 from shops.models import Rotation, Shop, ShopEnchantment, ShopStock
 from shops.services import ordered_shops
@@ -35,7 +35,7 @@ ROTATION_PILL = {
 
 @club_admin_required
 def rotation_list(request, club_slug):
-    today = timezone.localdate()
+    today = club_today(request.club)
     rotations = club_queryset(request, Rotation).prefetch_related(
         Prefetch("shops", queryset=ordered_shops(Shop.objects.all()))
     )
