@@ -7,7 +7,6 @@ from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.html import format_html
 from django.views import View
@@ -27,6 +26,7 @@ from character_options.editions import club_edition
 from core.numbers import int_or
 from core.redirects import safe_next_url
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
+from play_sessions.core import club_today
 from player_characters.item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
 from shops.add_to_shop import add_to_shop_link, stocking_shops
 from starting_equipment.magic import (
@@ -99,7 +99,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         # Compute page-only counts
         ids = [i.pk for i in page_items]
         counts = ownership_counts(request.club, item_ids=ids) if show_counts else {}
-        for_sale = available_item_ids(request.club, timezone.localdate(), item_ids=ids)
+        for_sale = available_item_ids(request.club, club_today(request.club), item_ids=ids)
         for i in page_items:
             i.for_sale = i.pk in for_sale
             own = counts.get(i.pk)
@@ -167,7 +167,7 @@ class WhereToBuyView(ClubScopedMixin, PermissionMixin, View):
         item = self.get_club_object_or_404(Item, pk=pk)
         if item.retired and not self.is_club_admin(request.user, request.club):
             raise Http404
-        offers = find_where_to_buy(request.club, item, timezone.localdate(), request.user)
+        offers = find_where_to_buy(request.club, item, club_today(request.club), request.user)
         return render_modal_or_page(
             request,
             "items/_where_to_buy_modal.html",
@@ -877,7 +877,7 @@ class LootCardsPrintView(ClubScopedMixin, PermissionMixin, View):
                 "copies": copies,
                 "too_many": over,
                 "card_cap": CARD_CAP,
-                "printed_on": timezone.localdate(),
+                "printed_on": club_today(request.club),
                 "owner": None,
                 "empty_cells": empty_cells,
                 "layout": "grid",
