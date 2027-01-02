@@ -183,7 +183,7 @@ def test_after_session_links(rf, club, game_master):
     after = desk["after"]
     assert len(after) == 4
     labels = [label for label, _ in after]
-    assert labels == ["Award Loot to Party", "Downtime points", "Map", "Character slips"]
+    assert labels == ["Award loot to party", "Downtime points", "Map", "Character slips"]
     for _, url in after:
         assert url.startswith("/c/" + club.slug + "/")
 
@@ -458,7 +458,7 @@ def test_desk_wrapup_rows_for_gm(rf, club, game_master):
     assert "?characters=" in rows[3]["url"]
     assert "?characters=" in desk["wrapup"]["downtime_url"]
     # After links come from the shared status (prefilled).
-    assert desk["after"][0] == ("Award Loot to Party", desk["wrapup"]["bulk_award_url"])
+    assert desk["after"][0] == ("Award loot to party", desk["wrapup"]["bulk_award_url"])
     assert desk["after"][1] == ("Downtime points", desk["wrapup"]["downtime_url"])
 
 

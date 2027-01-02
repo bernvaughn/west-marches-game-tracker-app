@@ -1,4 +1,4 @@
-"""Award Loot preview, and bulk award and adjust grant a container unopened (slice D2)."""
+"""Award loot preview, and bulk award and adjust grant a container unopened (slice D2)."""
 
 import pytest
 from django.urls import reverse
