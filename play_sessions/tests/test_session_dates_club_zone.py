@@ -108,6 +108,15 @@ def test_auckland_morning_session_shows_local_day(client, club, game_master, pla
         assert wrong not in content, name
 
 
+def test_session_detail_spaces_time_range(client, club, game_master):
+    start = _local(club.timezone, 3, 19)
+    session = PlaySession.objects.create(
+        club=club, title="Evening", starts_at=start, ends_at=start + timedelta(hours=3)
+    )
+    html = _get(client, game_master, "play_sessions:session_detail", club, pk=session.pk)
+    assert "</time> – <time" in html
+
+
 def test_last_session_card_shows_local_day(client, club, player, character):
     _zone(club, "America/New_York")
     local = _local("America/New_York", -5, 20, 0)

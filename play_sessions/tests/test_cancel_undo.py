@@ -1,8 +1,9 @@
-"""U1460: cancel asks for a confirm, shows a top link, and can be undone."""
+"""U1460: cancel from Manage asks for confirmation and can be undone."""
 
 from datetime import timedelta
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 from django.utils import timezone
 
@@ -63,15 +64,24 @@ def test_confirm_redirects_when_played(club, game_master, session, login):
     assert resp.status_code == 302
 
 
-def test_detail_has_top_link_and_no_inline_cancel_form(club, game_master, session, login):
+def test_detail_has_edit_in_header_and_one_cancel_link_in_manage(club, game_master, session, login):
     html = login(game_master).get(_url("session_detail", club, session)).content.decode()
+    page = BeautifulSoup(html, "html.parser")
+    edit = _url("session_edit", club, session)
+    [edit_link] = page.find_all("a", href=edit)
+    assert edit_link in page.select(".wm-page-header a.btn-outline-secondary")
+    assert edit_link.get_text(strip=True) == "Edit session"
+
     confirm = _url("session_cancel_confirm", club, session)
-    assert f'href="{confirm}"' in html
+    [cancel_link] = page.find_all("a", href=confirm)
+    assert cancel_link in page.select("#section-manage a.btn-outline-danger")
+    assert cancel_link.get_text(strip=True) == "Cancel session"
     assert f'action="{_url("session_cancel", club, session)}"' not in html
 
 
-def test_detail_has_no_cancel_link_for_player(club, player, session, login):
+def test_detail_has_no_edit_or_cancel_link_for_player(club, player, session, login):
     html = login(player).get(_url("session_detail", club, session)).content.decode()
+    assert _url("session_edit", club, session) not in html
     assert _url("session_cancel_confirm", club, session) not in html
 
 

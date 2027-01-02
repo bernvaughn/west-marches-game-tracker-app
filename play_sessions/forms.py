@@ -38,7 +38,6 @@ class SessionForm(forms.Form):
         self.membership = membership
         self.instance = instance
         super().__init__(*args, **kwargs)
-        self.fields["start_time"].help_text = f"Club time: {club.timezone}"
 
         if instance:
             # Edit: initial values from club local time

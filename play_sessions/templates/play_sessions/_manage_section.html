@@ -20,7 +20,6 @@
 {% elif played %}
 <p class="text-muted small">This session has attendance or a wrap-up, so it cannot be canceled.</p>
 {% endif %}
-<a href="{{ edit_url }}" class="btn btn-sm btn-outline-secondary">Edit session</a>
 {% if can_cancel %}
-<a href="{{ confirm_url }}" class="btn btn-sm btn-danger">Cancel session</a>
+<a href="{{ confirm_url }}" class="btn btn-sm btn-outline-danger">Cancel session</a>
 {% endif %}
