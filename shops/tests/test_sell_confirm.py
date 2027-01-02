@@ -168,3 +168,32 @@ def test_sell_confirmation_adds_proceeds_to_existing_coins(
     assert response.status_code == 200
     assert_sale_balance(response, before=1000, after=1100)
     assert sales() == 0
+
+
+@pytest.mark.story("U2522")
+def test_sell_modal_has_one_quantity(club, player, login, character, shop, always_open, loot):
+    set_junk(character, loot, 1, player)
+    response = login(player).get(url(club, shop, loot), {"quantity": 3}, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+    assert response.content.count(b'name="quantity"') == 1
+    assert b'type="number" name="quantity"' in response.content
+    assert response.content.count(b"<dt>Total</dt>") == 1
+    assert b"Only 1 of these is marked as junk. All 3 sell at" in response.content
+    assert_sale_balance(response, before=0, after=150)
+
+
+@pytest.mark.story("U2522")
+@pytest.mark.parametrize("quantity", ["", "0", "4", "abc"])
+def test_invalid_modal_sale_keeps_error_in_window(
+    club, player, login, character, shop, always_open, loot, quantity
+):
+    response = login(player).post(
+        url(club, shop, loot),
+        {"quantity": quantity, "confirmed": "1"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert response.status_code == 200
+    assert b'id="sell-summary"' in response.content
+    assert response.context["form"].errors["quantity"][0].encode() in response.content
+    assert b'type="submit" disabled' in response.content
+    assert sales() == 0
