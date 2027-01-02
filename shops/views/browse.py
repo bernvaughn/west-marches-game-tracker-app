@@ -87,11 +87,14 @@ def _parse_quantity(form, default=1):
     return max(int_or(form.data.get("quantity", 1), 0), 0)
 
 
-def _confirm_modal_context(character, shop, quantity, price, total, form, error, **extra):
+def _confirm_modal_context(
+    character, shop, quantity, price, total, form, error, *, selling=False, **extra
+):
     """Build the shared confirm-modal context and merge view-specific keys."""
     before = available_coins(character) if character else None
-    after = before - total if character else None
-    available = available_coins(character) if character else None
+    after = None
+    if before is not None:
+        after = before + total if selling else before - total
     context = {
         "shop": shop,
         "character": character,
@@ -100,10 +103,10 @@ def _confirm_modal_context(character, shop, quantity, price, total, form, error,
         "total": total,
         "before": before,
         "after": after,
-        "short": character is not None and after < 0,
+        "short": not selling and after is not None and after < 0,
         "form": form,
         "error": error,
-        "available": available,
+        "available": before,
     }
     context.update(extra)
     return context

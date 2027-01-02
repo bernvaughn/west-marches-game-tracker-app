@@ -3,7 +3,8 @@ from django.contrib.messages import get_messages
 from django.urls import reverse
 
 from ledger.models import LedgerEntry
-from ledger.services import Line, record
+from ledger.services import Line, available_coins, record
+from ledger.templatetags.coins import coins
 from player_characters.junk import set_junk
 from player_characters.models import JunkMark
 
@@ -21,6 +22,13 @@ def url(club, shop, item):
 def post(client, club, shop, character, item, quantity, **extra):
     data = {"character": character.id, "quantity": quantity, **extra}
     return client.post(url(club, shop, item), data)
+
+
+def assert_sale_balance(response, before, after):
+    body = response.content.decode()
+    assert f"<dt>Coins before</dt><dd>{coins(before)}</dd>" in body
+    assert f"<dt>Coins after</dt><dd>{coins(after)}</dd>" in body
+    assert "not enough coins" not in body
 
 
 def sales():
@@ -124,8 +132,7 @@ def test_htmx_get_opens_inline_sell_modal(club, player, login, character, shop, 
     assert b"modal-header" in r.content
     assert loot.name.encode() in r.content
     assert b'name="quantity"' in r.content
-    assert b"Coins before" in r.content
-    assert b"Coins after" in r.content
+    assert_sale_balance(r, before=0, after=50)
     assert b"Sell as " + character.name.encode() in r.content
     assert sales() == 0
 
@@ -137,6 +144,27 @@ def test_htmx_get_updates_summary_on_quantity(
     c = login(player)
     r1 = c.get(url(club, shop, loot), {"quantity": "1"}, HTTP_HX_REQUEST="true")
     assert r1.status_code == 200
+    assert_sale_balance(r1, before=0, after=50)
     r2 = c.get(url(club, shop, loot), {"quantity": "2"}, HTTP_HX_REQUEST="true")
     assert r2.status_code == 200
+    assert_sale_balance(r2, before=0, after=100)
+    assert sales() == 0
+
+    result = post(c, club, shop, character, loot, 2, confirmed="1")
+    assert result.status_code == 302
+    assert available_coins(character) == r2.context["after"]
+
+
+@pytest.mark.story("U45")
+@pytest.mark.parametrize("htmx", [False, True])
+def test_sell_confirmation_adds_proceeds_to_existing_coins(
+    club, player, login, rich_character, shop, always_open, loot, htmx
+):
+    response = login(player).post(
+        url(club, shop, loot),
+        {"character": rich_character.id, "quantity": 2},
+        HTTP_HX_REQUEST="true" if htmx else "false",
+    )
+    assert response.status_code == 200
+    assert_sale_balance(response, before=1000, after=1100)
     assert sales() == 0
