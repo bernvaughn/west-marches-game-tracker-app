@@ -379,15 +379,22 @@ def test_empty_choice_shows_choose_a_member_first(club, session, game_master, lo
     member, (a,) = _player(club, session, "a@example.com", "Aria")
     client = login(game_master)
     url = _url(club, session)
+    # Pre-tick the character
+    response = client.post(url, {"mark_all": "1"})
+    assert _ticked(response) == {str(a.pk)}
+    # Try to add with empty member choice
     response = client.post(
         url, {"add": "1", "add_member": "", f"members-{member.pk}": a.pk}, follow=True
     )
     assert response.status_code == 200
     assert "Choose a member first." in response.content.decode()
+    # Ticks preserved
     assert _ticked(response) == {str(a.pk)}
-    # RSVP rows unchanged
-    # No SessionAttendance rows
-    assert not SessionAttendance.objects.filter(session=session, character=a, played=True).exists()
+    # RSVP unchanged
+    rsvp = PlayerRSVP.objects.get(session=session, member=member)
+    assert rsvp.answer == PlayerRSVP.Answer.YES
+    # No SessionAttendance rows created
+    assert not SessionAttendance.objects.filter(session=session).exists()
 
 
 @pytest.mark.story("U2515")
