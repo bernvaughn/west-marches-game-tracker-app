@@ -72,6 +72,31 @@ def test_queue_summary_cell_has_character_kind_position_status(
     assert req.get_status_display() in body
 
 
+def test_queue_empty_player_shows_how_to_request(login, club, player):
+    body = login(player).get(_url(club)).content.decode()
+    assert "No requests yet. Open a map and pick a tile to request a visit." in body
+    soup = BeautifulSoup(body, "html.parser")
+    links = [a for a in soup.find_all("a") if a.get_text(strip=True) == "Open maps"]
+    assert len(links) == 1
+    assert links[0].get("href") == reverse("map:index", args=[club.slug])
+
+
+def test_queue_empty_gm_short_line(login, club, game_master):
+    body = login(game_master).get(_url(club)).content.decode()
+    assert "No requests waiting." in body
+    assert "Open a map" not in body
+
+
+def test_queue_visit_location_cell_is_em_dash(login, club, game_master, hex_map, player):
+    owner = Membership.objects.get(user=player, club=club)
+    _create_request(club, hex_map, owner, 1, 1)
+    body = login(game_master).get(_url(club)).content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+    row = soup.select_one("#queue-table tbody tr")
+    cells = row.select("td.wm-col-optional")
+    assert cells[2].get_text(strip=True) == "—"
+
+
 def test_queue_header_checkbox_has_wm_check_sm(login, club, game_master, hex_map, player):
     """Header checkbox has wm-check-sm class."""
     owner = Membership.objects.get(user=player, club=club)
